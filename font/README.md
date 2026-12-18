@@ -6,9 +6,11 @@
 |---|---|---|
 | Bold | 92 / 1000 | 제목, 짧은 글 |
 | Black | 124 / 1000 | 로고, 아이콘, 큰 제목 |
+| Outline | Black의 테두리 24 / 1000 | 속이 빈 글씨: 포스터, 큰 제목 |
 
 ![Bold](dist/specimen-Bold.png)
 ![Black](dist/specimen-Black.png)
+![Outline](dist/specimen-Outline.png)
 
 ## 들어 있는 글자
 
@@ -24,6 +26,7 @@
 pip install fonttools skia-pathops pillow
 python build.py --style=Bold --sample
 python build.py --style=Black --sample
+python build.py --style=Outline --sample
 ```
 
 결과는 `dist/`에 나옵니다. 두 굵기를 다 만드는 데 몇 초면 됩니다.

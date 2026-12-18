@@ -15,10 +15,11 @@ thinner ones.
 Also: the 51 compatibility letters (ㄱ…ㅣ), A–Z, a–z, 0–9 and common
 punctuation.
 
-Two weights, the same drawing with a different stroke width: Bold for text,
-Black for logos and icons.
+Three styles: Bold and Black are the same drawing with a different stroke
+width (Bold for text, Black for logos and icons); Outline is Black drawn as an
+edge only, hollow inside.
 
-Run: python build.py [--style=Bold|Black] [--sample]
+Run: python build.py [--style=Bold|Black|Outline] [--sample]
      (needs fonttools and skia-pathops; --sample draws dist/specimen-<style>.png
      and needs Pillow)
 """
@@ -32,7 +33,8 @@ from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 ROOT = Path(__file__).resolve().parent
-WEIGHTS = {"Bold": (92, 700), "Black": (124, 900)}  # stroke width, weight class
+WEIGHTS = {"Bold": (92, 700), "Black": (124, 900), "Outline": (124, 900)}  # stroke width, weight class
+BORDER = 24  # Outline: the Black letters, kept only this wide along their edge
 STYLE = next((a.split("=")[1] for a in sys.argv if a.startswith("--style=")), "Bold")
 OUT = ROOT / "dist" / f"Ttukttak-{STYLE}.ttf"
 VERSION = "0.1"
@@ -121,7 +123,37 @@ class Glyph:
                     p.quadTo(*s[1], *s[2])
             p.close()
         p.simplify(fix_winding=True, keep_starting_points=False, clockwise=True)
+        if STYLE == "Outline" and len(p):
+            # A band twice the border wide along every edge; the letter less
+            # that band is its inside, and the letter less its inside is the
+            # border alone: a hollow letter.
+            band = pathops.Path()
+            band.addPath(p)
+            band.stroke(2 * BORDER, pathops.LineCap.BUTT_CAP, pathops.LineJoin.ROUND_JOIN, 4)
+            band.convertConicsToQuads()
+            inside = pathops.op(p, band, pathops.PathOp.DIFFERENCE, fix_winding=True,
+                                keep_starting_points=False, clockwise=True)
+            p = pathops.op(p, inside, pathops.PathOp.DIFFERENCE, fix_winding=True,
+                           keep_starting_points=False, clockwise=True)
+            p = _fix_nesting(p)
         return p
+
+
+def _fix_nesting(p):
+    """Sets each contour's direction by how deep it sits inside the others
+    (outside clockwise, a hole counter-clockwise, an island inside a hole
+    clockwise again …). pathops does not always get this right for the
+    rings inside rings of a hollow ㅇ, and then fills them in."""
+    cs = list(p.contours)
+    out = pathops.Path()
+    for i, c in enumerate(cs):
+        pt = c.points[0]
+        depth = sum(1 for j, o in enumerate(cs)
+                    if j != i and abs(o.area) > abs(c.area) and o.contains(pt))
+        if c.clockwise != (depth % 2 == 0):
+            c.reverse()
+        out.addPath(c)
+    return out
 
 
 def _arc(cx, cy, rx, ry, t0, t1):
