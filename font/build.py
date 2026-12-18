@@ -217,7 +217,9 @@ def layout(v, L, T):
     """Boxes (x0, y0, x1, y1) for initial, vowel parts and final."""
     k, wide = vowel_kind(v), v in WIDE
     dbl = L in "ㄲㄸㅃㅆㅉ"  # two letters side by side want more width
-    lw = (.62 if dbl else .43) if wide else (.66 if dbl else .53)  # right edge of the initial
+    # A pair gets a little more width than one letter, not all of it: the
+    # vowel keeps room for its own strokes (two of them in ㅐ ㅔ).
+    lw = (.53 if dbl else .43) if wide else (.6 if dbl else .53)  # right edge of the initial
     vx = lw + .07  # left edge of an upright vowel
     if T == " ":
         if k == "V":
@@ -232,7 +234,8 @@ def layout(v, L, T):
         # The final ends under the vowel's upright stroke, not past it: under
         # ㅣ ㅓ ㅕ that stroke stands inside the vowel's box, and a final
         # reaching the full width would leave the top looking pushed left.
-        stem = {"ㅣ": .5, "ㅓ": .86, "ㅕ": .86}.get(v)
+        # Two letters side by side (ㄲ ㅆ ㄳ …) still want the full width.
+        stem = None if len(PAIRS.get(T, T)) > 1 or T in "ㄲㅆ" else {"ㅣ": .5, "ㅓ": .86, "ㅕ": .86}.get(v)
         x1 = vx + (1 - vx) * stem + .06 if stem else .94
         T_ = (.03, t0, min(x1, .94), 1)
         return {"L": (0, .03, lw, t0 - .08), "V": (vx, 0, 1, t0 - .045), "T": T_}
@@ -306,7 +309,7 @@ def consonant(g, c, b, half=False):
     ow, oh = b.x1 - b.x0, b.top - b.bottom
     # Tallest a letter may be for its width: legs of ㅅ ㅈ ㅊ must spread, and
     # half of a pair (ㅃ, ㅉ …) must not become a thin upright box.
-    tall = (1.8 if c in "ㅅㅈㅊ" else 2.3) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
+    tall = (2.3 if c in "ㅅㅈㅊ" else 3.2) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
     if c in "ㅅㅈㅊ" and not half and ow > 1.6 * oh:
         # In a low wide box (a final) the legs would lie flat like a roof:
         # keep it no wider than this, centred.
@@ -425,13 +428,12 @@ def _vowel(g, v, b):
     elif v == "ㅣ":
         g.bar(at(w / 2, 0), at(w / 2, h))
     elif v in "ㅐㅒ":
-        # ㅏ then ㅣ: the branch leaves the first stroke and stops short of
-        # the second (joined to both it reads as H).
-        x0, x1 = w * .12, w
+        # ㅏ then ㅣ, the branch joining the two strokes, as type usually has it.
+        x0, x1 = w * .04, w
         g.bar(at(x0, 0), at(x0, h))
         g.bar(at(x1, 0), at(x1, h))
         for y in ticks(2 if v == "ㅒ" else 1, 0, h, False):
-            g.bar(at(x0, y), at(x1 - W - GAP * 1.2, y))
+            g.bar(at(x0, y), at(x1, y))
     elif v in "ㅔㅖ":
         x0, x1 = w * .5, w
         g.bar(at(x0, 0), at(x0, h))
