@@ -39,8 +39,8 @@ VERSION = "0.1"
 
 UPM = 1000
 ASC, DESC = 880, -120
-W = WEIGHTS[STYLE][0]  # the stroke width, everywhere
-R = W / 2
+W0 = WEIGHTS[STYLE][0]  # the stroke width
+W, R = W0, W0 / 2  # the width in use: a crowded letter may draw a little thinner
 GAP = 26        # the least room between two strokes that must not touch
 
 
@@ -82,7 +82,8 @@ class Glyph:
         for p, q in zip(pts, pts[1:]):
             self.bar(p, q)
 
-    def dot(self, p, r=R):
+    def dot(self, p, r=None):
+        r = r or R
         x, y = p
         self._add((x + r, y), _arc(x, y, r, r, 0, 2 * math.pi))
 
@@ -182,14 +183,15 @@ NEED = {**{c: 1.2 for c in "ㅎㄶㅀ"}, **{c: 1.07 for c in "ㄹㄺㄻㄼㄽㄾ
 def layout(v, L, T):
     """Boxes (x0, y0, x1, y1) for initial, vowel parts and final."""
     k, wide = vowel_kind(v), v in WIDE
-    lw = .43 if wide else .53  # right edge of an initial beside the vowel
-    vx = .5 if wide else .6    # left edge of an upright vowel
+    dbl = L in "ㄲㄸㅃㅆㅉ"  # two letters side by side want more width
+    lw = (.54 if dbl else .43) if wide else (.66 if dbl else .53)  # right edge of the initial
+    vx = lw + .07  # left edge of an upright vowel
     if T == " ":
         if k == "V":
             return {"L": (0, .1, lw, .9), "V": (vx, 0, 1, 1)}
         if k == "H":
             return {"L": (.1, .02, .9, .5), "V": (0, .57, 1, .98)}
-        return {"L": (0, .02, .46 if wide else .5, .5), "H": (0, .57, .56 if wide else .7, .98),
+        return {"L": (0, .02, .56 if dbl else (.46 if wide else .5), .5), "H": (0, .57, .56 if wide else .7, .98),
                 "V": (.6 if wide else .76, 0, 1, 1)}
     nL, nT = NEED.get(L, 1), NEED.get(T, 1)
     if k == "V":
@@ -205,7 +207,7 @@ def layout(v, L, T):
     T_ = (.06, t0, .94, 1)
     if k == "H":
         return {"L": (.14, 0, .86, l1), "V": (0, v0, 1, v1), "T": T_}
-    return {"L": (0, 0, .46 if wide else .5, l1), "H": (0, v0, .56 if wide else .7, v1),
+    return {"L": (0, 0, .56 if dbl else (.46 if wide else .5), l1), "H": (0, v0, .56 if wide else .7, v1),
             "V": (.6 if wide else .76, 0, 1, v1), "T": T_}
 
 
@@ -240,12 +242,45 @@ def body_box(r):
     return Box(l + x0 * (rr - l), t - y0 * (t - b), l + x1 * (rr - l), t - y1 * (t - b))
 
 
-def consonant(g, c, b):
+# Room a consonant needs for its strokes and the gaps between them, as
+# (a, b) for width and for height: it needs a * stroke + b. Where its box is
+# smaller, that letter (only) is drawn with a thinner stroke, down to 60 %,
+# so the gaps stay open. ㅂ and ㅁ keep their inside about as wide as a
+# stroke, or ㅃ turns into a comb.
+G2 = GAP * 1.6
+FIT = {
+    "ㄷ": (1, 0, 2, G2), "ㄹ": (1, 0, 3, 2 * G2), "ㅁ": (2.6, 0, 2, G2), "ㅂ": (2.8, 0, 2, G2),
+    "ㅅ": (2, G2 * .5, 1, 0), "ㅇ": (2.6, 0, 2.6, 0), "ㅈ": (2, G2 * .5, 2, G2 * .5),
+    "ㅊ": (2, G2 * .5, 2.6, G2 * .5), "ㅋ": (1, 0, 2, G2), "ㅌ": (1, 0, 3, 2 * G2),
+    "ㅍ": (3, 1.2 * G2, 2, G2), "ㅎ": (2.6, 0, 4.25, GAP * .9),
+}
+
+
+def consonant(g, c, b, half=False):
+    global W, R
     if c in PAIRS:
         left, right = b.split()
-        consonant(g, PAIRS[c][0], left)
-        consonant(g, PAIRS[c][1], right)
+        consonant(g, PAIRS[c][0], left, True)
+        consonant(g, PAIRS[c][1], right, True)
         return
+    ax, bx, ay, by = FIT.get(c, (1, 0, 1, 0))
+    ow, oh = b.x1 - b.x0, b.top - b.bottom
+    tall = 2.1 if half else 1.25
+    if c in "ㅅㅈㅊ" and oh > tall * ow:
+        # In a tall narrow box the legs would stand straight up: keep it
+        # no taller than this, centred.
+        m, hh = (b.top + b.bottom) / 2, tall * ow / 2
+        b = Box(b.x0, m + hh, b.x1, m - hh)
+        oh = b.top - b.bottom
+    w_ = max(min(W0, (ow - bx) / ax, (oh - by) / ay), W0 * .6)
+    W, R = w_, w_ / 2
+    try:
+        _consonant(g, c, Box(b.x0, b.top, b.x1, b.bottom))
+    finally:
+        W, R = W0, W0 / 2
+
+
+def _consonant(g, c, b):
     P = b.p
     w, h = b.w, b.h
     if c == "ㄱ":
@@ -287,15 +322,13 @@ def consonant(g, c, b):
         g.bar(P(.3, 0), P(.3, 1))
         g.bar(P(.7, 0), P(.7, 1))
     elif c == "ㅎ":
-        hole = R + 14  # the ring keeps at least this much open
-        gap = GAP if h > 3 * W else GAP * .7
-        tb = min(.2 * h, h - (W + gap) - 2 * hole)
-        tb = max(tb, 0)
-        if tb > W * .4:
-            g.bar(b.at(w / 2, 0), b.at(w / 2, tb))
-        g.bar(b.at(w * .1, tb), b.at(w * .9, tb))
-        top = tb + W + gap
-        ry = max((h - top) / 2, hole)
+        # tick (always standing up, like the stroke of ㅗ), bar, ring
+        t = max(.18 * h, .65 * W)
+        gap = GAP * .9
+        g.bar(b.at(w / 2, 0), b.at(w / 2, t))
+        g.bar(b.at(w * .1, t), b.at(w * .9, t))
+        top = t + W + gap
+        ry = max((h - top) / 2, R + .3 * W)
         rx = min(w / 2, max(ry * 1.15, ry + 10))
         g.ring(b.at(w / 2, top + ry), rx, ry)
     else:
@@ -695,6 +728,7 @@ def sample():
         (64, "닭 읽기 않다 값 삶 핥기 없다"),
         (64, "꽃 뺨 쌍 짜증 뛰어 왜 웬 의사"),
         (64, "뷁 쀍 핥 앓 훑 똠 많 꿿 쓿 읊 밟 몫 흙 넋 앉 닳 뭘 퓖"),
+        (64, "빠 빼 뻐 뽀 뿌 쁘 삐 짜 째 쩌 쪼 쭈 쯔 찌 까 떠 싸 빻 짧 쌓 뺨 쨍"),
         (64, "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"),
         (64, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
         (64, "abcdefghijklmnopqrstuvwxyz"),
