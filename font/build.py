@@ -209,7 +209,8 @@ def vowel_kind(v):
 
 # How much height a letter wants, next to an ordinary one: ㅎ stacks three
 # things (tick, bar, ring), ㄹ and its kind stack three bars.
-NEED = {**{c: 1.2 for c in "ㅎㄶㅀ"}, **{c: 1.07 for c in "ㄹㄺㄻㄼㄽㄾㄿㅂㅃㅄㅌㅍㅊㅋ"}}
+NEED = {**{c: 1.2 for c in "ㅎㄶㅀ"}, **{c: 1.07 for c in "ㄹㄺㄻㄽㄾㄿㅌㅍㅊㅋ"},
+        **{c: 1.15 for c in "ㅂㅃㅄㄼ"}}
 
 
 def layout(v, L, T):
@@ -228,7 +229,12 @@ def layout(v, L, T):
     nL, nT = NEED.get(L, 1), NEED.get(T, 1)
     if k == "V":
         t0 = 1 - .355 * nT  # top of the final
-        T_ = (.06, t0, .94, 1)
+        # The final ends under the vowel's upright stroke, not past it: under
+        # ㅣ ㅓ ㅕ that stroke stands inside the vowel's box, and a final
+        # reaching the full width would leave the top looking pushed left.
+        stem = {"ㅣ": .5, "ㅓ": .78, "ㅕ": .78}.get(v)
+        x1 = vx + (1 - vx) * stem + .06 if stem else .94
+        T_ = (.03, t0, min(x1, .94), 1)
         return {"L": (0, .03, lw, t0 - .08), "V": (vx, 0, 1, t0 - .045), "T": T_}
     # Initial, lying vowel and final stacked: the vowel keeps its height,
     # the other two share what is left by how much each needs.
@@ -282,7 +288,7 @@ def body_box(r):
 # narrow one fills in to a solid triangle.
 G2 = GAP * 1.6
 FIT = {
-    "ㄷ": (1, 0, 2, G2), "ㄹ": (1, 0, 3, 2 * G2), "ㅁ": (2.6, 0, 2, G2), "ㅂ": (2.8, 0, 2, G2),
+    "ㄷ": (1, 0, 2, G2), "ㄹ": (1, 0, 3, 2 * G2), "ㅁ": (2.6, 0, 2, G2), "ㅂ": (2.8, 0, 2, 2.2 * G2),
     "ㅅ": (3.3, 0, 1, 0), "ㅇ": (2.6, 0, 2.6, 0), "ㅈ": (3.3, 0, 2, G2 * .5),
     "ㅊ": (3.3, 0, 2.6, G2 * .5), "ㅋ": (1, 0, 2, G2), "ㅌ": (1, 0, 3, 2 * G2),
     "ㅍ": (3, 1.2 * G2, 2, G2), "ㅎ": (2.6, 0, 4.25, GAP * .9),
@@ -330,7 +336,7 @@ def _consonant(g, c, b):
         g.path(P(0, 0), P(1, 0), P(1, 1), P(0, 1), P(0, 0))
     elif c == "ㅂ":
         g.path(P(0, 0), P(0, 1), P(1, 1), P(1, 0))
-        g.bar(P(0, .5), P(1, .5))
+        g.bar(P(0, .36), P(1, .36))  # above the middle: the closed part below needs the room
     elif c == "ㅅ":
         g.path(P(0, 1), P(.5, 0), P(1, 1))
     elif c == "ㅇ":
