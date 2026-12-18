@@ -224,15 +224,15 @@ def layout(v, L, T):
             return {"L": (0, .1, lw, .9), "V": (vx, 0, 1, 1)}
         if k == "H":
             return {"L": (.1, .02, .9, .5), "V": (0, .57, 1, .98)}
-        return {"L": (0, .02, .56 if dbl else (.46 if wide else .5), .5), "H": (0, .57, .56 if wide else .7, .98),
-                "V": (.6 if wide else .76, 0, 1, 1)}
+        return {"L": (.04, .02, .6 if dbl else (.5 if wide else .6), .5), "H": (0, .57, .58 if wide else .72, .98),
+                "V": (.63 if wide else .78, 0, 1, 1)}
     nL, nT = NEED.get(L, 1), NEED.get(T, 1)
     if k == "V":
         t0 = 1 - .355 * nT  # top of the final
         # The final ends under the vowel's upright stroke, not past it: under
         # ㅣ ㅓ ㅕ that stroke stands inside the vowel's box, and a final
         # reaching the full width would leave the top looking pushed left.
-        stem = {"ㅣ": .5, "ㅓ": .78, "ㅕ": .78}.get(v)
+        stem = {"ㅣ": .5, "ㅓ": .86, "ㅕ": .86}.get(v)
         x1 = vx + (1 - vx) * stem + .06 if stem else .94
         T_ = (.03, t0, min(x1, .94), 1)
         return {"L": (0, .03, lw, t0 - .08), "V": (vx, 0, 1, t0 - .045), "T": T_}
@@ -245,8 +245,8 @@ def layout(v, L, T):
     T_ = (.06, t0, .94, 1)
     if k == "H":
         return {"L": (.14, 0, .86, l1), "V": (0, v0, 1, v1), "T": T_}
-    return {"L": (0, 0, .56 if dbl else (.46 if wide else .5), l1), "H": (0, v0, .56 if wide else .7, v1),
-            "V": (.6 if wide else .76, 0, 1, v1), "T": T_}
+    return {"L": (.04, 0, .6 if dbl else (.5 if wide else .6), l1), "H": (0, v0, .58 if wide else .72, v1),
+            "V": (.63 if wide else .78, 0, 1, v1), "T": T_}
 
 
 class Box:
@@ -408,7 +408,7 @@ def _vowel(g, v, b):
         if n == 1:
             return [(y0 + y1) / 2]
         span = y1 - y0
-        d = max(span * .28, W + GAP)
+        d = max(span * .34, W + GAP * 1.6)
         m = (y0 + y1) / 2
         return [m - d / 2, m + d / 2]
 
@@ -418,20 +418,22 @@ def _vowel(g, v, b):
         for y in ticks(2 if v == "ㅑ" else 1, 0, h, False):
             g.bar(at(x, y), at(w, y))
     elif v in "ㅓㅕ":
-        x = w * .78
+        x = w * .86
         g.bar(at(x, 0), at(x, h))
         for y in ticks(2 if v == "ㅕ" else 1, 0, h, False):
             g.bar(at(0, y), at(x, y))
     elif v == "ㅣ":
         g.bar(at(w / 2, 0), at(w / 2, h))
     elif v in "ㅐㅒ":
-        x0, x1 = w * .08, w
+        # ㅏ then ㅣ: the branch leaves the first stroke and stops short of
+        # the second (joined to both it reads as H).
+        x0, x1 = w * .12, w
         g.bar(at(x0, 0), at(x0, h))
         g.bar(at(x1, 0), at(x1, h))
         for y in ticks(2 if v == "ㅒ" else 1, 0, h, False):
-            g.bar(at(x0, y), at(x1, y))
+            g.bar(at(x0, y), at(x1 - W - GAP * 1.2, y))
     elif v in "ㅔㅖ":
-        x0, x1 = w * .55, w
+        x0, x1 = w * .5, w
         g.bar(at(x0, 0), at(x0, h))
         g.bar(at(x1, 0), at(x1, h))
         for y in ticks(2 if v == "ㅖ" else 1, 0, h, False):
@@ -443,7 +445,7 @@ def _vowel(g, v, b):
             g.bar(at(x, 0), at(x, h))
     elif v in "ㅜㅠ":
         g.bar(at(0, 0), at(w, 0))
-        xs = [w * .55] if v == "ㅜ" else [w * .32, w * .68]
+        xs = [w * .5] if v == "ㅜ" else [w * .3, w * .7]
         for x in xs:
             g.bar(at(x, 0), at(x, h))
     elif v == "ㅡ":
