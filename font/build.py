@@ -670,6 +670,82 @@ def latin():
     g = new("<", 440); g.path((440 - R, 520), (R, 300), (440 - R, 80))
     g = new(">", 440); g.path((R, 520), (440 - R, 300), (R, 80))
     g = new("·", 2 * d); g.dot((d, 300), d)
+
+    # More ASCII ---------------------------------------------------------------
+    def s_curve(g, cx, top, bot, hw):
+        rr = (top - bot) / 4
+        g.arc((cx, top - rr), hw - R, rr, 20, 270)
+        g.arc((cx, bot + rr), hw - R, rr, -90, 90)
+        g.arc((cx, bot + rr), hw - R, rr, 200, 270)
+
+    g = new("$", 520); s_curve(g, 260, cT - 30, cB + 30, 260); g.bar((260, -60), (260, cT + 60))
+    g = new("&", 600)
+    g.ring((220, 530), 130 - R + 20, 140 - R)
+    g.bar((150, 405), (600 - R, cB))
+    g.arc((250, 210), 250 - R, 210 - R, 125, 380)
+    g = new("@", 760)
+    g.ring((360, 300), 120 - R + 20, 130 - R + 10)
+    g.bar((500, 440), (500, 220))
+    g.arc((590, 220), 90, 90, 180, 360)
+    g.arc((380, 300), 380 - R, 360, -5, 300)
+    g = new("^", 440); g.path((R, 420), (220, cT), (440 - R, 420))
+    g = new("`", 200); g.bar((R, cT), (200 - R, 560))
+    g = new("{", 330)
+    g.path((330 - R, cT + 60), (200, cT + 60), (200, 360), (R, 300), (200, 240), (200, -100), (330 - R, -100))
+    g = new("}", 330)
+    g.path((R, cT + 60), (130, cT + 60), (130, 360), (330 - R, 300), (130, 240), (130, -100), (R, -100))
+
+    # Quotes, dashes and Korean punctuation ------------------------------------
+    q = cT - d + 20  # where the round part of a quote sits
+    d = R + 22  # quotes have a bigger head than . and ,
+    g = new("\u2018", 2 * d); g.dot((d, q - 110), d); g.bar((d, q - 110), (d + 40, q + 20))
+    g = new("\u2019", 2 * d); g.dot((d, q), d); g.bar((d, q), (d - 40, q - 130))
+    g = new("\u201C", 4 * d + 50)
+    for x in (d, 3 * d + 50):
+        g.dot((x, q - 110), d); g.bar((x, q - 110), (x + 40, q + 20))
+    g = new("\u201D", 4 * d + 50)
+    for x in (d, 3 * d + 50):
+        g.dot((x, q), d); g.bar((x, q), (x - 40, q - 130))
+    g = new("\u2026", 6 * d + 160)
+    for i in range(3):
+        g.dot((d + i * (2 * d + 80), d), d)
+    g = new("\u2013", 500); g.bar((R, 300), (500 - R, 300))
+    g = new("\u2014", 1000 - 140); g.bar((R, 300), (860 - R, 300))
+    g = new("\u2022", 240); g.dot((120, 320), 120)
+    g = new("\u203B", 760)  # ※
+    g.bar((140, 160), (620, 640)); g.bar((140, 640), (620, 160))
+    for x, y in ((380, 640), (380, 160), (140, 400), (620, 400)):
+        g.dot((x, y), d)
+    HT, HB = 820 - R, -60 + R  # Hangul body, for the full-height brackets
+    g = new("\u300C", 360); g.path((360 - R, HT), (R, HT), (R, 300))                       # 「
+    g = new("\u300D", 360); g.path((R, HB), (360 - R, HB), (360 - R, 460))                 # 」
+    g = new("\u300E", 480)                                                                 # 『
+    g.path((480 - R, HT), (R, HT), (R, 220)); g.path((480 - R, HT - 230), (230, HT - 230), (230, 220))
+    g = new("\u300F", 480)                                                                 # 』
+    g.path((R, HB), (480 - R, HB), (480 - R, 540)); g.path((R, HB + 230), (250, HB + 230), (250, 540))
+    g = new("\u3008", 320); g.path((320 - R, HT), (R, 380), (320 - R, HB))                 # 〈
+    g = new("\u3009", 320); g.path((R, HT), (320 - R, 380), (R, HB))                       # 〉
+    g = new("\u300A", 560)                                                                 # 《
+    g.path((320 - R, HT), (R, 380), (320 - R, HB)); g.path((560 - R, HT), (240 + R, 380), (560 - R, HB))
+    g = new("\u300B", 560)                                                                 # 》
+    g.path((R, HT), (320 - R, 380), (R, HB)); g.path((240 + R, HT), (560 - R, 380), (240 + R, HB))
+    g = new("\u3001", 2 * d + 40); g.bar((d, 120), (d + 60, cB))                           # 、
+    g = new("\u3002", 320); g.ring((160, 160), 160 - R, 160 - R)                            # 。
+
+    # Money and maths ------------------------------------------------------------
+    g = new("\u20A9", 860)  # ₩
+    g.path((R, cT), (215, cB), (430, cT), (645, cB), (860 - R, cT))
+    g.bar((R - 20, 440), (880 - R, 440)); g.bar((R - 20, 260), (880 - R, 260))
+    g = new("\u20AC", 620)  # €
+    g.arc((360, cM), 300 - R, cM - R, 42, 318)
+    g.bar((R, 400), (400, 400)); g.bar((R, 280), (400, 280))
+    g = new("\u00B0", 340); g.ring((170, cT - 170 + R), 170 - R, 170 - R)
+    g = new("\u00D7", 420); g.bar((R, 120), (420 - R, 480)); g.bar((R, 480), (420 - R, 120))
+    g = new("\u00F7", 480); g.bar((R, 300), (480 - R, 300)); g.dot((240, 480), d); g.dot((240, 120), d)
+    g = new("\u00B1", 480)
+    g.bar((R, 380), (480 - R, 380)); g.bar((240, 380 - 200 + R), (240, 380 + 200 - R)); g.bar((R, 60), (480 - R, 60))
+    g = new("\u00A9", 760)
+    g.ring((380, cM), 380 - R, cM - R + 10); g.arc((390, cM), 140, 160, 45, 315)
     return G
 
 
@@ -682,13 +758,15 @@ def to_glyph(g):
 
 
 def build():
-    order, cmap, glyphs, metrics = [".notdef", "space"], {0x20: "space"}, {}, {}
+    order, cmap, glyphs, metrics = [".notdef", "space", "uni3000"], {0x20: "space", 0xA0: "space", 0x3000: "uni3000"}, {}, {}
     nd = Glyph()
     nd.path((80, 0 + R), (80, 700), (500, 700), (500, R), (80, R))
     glyphs[".notdef"], _ = to_glyph(nd)
     metrics[".notdef"] = (600, 80 - R)
     glyphs["space"] = TTGlyphPen(None).glyph()
     metrics["space"] = (300, 0)
+    glyphs["uni3000"] = TTGlyphPen(None).glyph()
+    metrics["uni3000"] = (UPM, 0)
 
     def add(code, g, adv, shift=0):
         name = f"uni{code:04X}"
@@ -753,6 +831,7 @@ def sample():
         (64, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
         (64, "abcdefghijklmnopqrstuvwxyz"),
         (64, "0123456789 DOC CAD XLS 3.14% (가) [1] a+b=c?!"),
+        (64, "$5 & @ ^ ` {} ‘가’ “나” … – — • ※ 「다」 『라』 〈마〉 《바》 ₩ € ° × ÷ ± ©"),
         (28, "키스의 고유조건은 입술끼리 만나야 하고 특별한 기술은 필요치 않다. 뚝딱 시리즈는 누구나 쓰는 무료 프로그램입니다."),
     ]
     H = sum(int(s * 1.35) for s, _ in lines) + 60
