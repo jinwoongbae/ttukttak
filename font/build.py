@@ -33,7 +33,7 @@ from fontTools.pens.cu2quPen import Cu2QuPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
 ROOT = Path(__file__).resolve().parent
-WEIGHTS = {"Bold": (92, 700), "Black": (124, 900), "Outline": (124, 900)}  # stroke width, weight class
+WEIGHTS = {"Bold": (106, 700), "Black": (150, 900), "Outline": (150, 900)}  # stroke width, weight class
 BORDER = 24  # Outline: the Black letters, kept only this wide along their edge
 STYLE = next((a.split("=")[1] for a in sys.argv if a.startswith("--style=")), "Bold")
 OUT = ROOT / "dist" / f"Ttukttak-{STYLE}.ttf"
@@ -42,7 +42,17 @@ VERSION = "0.1"
 UPM = 1000
 ASC, DESC = 880, -120
 W0 = WEIGHTS[STYLE][0]  # the stroke width
-W, R = W0, W0 / 2  # the width in use: a crowded letter may draw a little thinner
+# Horizontal strokes are drawn a little thinner than upright ones, as in
+# nearly every Hangul typeface: the eye sees a horizontal as heavier, and
+# Hangul stacks many of them. Every stroke is the trace of one elliptical
+# pen, R wide and RH tall, so corners where the two meet stay flush.
+HC = .84
+W, R, RH = W0, W0 / 2, W0 / 2 * HC  # the width in use: a crowded letter may draw a little thinner
+
+
+def set_width(w):
+    global W, R, RH
+    W, R, RH = w, w / 2, w / 2 * HC
 GAP = 26        # the least room between two strokes that must not touch
 
 
@@ -71,29 +81,30 @@ class Glyph:
         if n < 1e-6:
             self.dot(p)
             return
-        a = math.atan2(dy, dx)
-        segs = []
-        start = (x0 + R * math.cos(a - math.pi / 2), y0 + R * math.sin(a - math.pi / 2))
-        segs.append(("L", (x1 + R * math.cos(a - math.pi / 2), y1 + R * math.sin(a - math.pi / 2))))
-        segs += _arc(x1, y1, R, R, a - math.pi / 2, a + math.pi / 2)
-        segs.append(("L", (x0 + R * math.cos(a + math.pi / 2), y0 + R * math.sin(a + math.pi / 2))))
-        segs += _arc(x0, y0, R, R, a + math.pi / 2, a + 3 * math.pi / 2)
-        self._add(start, segs)
+        # where the pen's edge runs parallel to the stroke
+        t = math.atan2(-RH * dx, R * dy)
+        e = lambda t: (R * math.cos(t), RH * math.sin(t))
+        (ax, ay), (bx, by) = e(t), e(t + math.pi)
+        segs = [("L", (x1 + ax, y1 + ay))]
+        segs += _arc(x1, y1, R, RH, t, t + math.pi)
+        segs.append(("L", (x0 + bx, y0 + by)))
+        segs += _arc(x0, y0, R, RH, t + math.pi, t + 2 * math.pi)
+        self._add((x0 + ax, y0 + ay), segs)
 
     def path(self, *pts):
         for p, q in zip(pts, pts[1:]):
             self.bar(p, q)
 
     def dot(self, p, r=None):
-        r = r or R
+        rx, ry = (r, r) if r else (R, RH)
         x, y = p
-        self._add((x + r, y), _arc(x, y, r, r, 0, 2 * math.pi))
+        self._add((x + rx, y), _arc(x, y, rx, ry, 0, 2 * math.pi))
 
     def ring(self, c, rx, ry):
         """A closed ring whose centre line is the ellipse c, rx, ry."""
         x, y = c
-        self._add((x + rx + R, y), _arc(x, y, rx + R, ry + R, 0, 2 * math.pi))
-        ix, iy = max(rx - R, 1), max(ry - R, 1)
+        self._add((x + rx + R, y), _arc(x, y, rx + R, ry + RH, 0, 2 * math.pi))
+        ix, iy = max(rx - R, 1), max(ry - RH, 1)
         self._add((x + ix, y), _arc(x, y, ix, iy, 0, 2 * math.pi), solid=False)
 
     def arc(self, c, rx, ry, a0, a1):
@@ -103,13 +114,13 @@ class Glyph:
             a0, a1 = a1, a0
         t0, t1 = math.radians(a0), math.radians(a1)
         x, y = c
-        start = (x + (rx + R) * math.cos(t0), y + (ry + R) * math.sin(t0))
-        segs = _arc(x, y, rx + R, ry + R, t0, t1)
+        start = (x + (rx + R) * math.cos(t0), y + (ry + RH) * math.sin(t0))
+        segs = _arc(x, y, rx + R, ry + RH, t0, t1)
         ex, ey = x + rx * math.cos(t1), y + ry * math.sin(t1)
-        segs += _arc(ex, ey, R, R, t1, t1 + math.pi)
-        segs += _arc(x, y, rx - R, ry - R, t1, t0)
+        segs += _arc(ex, ey, R, RH, t1, t1 + math.pi)
+        segs += _arc(x, y, rx - R, ry - RH, t1, t0)
         sx, sy = x + rx * math.cos(t0), y + ry * math.sin(t0)
-        segs += _arc(sx, sy, R, R, t0 + math.pi, t0 + 2 * math.pi)
+        segs += _arc(sx, sy, R, RH, t0 + math.pi, t0 + 2 * math.pi)
         self._add(start, segs)
 
     def outline(self):
@@ -184,7 +195,11 @@ def _reverse(start, segs):
 # ---------------------------------------------------------------- Hangul
 # Layout boxes are in a square body, x 0..1 left to right, y 0..1 top to
 # bottom, and are the outer edges of the ink.
-BODY = (60, 820, 940, -60)  # left, top, right, bottom in font units
+# A syllable is a little taller than wide and set on an advance narrower
+# than the em, as in 나눔스퀘어라운드 (910) and SUIT (874): at 1000 the
+# text looks loose and the letters squat.
+HW = 920  # advance of a syllable
+BODY = (45, 820, 875, -60)  # left, top, right, bottom in font units
 
 L_NAMES = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
 V_NAMES = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
@@ -219,15 +234,25 @@ def layout(v, L, T):
     dbl = L in "ㄲㄸㅃㅆㅉ"  # two letters side by side want more width
     # A pair gets a little more width than one letter, not all of it: the
     # vowel keeps room for its own strokes (two of them in ㅐ ㅔ).
-    lw = (.53 if dbl else .43) if wide else (.6 if dbl else .53)  # right edge of the initial
+    lw = (.56 if dbl else .5) if wide else (.6 if dbl else .53)  # right edge of the initial
     vx = lw + .07  # left edge of an upright vowel
     if T == " ":
         if k == "V":
-            return {"L": (0, .1, lw, .9), "V": (vx, 0, 1, 1)}
+            # the initial a little above the middle, as the eye expects
+            return {"L": (0, .07, lw, .86), "V": (vx, 0, 1, 1)}
+        # Over a lying vowel the initial is the big part, as in most type:
+        # ㅗ ㅛ keep a short stem with the bar low, ㅜ ㅠ hang theirs from a
+        # bar close under the initial, ㅡ sits just below.
+        lying = COMPOUND.get(v, v)[0]
+        lb, vb = {"ㅗ": (.6, (.68, .94)), "ㅛ": (.6, (.68, .94)), "ㅜ": (.5, (.58, 1)),
+                  "ㅠ": (.5, (.58, 1)), "ㅡ": (.62, (.7, .9))}[lying]
         if k == "H":
-            return {"L": (.1, .02, .9, .5), "V": (0, .57, 1, .98)}
-        return {"L": (.04, .02, .6 if dbl else (.5 if wide else .6), .5), "H": (0, .57, .58 if wide else .72, .98),
-                "V": (.63 if wide else .78, 0, 1, 1)}
+            # Without a final these are drawn smaller than the rest, top
+            # lowered and foot raised a little, or they look too big.
+            f = lambda y: .07 + y * .84
+            return {"L": (.08, f(0), .92, f(lb)), "V": (0, f(vb[0]), 1, f(vb[1]))}
+        return {"L": (.04, 0, .6 if dbl else (.44 if wide else .6), lb), "H": (0, vb[0], .5 if wide else .72, vb[1]),
+                "V": (.54 if wide else .78, 0, 1, 1)}
     nL, nT = NEED.get(L, 1), NEED.get(T, 1)
     if k == "V":
         t0 = 1 - .355 * nT  # top of the final
@@ -241,15 +266,17 @@ def layout(v, L, T):
         return {"L": (0, .03, lw, t0 - .08), "V": (vx, 0, 1, t0 - .045), "T": T_}
     # Initial, lying vowel and final stacked: the vowel keeps its height,
     # the other two share what is left by how much each needs.
-    gap, vh = .05, .205
+    lying = COMPOUND.get(v, v)[0]
+    # the band for the lying vowel: room for its bar and a stem that shows
+    gap, vh = .05, {"ㅜ": .27, "ㅠ": .27, "ㅗ": .2, "ㅛ": .2, "ㅡ": .12}[lying]
     rest = 1 - vh - 2 * gap
     hL = rest * nL / (nL + nT)
     l1, v0, v1, t0 = hL, hL + gap, hL + gap + vh, hL + 2 * gap + vh
     T_ = (.06, t0, .94, 1)
     if k == "H":
-        return {"L": (.14, 0, .86, l1), "V": (0, v0, 1, v1), "T": T_}
-    return {"L": (.04, 0, .6 if dbl else (.5 if wide else .6), l1), "H": (0, v0, .58 if wide else .72, v1),
-            "V": (.63 if wide else .78, 0, 1, v1), "T": T_}
+        return {"L": (.1, 0, .9, l1), "V": (0, v0, 1, v1), "T": T_}
+    return {"L": (.04, 0, .6 if dbl else (.44 if wide else .6), l1), "H": (0, v0, .5 if wide else .72, v1),
+            "V": (.54 if wide else .78, 0, 1, v1), "T": T_}
 
 
 class Box:
@@ -259,7 +286,7 @@ class Box:
     def __init__(self, x0, top, x1, bottom):
         self.x0, self.top, self.x1, self.bottom = x0, top, x1, bottom
         self.cx0, self.cx1 = x0 + R, x1 - R
-        self.ctop, self.cbot = top - R, bottom + R
+        self.ctop, self.cbot = top - RH, bottom + RH
         self.w = self.cx1 - self.cx0
         self.h = self.ctop - self.cbot
 
@@ -298,12 +325,18 @@ FIT = {
 }
 
 
-def consonant(g, c, b, half=False):
-    global W, R
+def consonant(g, c, b, half=False, side=False):
+    """side: an initial with the vowel standing to its right. There, as in
+    most Hangul type, ㄱ ㅋ sweep their stroke down to the left and ㅅ ㅈ ㅊ
+    stand on one long leg with a short one from its middle; elsewhere they
+    are drawn square and even."""
     if c in PAIRS:
-        left, right = b.split(.42 if PAIRS[c][1] == "ㅎ" else .5)
-        consonant(g, PAIRS[c][0], left, True)
-        consonant(g, PAIRS[c][1], right, True)
+        a, z = PAIRS[c]
+        # The first of a doubled initial is the narrower one.
+        at = .42 if z == "ㅎ" else (.47 if side and a == z else .5)
+        left, right = b.split(at)
+        consonant(g, a, left, True, side)
+        consonant(g, z, right, True, side)
         return
     ax, bx, ay, by = FIT.get(c, (1, 0, 1, 0))
     ow, oh = b.x1 - b.x0, b.top - b.bottom
@@ -323,17 +356,45 @@ def consonant(g, c, b, half=False):
         b = Box(b.x0, m + hh, b.x1, m - hh)
         oh = b.top - b.bottom
     w_ = max(min(W0, (ow - bx) / ax, (oh - by) / ay), W0 * .6)
-    W, R = w_, w_ / 2
+    set_width(w_)
     try:
-        _consonant(g, c, Box(b.x0, b.top, b.x1, b.bottom))
+        _consonant(g, c, Box(b.x0, b.top, b.x1, b.bottom), side)
     finally:
-        W, R = W0, W0 / 2
+        set_width(W0)
 
 
-def _consonant(g, c, b):
+def _sweep(g, P, x0, y0, x1, y1):
+    """A stroke from (x0, y0) straight down, then curving off to the lower
+    left to end at (x1, y1): the descender of ㄱ beside a vowel."""
+    pts = []
+    for i in range(13):
+        t = i / 12
+        # quadratic: start, corner below the start, end
+        cx, cy = x0, y0 + (y1 - y0) * .55
+        x = (1 - t) ** 2 * x0 + 2 * (1 - t) * t * cx + t * t * x1
+        y = (1 - t) ** 2 * y0 + 2 * (1 - t) * t * cy + t * t * y1
+        pts.append(P(x, y))
+    g.path(*pts)
+
+
+def _legs(g, P, top_x, top_y, side):
+    """The two legs of ㅅ (and of ㅈ ㅊ under their bar) from (top_x, top_y)."""
+    if side:
+        g.bar(P(top_x, top_y), P(0, 1))
+        t = .42  # the short leg leaves the long one this far down
+        g.bar(P(top_x * (1 - t), top_y + (1 - top_y) * t), P(1, 1))
+    else:
+        g.path(P(0, 1), P(top_x, top_y), P(1, 1))
+
+
+def _consonant(g, c, b, side=False):
     P = b.p
     w, h = b.w, b.h
-    if c == "ㄱ":
+    if c == "ㄱ" and side:
+        g.bar(P(0, 0), P(1, 0))
+        g.bar(P(1, 0), P(1, .25))
+        g.bar(P(1, .25), P(.62, 1))
+    elif c == "ㄱ":
         g.path(P(0, 0), P(1, 0), P(1, 1))
     elif c == "ㄴ":
         g.path(P(0, 0), P(0, 1), P(1, 1))
@@ -347,20 +408,31 @@ def _consonant(g, c, b):
         g.path(P(0, 0), P(0, 1), P(1, 1), P(1, 0))
         g.bar(P(0, .36), P(1, .36))  # above the middle: the closed part below needs the room
     elif c == "ㅅ":
-        g.path(P(0, 1), P(.5, 0), P(1, 1))
+        _legs(g, P, .55 if side else .5, 0, side)
     elif c == "ㅇ":
         r = min(w, h) / 2
         cx, cy = P(.5, .5)
-        # In a low wide box, an oval rather than a small circle.
-        g.ring((cx, cy), min(w / 2, r * (1.35 if w > 1.3 * h else 1.08)), r)
+        if side:
+            # Beside a standing vowel: a little taller than wide, as in
+            # most type, filling the narrow box rather than shrinking in it.
+            rx = w / 2
+            g.ring((cx, cy), rx, min(h / 2, rx * 1.1))
+        else:
+            # In a low wide box, an oval rather than a small circle.
+            g.ring((cx, cy), min(w / 2, r * (1.35 if w > 1.3 * h else 1.08)), r)
     elif c == "ㅈ":
         g.bar(P(0, 0), P(1, 0))
-        g.path(P(0, 1), P(.5, 0), P(1, 1))
+        _legs(g, P, .55 if side else .5, 0, side)
     elif c == "ㅊ":
         tb = min(.24 * h, max(h - 2.2 * (W + GAP), W * .3))
         g.bar(b.at(w / 2, 0), b.at(w / 2, tb))
         g.bar(b.at(0, tb), b.at(w, tb))
-        g.path(b.at(0, h), b.at(w / 2, tb), b.at(w, h))
+        _legs(g, P, .55 if side else .5, tb / h, side)
+    elif c == "ㅋ" and side:
+        g.bar(P(0, 0), P(1, 0))
+        g.bar(P(1, 0), P(1, .25))
+        g.bar(P(1, .25), P(.62, 1))
+        g.bar(P(0, .45), P(.87, .45))
     elif c == "ㅋ":
         g.path(P(0, 0), P(1, 0), P(1, 1))
         g.bar(P(0, .5), P(1, .5))
@@ -387,18 +459,17 @@ def _consonant(g, c, b):
 
 
 # Width a vowel needs, in strokes: two upright strokes with room between.
-VFIT = {v: 2.7 for v in "ㅐㅒㅔㅖ"}
+VFIT = {v: 3.1 for v in "ㅐㅒㅔㅖ"}
 
 
 def vowel(g, v, b):
-    global W, R
     ow = b.x1 - b.x0
     w_ = max(min(W0, ow / VFIT.get(v, 1)), W0 * .6)
-    W, R = w_, w_ / 2
+    set_width(w_)
     try:
         _vowel(g, v, Box(b.x0, b.top, b.x1, b.bottom))
     finally:
-        W, R = W0, W0 / 2
+        set_width(W0)
 
 
 def _vowel(g, v, b):
@@ -429,14 +500,16 @@ def _vowel(g, v, b):
         g.bar(at(w / 2, 0), at(w / 2, h))
     elif v in "ㅐㅒ":
         # ㅏ then ㅣ, the branch joining the two strokes, as type usually has it.
-        x0, x1 = w * .04, w
-        g.bar(at(x0, 0), at(x0, h))
+        # The inner stroke stops short of the outer one at both ends, as in
+        # most type: two strokes of one length read as a fence.
+        x0, x1 = w * .2, w
+        g.bar(at(x0, h * .08), at(x0, h * .9))
         g.bar(at(x1, 0), at(x1, h))
         for y in ticks(2 if v == "ㅒ" else 1, 0, h, False):
             g.bar(at(x0, y), at(x1, y))
     elif v in "ㅔㅖ":
-        x0, x1 = w * .5, w
-        g.bar(at(x0, 0), at(x0, h))
+        x0, x1 = w * .3, w
+        g.bar(at(x0, h * .08), at(x0, h * .9))
         g.bar(at(x1, 0), at(x1, h))
         for y in ticks(2 if v == "ㅖ" else 1, 0, h, False):
             g.bar(at(0, y), at(x0, y))
@@ -459,7 +532,7 @@ def _vowel(g, v, b):
 def syllable(L, V, T):
     g = Glyph()
     lay = layout(V, L, T)
-    consonant(g, L, body_box(lay["L"]))
+    consonant(g, L, body_box(lay["L"]), side=vowel_kind(V) == "V")
     if V in COMPOUND:
         a, c = COMPOUND[V]
         vowel(g, a, body_box(lay["H"]))
@@ -718,7 +791,9 @@ def latin():
         g.bar((210, 520), (210 + 170 * math.cos(t), 520 + 170 * math.sin(t)))
     g = new("<", 440); g.path((440 - R, 520), (R, 300), (440 - R, 80))
     g = new(">", 440); g.path((R, 520), (440 - R, 300), (R, 80))
-    g = new("·", 2 * d); g.dot((d, 300), d)
+    # · sits in Korean text between words: a full dot, at the middle of a
+    # syllable, with room on both sides.
+    g = new("·", 2 * d + 120); g.dot((d + 60, 370), d * 1.15)
 
     # More ASCII ---------------------------------------------------------------
     def s_curve(g, cx, top, bot, hw):
@@ -836,7 +911,7 @@ def build():
         add(ord(ch), jamo(ch), UPM)
     for i in range(11172):
         L, V, T = L_NAMES[i // 588], V_NAMES[(i % 588) // 28], T_NAMES[i % 28]
-        add(0xAC00 + i, syllable(L, V, T), UPM)
+        add(0xAC00 + i, syllable(L, V, T), HW)
         if i % 1000 == 999:
             print(f"  {i + 1} / 11172", flush=True)
 
