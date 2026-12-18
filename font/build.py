@@ -1,0 +1,718 @@
+"""Builds 뚝딱체 (Ttukttak), the 뚝딱 series' own typeface: dist/Ttukttak-<style>.ttf
+
+Every glyph is drawn from the same parts as the ㄸ in the 뚝딱 icons: bars of
+one fixed width with round ends, and rings. Nothing is drawn by hand point by
+point; the parts are written down here as centre lines and turned into
+outlines, and overlapping parts are merged into one clean outline.
+
+Hangul: all 11,172 syllables are put together from their letters (자모), as
+the script itself works. Each syllable falls into one of eight layouts (vowel
+standing right, lying below, or both, each with or without a final), and each
+layout gives every letter a box. A letter is drawn to fill its box, with the
+stroke width kept the same everywhere, so small boxes get tighter letters, not
+thinner ones.
+
+Also: the 51 compatibility letters (ㄱ…ㅣ), A–Z, a–z, 0–9 and common
+punctuation.
+
+Two weights, the same drawing with a different stroke width: Bold for text,
+Black for logos and icons.
+
+Run: python build.py [--style=Bold|Black] [--sample]
+     (needs fonttools and skia-pathops; --sample draws dist/specimen-<style>.png
+     and needs Pillow)
+"""
+import math
+import sys
+from pathlib import Path
+
+import pathops
+from fontTools.fontBuilder import FontBuilder
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+
+ROOT = Path(__file__).resolve().parent
+WEIGHTS = {"Bold": (92, 700), "Black": (124, 900)}  # stroke width, weight class
+STYLE = next((a.split("=")[1] for a in sys.argv if a.startswith("--style=")), "Bold")
+OUT = ROOT / "dist" / f"Ttukttak-{STYLE}.ttf"
+VERSION = "0.1"
+
+UPM = 1000
+ASC, DESC = 880, -120
+W = WEIGHTS[STYLE][0]  # the stroke width, everywhere
+R = W / 2
+GAP = 26        # the least room between two strokes that must not touch
+
+
+# ---------------------------------------------------------------- outlines
+class Glyph:
+    """Collects bars, rings and arcs (y up) and merges them into outlines."""
+
+    def __init__(self):
+        self.contours = []  # each: (start, [("L", p) | ("Q", c, p)])
+
+    # A contour is kept as a start point and segments; solid shapes are
+    # made counter-clockwise, holes clockwise, so overlaps add up.
+    def _add(self, start, segs, solid=True):
+        pts = [start] + [s[-1] for s in segs]
+        area = sum(pts[i][0] * pts[(i + 1) % len(pts)][1] - pts[(i + 1) % len(pts)][0] * pts[i][1]
+                   for i in range(len(pts)))
+        if (area > 0) != solid:
+            start, segs = _reverse(start, segs)
+        self.contours.append((start, segs))
+
+    def bar(self, p, q):
+        """A straight stroke from p to q with round ends."""
+        (x0, y0), (x1, y1) = p, q
+        dx, dy = x1 - x0, y1 - y0
+        n = math.hypot(dx, dy)
+        if n < 1e-6:
+            self.dot(p)
+            return
+        a = math.atan2(dy, dx)
+        segs = []
+        start = (x0 + R * math.cos(a - math.pi / 2), y0 + R * math.sin(a - math.pi / 2))
+        segs.append(("L", (x1 + R * math.cos(a - math.pi / 2), y1 + R * math.sin(a - math.pi / 2))))
+        segs += _arc(x1, y1, R, R, a - math.pi / 2, a + math.pi / 2)
+        segs.append(("L", (x0 + R * math.cos(a + math.pi / 2), y0 + R * math.sin(a + math.pi / 2))))
+        segs += _arc(x0, y0, R, R, a + math.pi / 2, a + 3 * math.pi / 2)
+        self._add(start, segs)
+
+    def path(self, *pts):
+        for p, q in zip(pts, pts[1:]):
+            self.bar(p, q)
+
+    def dot(self, p, r=R):
+        x, y = p
+        self._add((x + r, y), _arc(x, y, r, r, 0, 2 * math.pi))
+
+    def ring(self, c, rx, ry):
+        """A closed ring whose centre line is the ellipse c, rx, ry."""
+        x, y = c
+        self._add((x + rx + R, y), _arc(x, y, rx + R, ry + R, 0, 2 * math.pi))
+        ix, iy = max(rx - R, 1), max(ry - R, 1)
+        self._add((x + ix, y), _arc(x, y, ix, iy, 0, 2 * math.pi), solid=False)
+
+    def arc(self, c, rx, ry, a0, a1):
+        """An open stroke along the ellipse c, rx, ry from angle a0 to a1
+        (degrees, counter-clockwise, 0 = right), with round ends."""
+        if a1 < a0:
+            a0, a1 = a1, a0
+        t0, t1 = math.radians(a0), math.radians(a1)
+        x, y = c
+        start = (x + (rx + R) * math.cos(t0), y + (ry + R) * math.sin(t0))
+        segs = _arc(x, y, rx + R, ry + R, t0, t1)
+        ex, ey = x + rx * math.cos(t1), y + ry * math.sin(t1)
+        segs += _arc(ex, ey, R, R, t1, t1 + math.pi)
+        segs += _arc(x, y, rx - R, ry - R, t1, t0)
+        sx, sy = x + rx * math.cos(t0), y + ry * math.sin(t0)
+        segs += _arc(sx, sy, R, R, t0 + math.pi, t0 + 2 * math.pi)
+        self._add(start, segs)
+
+    def outline(self):
+        p = pathops.Path()
+        for start, segs in self.contours:
+            p.moveTo(*start)
+            for s in segs:
+                if s[0] == "L":
+                    p.lineTo(*s[1])
+                else:
+                    p.quadTo(*s[1], *s[2])
+            p.close()
+        p.simplify(fix_winding=True, keep_starting_points=False, clockwise=True)
+        return p
+
+
+def _arc(cx, cy, rx, ry, t0, t1):
+    """Quadratic pieces along an ellipse from angle t0 to t1 (radians)."""
+    n = max(1, math.ceil(abs(t1 - t0) / (math.pi / 4) - 1e-9))
+    out = []
+    for i in range(n):
+        s = t0 + (t1 - t0) * i / n
+        e = t0 + (t1 - t0) * (i + 1) / n
+        m, k = (s + e) / 2, 1 / math.cos((e - s) / 2)
+        out.append(("Q", (cx + rx * k * math.cos(m), cy + ry * k * math.sin(m)),
+                    (cx + rx * math.cos(e), cy + ry * math.sin(e))))
+    return out
+
+
+def _reverse(start, segs):
+    pts = [start]
+    for s in segs:
+        pts.append(s[-1])
+    rev = []
+    for i in range(len(segs) - 1, -1, -1):
+        s = segs[i]
+        to = pts[i]
+        rev.append(("L", to) if s[0] == "L" else ("Q", s[1], to))
+    return pts[-1], rev
+
+
+# ---------------------------------------------------------------- Hangul
+# Layout boxes are in a square body, x 0..1 left to right, y 0..1 top to
+# bottom, and are the outer edges of the ink.
+BODY = (60, 820, 940, -60)  # left, top, right, bottom in font units
+
+L_NAMES = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+V_NAMES = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+T_NAMES = " ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ"
+
+PAIRS = {  # letters drawn as two letters side by side
+    "ㄲ": "ㄱㄱ", "ㄸ": "ㄷㄷ", "ㅃ": "ㅂㅂ", "ㅆ": "ㅅㅅ", "ㅉ": "ㅈㅈ",
+    "ㄳ": "ㄱㅅ", "ㄵ": "ㄴㅈ", "ㄶ": "ㄴㅎ", "ㄺ": "ㄹㄱ", "ㄻ": "ㄹㅁ", "ㄼ": "ㄹㅂ",
+    "ㄽ": "ㄹㅅ", "ㄾ": "ㄹㅌ", "ㄿ": "ㄹㅍ", "ㅀ": "ㄹㅎ", "ㅄ": "ㅂㅅ",
+}
+COMPOUND = {"ㅘ": "ㅗㅏ", "ㅙ": "ㅗㅐ", "ㅚ": "ㅗㅣ", "ㅝ": "ㅜㅓ", "ㅞ": "ㅜㅔ", "ㅟ": "ㅜㅣ", "ㅢ": "ㅡㅣ"}
+WIDE = set("ㅐㅒㅔㅖㅙㅞ")  # vowels with two upright strokes
+
+
+def vowel_kind(v):
+    if v in COMPOUND:
+        return "C"
+    if v in "ㅗㅛㅜㅠㅡ":
+        return "H"
+    return "V"
+
+
+# How much height a letter wants, next to an ordinary one: ㅎ stacks three
+# things (tick, bar, ring), ㄹ and its kind stack three bars.
+NEED = {**{c: 1.2 for c in "ㅎㄶㅀ"}, **{c: 1.07 for c in "ㄹㄺㄻㄼㄽㄾㄿㅂㅃㅄㅌㅍㅊㅋ"}}
+
+
+def layout(v, L, T):
+    """Boxes (x0, y0, x1, y1) for initial, vowel parts and final."""
+    k, wide = vowel_kind(v), v in WIDE
+    lw = .43 if wide else .53  # right edge of an initial beside the vowel
+    vx = .5 if wide else .6    # left edge of an upright vowel
+    if T == " ":
+        if k == "V":
+            return {"L": (0, .1, lw, .9), "V": (vx, 0, 1, 1)}
+        if k == "H":
+            return {"L": (.1, .02, .9, .5), "V": (0, .57, 1, .98)}
+        return {"L": (0, .02, .46 if wide else .5, .5), "H": (0, .57, .56 if wide else .7, .98),
+                "V": (.6 if wide else .76, 0, 1, 1)}
+    nL, nT = NEED.get(L, 1), NEED.get(T, 1)
+    if k == "V":
+        t0 = 1 - .355 * nT  # top of the final
+        T_ = (.06, t0, .94, 1)
+        return {"L": (0, .03, lw, t0 - .08), "V": (vx, 0, 1, t0 - .045), "T": T_}
+    # Initial, lying vowel and final stacked: the vowel keeps its height,
+    # the other two share what is left by how much each needs.
+    gap, vh = .05, .205
+    rest = 1 - vh - 2 * gap
+    hL = rest * nL / (nL + nT)
+    l1, v0, v1, t0 = hL, hL + gap, hL + gap + vh, hL + 2 * gap + vh
+    T_ = (.06, t0, .94, 1)
+    if k == "H":
+        return {"L": (.14, 0, .86, l1), "V": (0, v0, 1, v1), "T": T_}
+    return {"L": (0, 0, .46 if wide else .5, l1), "H": (0, v0, .56 if wide else .7, v1),
+            "V": (.6 if wide else .76, 0, 1, v1), "T": T_}
+
+
+class Box:
+    """A letter's box in font units: outer edges, and the centre-line area
+    inside it (the outer edges less half a stroke all round)."""
+
+    def __init__(self, x0, top, x1, bottom):
+        self.x0, self.top, self.x1, self.bottom = x0, top, x1, bottom
+        self.cx0, self.cx1 = x0 + R, x1 - R
+        self.ctop, self.cbot = top - R, bottom + R
+        self.w = self.cx1 - self.cx0
+        self.h = self.ctop - self.cbot
+
+    def p(self, u, v):
+        """A point by fractions of the centre-line area (v down)."""
+        return (self.cx0 + u * self.w, self.ctop - v * self.h)
+
+    def at(self, x, y):
+        """A point by font units from the area's top left (y down)."""
+        return (self.cx0 + x, self.ctop - y)
+
+    def split(self, frac_gap=0.09):
+        g = max(GAP + 6, (self.x1 - self.x0) * frac_gap)
+        mid = (self.x0 + self.x1) / 2
+        return Box(self.x0, self.top, mid - g / 2, self.bottom), Box(mid + g / 2, self.top, self.x1, self.bottom)
+
+
+def body_box(r):
+    l, t, rr, b = BODY
+    x0, y0, x1, y1 = r
+    return Box(l + x0 * (rr - l), t - y0 * (t - b), l + x1 * (rr - l), t - y1 * (t - b))
+
+
+def consonant(g, c, b):
+    if c in PAIRS:
+        left, right = b.split()
+        consonant(g, PAIRS[c][0], left)
+        consonant(g, PAIRS[c][1], right)
+        return
+    P = b.p
+    w, h = b.w, b.h
+    if c == "ㄱ":
+        g.path(P(0, 0), P(1, 0), P(1, 1))
+    elif c == "ㄴ":
+        g.path(P(0, 0), P(0, 1), P(1, 1))
+    elif c == "ㄷ":
+        g.path(P(1, 0), P(0, 0), P(0, 1), P(1, 1))
+    elif c == "ㄹ":
+        g.path(P(0, 0), P(1, 0), P(1, .5), P(0, .5), P(0, 1), P(1, 1))
+    elif c == "ㅁ":
+        g.path(P(0, 0), P(1, 0), P(1, 1), P(0, 1), P(0, 0))
+    elif c == "ㅂ":
+        g.path(P(0, 0), P(0, 1), P(1, 1), P(1, 0))
+        g.bar(P(0, .5), P(1, .5))
+    elif c == "ㅅ":
+        g.path(P(0, 1), P(.5, 0), P(1, 1))
+    elif c == "ㅇ":
+        r = min(w, h) / 2
+        cx, cy = P(.5, .5)
+        g.ring((cx, cy), min(w / 2, r * 1.08), r)
+    elif c == "ㅈ":
+        g.bar(P(0, 0), P(1, 0))
+        g.path(P(0, 1), P(.5, 0), P(1, 1))
+    elif c == "ㅊ":
+        tb = min(.24 * h, max(h - 2.2 * (W + GAP), W * .3))
+        g.bar(b.at(w / 2, 0), b.at(w / 2, tb))
+        g.bar(b.at(0, tb), b.at(w, tb))
+        g.path(b.at(0, h), b.at(w / 2, tb), b.at(w, h))
+    elif c == "ㅋ":
+        g.path(P(0, 0), P(1, 0), P(1, 1))
+        g.bar(P(0, .5), P(1, .5))
+    elif c == "ㅌ":
+        g.path(P(1, 0), P(0, 0), P(0, 1), P(1, 1))
+        g.bar(P(0, .5), P(1, .5))
+    elif c == "ㅍ":
+        g.bar(P(0, 0), P(1, 0))
+        g.bar(P(0, 1), P(1, 1))
+        g.bar(P(.3, 0), P(.3, 1))
+        g.bar(P(.7, 0), P(.7, 1))
+    elif c == "ㅎ":
+        hole = R + 14  # the ring keeps at least this much open
+        gap = GAP if h > 3 * W else GAP * .7
+        tb = min(.2 * h, h - (W + gap) - 2 * hole)
+        tb = max(tb, 0)
+        if tb > W * .4:
+            g.bar(b.at(w / 2, 0), b.at(w / 2, tb))
+        g.bar(b.at(w * .1, tb), b.at(w * .9, tb))
+        top = tb + W + gap
+        ry = max((h - top) / 2, hole)
+        rx = min(w / 2, max(ry * 1.15, ry + 10))
+        g.ring(b.at(w / 2, top + ry), rx, ry)
+    else:
+        raise KeyError(c)
+
+
+def vowel(g, v, b):
+    """Simple vowels, drawn into their own box."""
+    w, h = b.w, b.h
+    at = b.at
+
+    def ticks(n, y0, y1, horiz):
+        # n branches spread around the middle, at least a stroke and a gap apart
+        if n == 1:
+            return [(y0 + y1) / 2]
+        span = y1 - y0
+        d = max(span * .28, W + GAP)
+        m = (y0 + y1) / 2
+        return [m - d / 2, m + d / 2]
+
+    if v in "ㅏㅑ":
+        x = w * .22
+        g.bar(at(x, 0), at(x, h))
+        for y in ticks(2 if v == "ㅑ" else 1, 0, h, False):
+            g.bar(at(x, y), at(w, y))
+    elif v in "ㅓㅕ":
+        x = w * .78
+        g.bar(at(x, 0), at(x, h))
+        for y in ticks(2 if v == "ㅕ" else 1, 0, h, False):
+            g.bar(at(0, y), at(x, y))
+    elif v == "ㅣ":
+        g.bar(at(w / 2, 0), at(w / 2, h))
+    elif v in "ㅐㅒ":
+        x0, x1 = w * .08, w
+        g.bar(at(x0, 0), at(x0, h))
+        g.bar(at(x1, 0), at(x1, h))
+        for y in ticks(2 if v == "ㅒ" else 1, 0, h, False):
+            g.bar(at(x0, y), at(x1, y))
+    elif v in "ㅔㅖ":
+        x0, x1 = w * .55, w
+        g.bar(at(x0, 0), at(x0, h))
+        g.bar(at(x1, 0), at(x1, h))
+        for y in ticks(2 if v == "ㅖ" else 1, 0, h, False):
+            g.bar(at(0, y), at(x0, y))
+    elif v in "ㅗㅛ":
+        g.bar(at(0, h), at(w, h))
+        xs = [w / 2] if v == "ㅗ" else [w * .32, w * .68]
+        for x in xs:
+            g.bar(at(x, 0), at(x, h))
+    elif v in "ㅜㅠ":
+        g.bar(at(0, 0), at(w, 0))
+        xs = [w * .55] if v == "ㅜ" else [w * .32, w * .68]
+        for x in xs:
+            g.bar(at(x, 0), at(x, h))
+    elif v == "ㅡ":
+        g.bar(at(0, h / 2), at(w, h / 2))
+    else:
+        raise KeyError(v)
+
+
+def syllable(L, V, T):
+    g = Glyph()
+    lay = layout(V, L, T)
+    consonant(g, L, body_box(lay["L"]))
+    if V in COMPOUND:
+        a, c = COMPOUND[V]
+        vowel(g, a, body_box(lay["H"]))
+        vowel(g, c, body_box(lay["V"]))
+    else:
+        vowel(g, V, body_box(lay["V"]))
+    if T != " ":
+        consonant(g, T, body_box(lay["T"]))
+    return g
+
+
+def jamo(ch):
+    """A letter on its own (U+3131…), centred in the body."""
+    g = Glyph()
+    if ch in V_NAMES:
+        if ch in COMPOUND:
+            a, c = COMPOUND[ch]
+            vowel(g, a, body_box((.06, .5, .64, .9)))
+            vowel(g, c, body_box((.7 if ch not in WIDE else .58, .1, .94, .9)))
+        elif vowel_kind(ch) == "H":
+            vowel(g, ch, body_box((.1, .35, .9, .75)))
+        else:
+            vowel(g, ch, body_box((.25, .1, .75, .9)))
+    else:
+        consonant(g, ch, body_box((.15, .15, .85, .85)))
+    return g
+
+
+# ---------------------------------------------------------------- Latin
+CAP, XH, ASC_L, DSC = 700, 520, 740, -190
+cB, cT, cM = R, CAP - R, CAP / 2  # centre lines of base, cap top, cap middle
+xT = XH - R
+
+
+def latin():
+    """Returns {char: (advance, Glyph)}. Centre lines; x from 0 at the left
+    edge of the ink (side bearings are added later)."""
+    G = {}
+
+    def new(ch, width):
+        g = Glyph()
+        G[ch] = (width, g)
+        return g
+
+    # Capitals ----------------------------------------------------------
+    w = 520
+    g = new("A", 600)
+    g.path((R, cB), (300, cT), (600 - R, cB))
+    g.bar((130, 230), (470, 230))
+    g = new("B", w)
+    g.path((R + 250, cM), (R, cM), (R, cT), (w - 220, cT))
+    g.arc((w - 220, (cT + cM) / 2), 220 - R - 30 + 30, (cT - cM) / 2, -90, 90)
+    g.path((R, cM), (R, cB), (w - 200, cB))
+    g.arc((w - 200, (cM + cB) / 2), 200 - R, (cM - cB) / 2, -90, 90)
+    g.bar((w - 220, cM), (w - 200, cM))
+    g = new("C", 580)
+    g.arc((300, cM), 300 - R, cM - R, 42, 318)
+    g = new("D", 580)
+    g.path((300, cT), (R, cT), (R, cB), (300, cB))
+    g.arc((300, cM), 580 - 300 - R, cM - R, -90, 90)
+    g = new("E", 480)
+    g.path((480 - R, cT), (R, cT), (R, cB), (480 - R, cB))
+    g.bar((R, cM), (420, cM))
+    g = new("F", 460)
+    g.path((460 - R, cT), (R, cT), (R, cB))
+    g.bar((R, cM), (410, cM))
+    g = new("G", 600)
+    g.arc((310, cM), 310 - R, cM - R, 42, 360)
+    g.path((330, cM), (620 - R - 20, cM))
+    g = new("H", 560)
+    g.bar((R, cB), (R, cT)); g.bar((560 - R, cB), (560 - R, cT)); g.bar((R, cM), (560 - R, cM))
+    g = new("I", W)
+    g.bar((R, cB), (R, cT))
+    g = new("J", 440)
+    g.bar((440 - R, cT), (440 - R, 220))
+    g.arc((220, 220), 220 - R, 220 - R, 180, 360)
+    g = new("K", 540)
+    g.bar((R, cB), (R, cT))
+    g.path((540 - R, cT), (R + 20, 300))
+    g.path((190, 400), (540 - R, cB))
+    g = new("L", 440)
+    g.path((R, cT), (R, cB), (440 - R, cB))
+    g = new("M", 700)
+    g.path((R, cB), (R, cT), (350, 260), (700 - R, cT), (700 - R, cB))
+    g = new("N", 580)
+    g.path((R, cB), (R, cT), (580 - R, cB), (580 - R, cT))
+    g = new("O", 660)
+    g.ring((330, cM), 330 - R, cM - R)
+    g = new("P", 520)
+    g.path((R, cB), (R, cT), (300, cT))
+    g.arc((300, (cT + 300) / 2 + 20), 520 - 300 - R, (cT - 300) / 2 - 20 + 20, -90, 90)
+    g.bar((R, 300 + 0), (300, 300))
+    g = new("Q", 660)
+    g.ring((330, cM), 330 - R, cM - R)
+    g.bar((420, 180), (660 - R, cB))
+    g = new("R", 540)
+    g.path((R, cB), (R, cT), (300, cT))
+    g.arc((300, (cT + 300) / 2 + 20), 520 - 300 - R, (cT - 300) / 2 - 20 + 20, -90, 90)
+    g.bar((R, 300), (300, 300))
+    g.bar((300, 300), (540 - R, cB))
+    g = new("S", 520)
+    rr = (cT - cB) / 4
+    g.arc((260, cT - rr), 260 - R, rr, 90, 270)
+    g.arc((260, cT - rr), 260 - R, rr, 20, 90)
+    g.arc((260, cB + rr), 260 - R, rr, -90, 90)
+    g.arc((260, cB + rr), 260 - R, rr, 200, 270)
+    g = new("T", 540)
+    g.bar((R, cT), (540 - R, cT)); g.bar((270, cT), (270, cB))
+    g = new("U", 560)
+    g.bar((R, cT), (R, 260)); g.bar((560 - R, cT), (560 - R, 260))
+    g.arc((280, 260), 280 - R, 260 - R, 180, 360)
+    g = new("V", 600)
+    g.path((R, cT), (300, cB), (600 - R, cT))
+    g = new("W", 860)
+    g.path((R, cT), (215, cB), (430, cT), (645, cB), (860 - R, cT))
+    g = new("X", 580)
+    g.bar((R, cT), (580 - R, cB)); g.bar((580 - R, cT), (R, cB))
+    g = new("Y", 580)
+    g.path((R, cT), (290, cM), (580 - R, cT)); g.bar((290, cM), (290, cB))
+    g = new("Z", 520)
+    g.path((R, cT), (520 - R, cT), (R, cB), (520 - R, cB))
+
+    # Digits (all one width, so numbers line up) --------------------------
+    dw = 520
+    g = new("0", dw); g.ring((260, cM), 260 - R, cM - R)
+    g = new("1", dw); g.path((140, cT - 110), (300, cT), (300, cB)); g.bar((140, cB), (440, cB))
+    g = new("2", dw)
+    rr = (cT - cM) / 1.1
+    g.arc((260, cT - rr), 260 - R - 10, rr, -40, 160)
+    g.path((260 + (250 - R) * math.cos(math.radians(-40)), cT - rr + rr * math.sin(math.radians(-40))), (R, cB), (dw - R, cB))
+    g = new("3", dw)
+    rr = (cT - cB) / 4
+    g.arc((250, cT - rr), 250 - R, rr, -90, 160)
+    g.arc((250, cB + rr), 250 - R, rr, -160, 90)
+    g = new("4", dw); g.path((360, cB), (360, cT), (R, 220), (dw - R, 220))
+    g = new("5", dw)
+    g.path((dw - R - 20, cT), (R + 20, cT), (R + 20, 400), (250, 400))
+    g.arc((250, 210), 250 - R, 190, -90, 90)
+    g.arc((250, 210), 250 - R, 190, 210, 270)
+    g = new("6", dw)
+    g.ring((260, 220), 260 - R, 220 - R)
+    g.arc((260 + 0, cT - 290), 260 - R, 290, 100, 180)
+    g.bar((R, cT - 290), (R, 220))
+    g = new("7", dw); g.path((R, cT), (dw - R, cT), (180, cB))
+    g = new("8", dw)
+    g.ring((260, cT - rr), 220 - R, rr)
+    g.ring((260, cB + rr), 260 - R, rr)
+    g = new("9", dw)
+    g.ring((260, cT - 220 + R), 260 - R, 220 - R)
+    g.arc((260, 290), 260 - R, 290, -80, 0)
+    g.bar((dw - R, 290), (dw - R, cT - 220 + R))
+
+    # Small letters ---------------------------------------------------------
+    xm = XH / 2
+    ro = XH / 2 - R  # bowl radius (centre line)
+
+    def bowl(g, cx, ry=None):
+        g.ring((cx, xm), ro + 10, ry or ro)
+
+    g = new("a", 520); bowl(g, 250); g.bar((520 - R, cB), (520 - R, xT))
+    g = new("b", 520); bowl(g, 270); g.bar((R, cB), (R, ASC_L - R))
+    g = new("c", 480); g.arc((260, xm), 260 - R, ro, 45, 315)
+    g = new("d", 520); bowl(g, 250); g.bar((520 - R, cB), (520 - R, ASC_L - R))
+    g = new("e", 500)
+    g.arc((255, xm), 255 - R, ro, 0, 320)
+    g.bar((R, xm), (500 - R, xm))
+    g = new("f", 340)
+    g.path((130, cB), (130, ASC_L - 150))
+    g.arc((280, ASC_L - 150), 150, 150 - R, 90, 180)
+    g.bar((R, xT), (320, xT))
+    g = new("g", 520); bowl(g, 250); g.bar((520 - R, xT), (520 - R, DSC + 220))
+    g.arc((260, DSC + 220), 260 - R, 220 - R, 200, 360)
+    g = new("h", 500); g.bar((R, cB), (R, ASC_L - R))
+    g.arc((250, XH - 220), 250 - R, 220 - R, 0, 180); g.bar((500 - R, cB), (500 - R, XH - 220))
+    g.bar((R, cB), (R, XH - 220))
+    g = new("i", W); g.bar((R, cB), (R, xT)); g.dot((R, ASC_L - R - 10), R + 6)
+    g = new("j", 220)
+    g.bar((220 - R, xT), (220 - R, DSC + 150))
+    g.arc((70, DSC + 150), 150 - R, 150 - R, 270, 360)
+    g.dot((220 - R, ASC_L - R - 10), R + 6)
+    g = new("k", 470); g.bar((R, cB), (R, ASC_L - R))
+    g.path((470 - R, xT), (R + 10, 190)); g.bar((170, 270), (470 - R, cB))
+    g = new("l", W); g.bar((R, cB), (R, ASC_L - R))
+    g = new("m", 760)
+    g.bar((R, cB), (R, xT))
+    for x0 in (0, 380):
+        g.arc((x0 + 190, XH - 190), 190 - R, 190 - R, 0, 180)
+        g.bar((x0 + 380 - R, cB), (x0 + 380 - R, XH - 190))
+    g.bar((R, cB), (R, XH - 190))
+    g = new("n", 500)
+    g.bar((R, cB), (R, xT))
+    g.arc((250, XH - 220), 250 - R, 220 - R, 0, 180); g.bar((500 - R, cB), (500 - R, XH - 220))
+    g = new("o", 520); bowl(g, 260)
+    g = new("p", 520); bowl(g, 270); g.bar((R, DSC + R), (R, xT))
+    g = new("q", 520); bowl(g, 250); g.bar((520 - R, DSC + R), (520 - R, xT))
+    g = new("r", 340)
+    g.bar((R, cB), (R, xT))
+    g.arc((230, XH - 220), 230 - R, 220 - R, 60, 180)
+    g.bar((R, cB), (R, XH - 220))
+    g = new("s", 440)
+    rr = (xT - cB) / 4
+    g.arc((220, xT - rr), 220 - R, rr, 20, 270)
+    g.arc((220, cB + rr), 220 - R, rr, -90, 90)
+    g.arc((220, cB + rr), 220 - R, rr, 200, 270)
+    g = new("t", 340)
+    g.path((120, ASC_L - 120), (120, 150))
+    g.arc((270, 150), 150, 150 - R, 180, 270)
+    g.bar((R, xT), (320, xT))
+    g = new("u", 500)
+    g.bar((R, xT), (R, 220))
+    g.arc((250, 220), 250 - R, 220 - R, 180, 360)
+    g.bar((500 - R, xT), (500 - R, cB))
+    g = new("v", 500); g.path((R, xT), (250, cB), (500 - R, xT))
+    g = new("w", 760); g.path((R, xT), (190, cB), (380, xT), (570, cB), (760 - R, xT))
+    g = new("x", 500); g.bar((R, xT), (500 - R, cB)); g.bar((500 - R, xT), (R, cB))
+    g = new("y", 500)
+    g.bar((R, xT), (250, 60))
+    g.path((500 - R, xT), (170, DSC + R))
+    g = new("z", 460); g.path((R, xT), (460 - R, xT), (R, cB), (460 - R, cB))
+
+    # Punctuation ------------------------------------------------------------
+    d = R + 8
+    g = new(".", 2 * d); g.dot((d, d), d)
+    g = new(",", 2 * d); g.dot((d, d), d); g.bar((d, d), (d - 40, -120))
+    g = new(":", 2 * d); g.dot((d, d), d); g.dot((d, XH - d), d)
+    g = new(";", 2 * d); g.dot((d, d), d); g.bar((d, d), (d - 40, -120)); g.dot((d, XH - d), d)
+    g = new("!", 2 * d); g.dot((d, d), d); g.bar((d, 220), (d, cT))
+    g = new("?", 440)
+    g.dot((200, d - 0), d)
+    g.arc((220, cT - 160), 220 - R, 160, -90, 180)
+    g.bar((220, cT - 320), (220, 220))
+    g = new("-", 320); g.bar((R, 300), (320 - R, 300))
+    g = new("_", 520); g.bar((R, -100), (520 - R, -100))
+    g = new("+", 480); g.bar((R, 300), (480 - R, 300)); g.bar((240, 300 - 240 + R), (240, 300 + 240 - R))
+    g = new("=", 480); g.bar((R, 220), (480 - R, 220)); g.bar((R, 380), (480 - R, 380))
+    g = new("'", W); g.bar((R, cT), (R, 500))
+    g = new('"', 220); g.bar((R, cT), (R, 500)); g.bar((220 - R, cT), (220 - R, 500))
+    g = new("(", 240); g.arc((520, 300), 520 - R, 470, 140, 220)
+    g = new(")", 240); g.arc((-280, 300), 520 - R, 470, -40, 40)
+    g = new("[", 220); g.path((220 - R, cT + 60), (R, cT + 60), (R, -100), (220 - R, -100))
+    g = new("]", 220); g.path((R, cT + 60), (220 - R, cT + 60), (220 - R, -100), (R, -100))
+    g = new("/", 400); g.bar((R, -60), (400 - R, cT + 40))
+    g = new("\\", 400); g.bar((400 - R, -60), (R, cT + 40))
+    g = new("|", W); g.bar((R, -120), (R, cT + 60))
+    g = new("~", 480); g.arc((130, 300), 130 - R, 80, 0, 180); g.arc((350, 300), 130 - R, 80, 180, 360)
+    g = new("%", 700)
+    g.ring((150, cT - 150), 150 - R, 150 - R); g.ring((550, 150), 150 - R, 150 - R)
+    g.bar((560, cT), (140, cB))
+    g = new("#", 600)
+    g.bar((200, cB), (240, cT)); g.bar((380, cB), (420, cT))
+    g.bar((R, 230), (600 - R, 230)); g.bar((R, 470), (600 - R, 470))
+    g = new("*", 420)
+    for a in (90, 210, 330):
+        t = math.radians(a)
+        g.bar((210, 520), (210 + 170 * math.cos(t), 520 + 170 * math.sin(t)))
+    g = new("<", 440); g.path((440 - R, 520), (R, 300), (440 - R, 80))
+    g = new(">", 440); g.path((R, 520), (440 - R, 300), (R, 80))
+    g = new("·", 2 * d); g.dot((d, 300), d)
+    return G
+
+
+# ---------------------------------------------------------------- build
+def to_glyph(g):
+    path = g.outline()
+    pen = TTGlyphPen(None)
+    path.draw(Cu2QuPen(pen, max_err=1.0, reverse_direction=False))
+    return pen.glyph(), path.bounds
+
+
+def build():
+    order, cmap, glyphs, metrics = [".notdef", "space"], {0x20: "space"}, {}, {}
+    nd = Glyph()
+    nd.path((80, 0 + R), (80, 700), (500, 700), (500, R), (80, R))
+    glyphs[".notdef"], _ = to_glyph(nd)
+    metrics[".notdef"] = (600, 80 - R)
+    glyphs["space"] = TTGlyphPen(None).glyph()
+    metrics["space"] = (300, 0)
+
+    def add(code, g, adv, shift=0):
+        name = f"uni{code:04X}"
+        if shift:
+            for i, (start, segs) in enumerate(g.contours):
+                mv = lambda p: (p[0] + shift, p[1])
+                g.contours[i] = (mv(start), [(s[0],) + tuple(mv(q) for q in s[1:]) for s in segs])
+        glyph, bounds = to_glyph(g)
+        glyphs[name] = glyph
+        metrics[name] = (round(adv), round(bounds[0]) if bounds else 0)
+        order.append(name)
+        cmap[code] = name
+
+    side = 70
+    for ch, (w, g) in latin().items():
+        add(ord(ch), g, w + 2 * side, shift=side)
+    for ch in L_NAMES + V_NAMES + "ㄳㄵㄶㄺㄻㄼㄽㄾㄿㅀㅄ":
+        add(ord(ch), jamo(ch), UPM)
+    for i in range(11172):
+        L, V, T = L_NAMES[i // 588], V_NAMES[(i % 588) // 28], T_NAMES[i % 28]
+        add(0xAC00 + i, syllable(L, V, T), UPM)
+        if i % 1000 == 999:
+            print(f"  {i + 1} / 11172", flush=True)
+
+    fb = FontBuilder(UPM, isTTF=True)
+    fb.setupGlyphOrder(order)
+    fb.setupCharacterMap(cmap)
+    fb.setupGlyf(glyphs)
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=ASC, descent=DESC)
+    names = {
+        "familyName": "Ttukttak", "styleName": STYLE, "uniqueFontIdentifier": f"Ttukttak-{STYLE}-{VERSION}",
+        "fullName": f"Ttukttak {STYLE}", "psName": f"Ttukttak-{STYLE}", "version": f"Version {VERSION}",
+        "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
+        "licenseInfoURL": "https://openfontlicense.org",
+    }
+    fb.setupNameTable({**names, "familyName": {"en": "Ttukttak", "ko": "뚝딱체"},
+                       "fullName": {"en": f"Ttukttak {STYLE}", "ko": f"뚝딱체 {STYLE}"}})
+    fb.setupOS2(version=4, sTypoAscender=ASC, sTypoDescender=DESC, sTypoLineGap=200,
+                usWinAscent=920, usWinDescent=160, sxHeight=XH, sCapHeight=CAP,
+                usWeightClass=WEIGHTS[STYLE][1], fsSelection=(0x20 if STYLE == "Bold" else 0) | 0x80, achVendID="TTUK",
+                ulUnicodeRange1=(1 << 0) | (1 << 28), ulUnicodeRange2=(1 << 24) | (1 << 20),
+                ulCodePageRange1=(1 << 0) | (1 << 19))
+    fb.setupPost()
+    fb.font["head"].macStyle = 1 if STYLE == "Bold" else 0
+    OUT.parent.mkdir(exist_ok=True)
+    fb.save(OUT)
+    print(f"wrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size // 1024} KB, {len(order)} glyphs)")
+
+
+def sample():
+    from PIL import Image, ImageDraw, ImageFont
+    lines = [
+        (150, "뚝딱문서 뚝딱 CAD"),
+        (64, "다람쥐 헌 쳇바퀴에 타고파"),
+        (64, "닭 읽기 않다 값 삶 핥기 없다"),
+        (64, "꽃 뺨 쌍 짜증 뛰어 왜 웬 의사"),
+        (64, "뷁 쀍 핥 앓 훑 똠 많 꿿 쓿 읊 밟 몫 흙 넋 앉 닳 뭘 퓖"),
+        (64, "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"),
+        (64, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
+        (64, "abcdefghijklmnopqrstuvwxyz"),
+        (64, "0123456789 DOC CAD XLS 3.14% (가) [1] a+b=c?!"),
+        (28, "키스의 고유조건은 입술끼리 만나야 하고 특별한 기술은 필요치 않다. 뚝딱 시리즈는 누구나 쓰는 무료 프로그램입니다."),
+    ]
+    H = sum(int(s * 1.35) for s, _ in lines) + 60
+    im = Image.new("RGB", (1900, H), "white")
+    d = ImageDraw.Draw(im)
+    y = 30
+    for s, t in lines:
+        d.text((40, y), t, font=ImageFont.truetype(str(OUT), s), fill=(20, 20, 30))
+        y += int(s * 1.35)
+    im.save(ROOT / "dist" / f"specimen-{STYLE}.png")
+    print(f"wrote dist/specimen-{STYLE}.png")
+
+
+if __name__ == "__main__":
+    build()
+    if "--sample" in sys.argv:
+        sample()
