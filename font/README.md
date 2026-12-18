@@ -40,3 +40,12 @@ python build.py --style=Outline --sample
 ## 사용 허가
 
 SIL Open Font License 1.1(`OFL.txt`). 누구나 무료로 쓰고, 고치고, 프로그램에 넣어 배포할 수 있습니다.
+
+## 글자 살펴보기
+
+```
+python review.py            # dist/review-Bold.html (--style=Black 등도 됨)
+```
+
+받침 있는 글자 10,773자를 첫소리별로 늘어놓은 페이지입니다. 이상한 글자를 누르면
+표시되고, "표시한 글자 복사"로 모아서 알려 줄 수 있습니다. 표시는 브라우저에 남습니다.

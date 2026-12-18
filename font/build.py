@@ -268,9 +268,9 @@ class Box:
         """A point by font units from the area's top left (y down)."""
         return (self.cx0 + x, self.ctop - y)
 
-    def split(self, frac_gap=0.06):
+    def split(self, at=.5, frac_gap=0.06):
         g = max(GAP + 10, (self.x1 - self.x0) * frac_gap)
-        mid = (self.x0 + self.x1) / 2
+        mid = self.x0 + (self.x1 - self.x0) * at
         return Box(self.x0, self.top, mid - g / 2, self.bottom), Box(mid + g / 2, self.top, self.x1, self.bottom)
 
 
@@ -298,7 +298,7 @@ FIT = {
 def consonant(g, c, b, half=False):
     global W, R
     if c in PAIRS:
-        left, right = b.split()
+        left, right = b.split(.42 if PAIRS[c][1] == "ㅎ" else .5)
         consonant(g, PAIRS[c][0], left, True)
         consonant(g, PAIRS[c][1], right, True)
         return
@@ -307,6 +307,12 @@ def consonant(g, c, b, half=False):
     # Tallest a letter may be for its width: legs of ㅅ ㅈ ㅊ must spread, and
     # half of a pair (ㅃ, ㅉ …) must not become a thin upright box.
     tall = (1.8 if c in "ㅅㅈㅊ" else 2.3) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
+    if c in "ㅅㅈㅊ" and not half and ow > 1.6 * oh:
+        # In a low wide box (a final) the legs would lie flat like a roof:
+        # keep it no wider than this, centred.
+        m, hw = (b.x0 + b.x1) / 2, 1.6 * oh / 2
+        b = Box(m - hw, b.top, m + hw, b.bottom)
+        ow = b.x1 - b.x0
     if oh > tall * ow:
         # In a tall narrow box the legs would stand straight up: keep it
         # no taller than this, centred.
@@ -342,7 +348,8 @@ def _consonant(g, c, b):
     elif c == "ㅇ":
         r = min(w, h) / 2
         cx, cy = P(.5, .5)
-        g.ring((cx, cy), min(w / 2, r * 1.08), r)
+        # In a low wide box, an oval rather than a small circle.
+        g.ring((cx, cy), min(w / 2, r * (1.35 if w > 1.3 * h else 1.08)), r)
     elif c == "ㅈ":
         g.bar(P(0, 0), P(1, 0))
         g.path(P(0, 1), P(.5, 0), P(1, 1))
