@@ -588,6 +588,20 @@ xT = XH - R
 
 
 def latin():
+    """Latin, figures and punctuation are drawn with an even stroke (a
+    round pen), as rounded geometric type has them: the thinner horizontal
+    that suits Hangul makes the ends of C and the bar of A look pinched."""
+    global HC
+    keep, HC = HC, 1.0
+    set_width(W0)
+    try:
+        return _latin()
+    finally:
+        HC = keep
+        set_width(W0)
+
+
+def _latin():
     """Returns {char: (advance, Glyph)}. Centre lines; x from 0 at the left
     edge of the ink (side bearings are added later)."""
     G = {}
@@ -601,7 +615,9 @@ def latin():
     w = 520
     g = new("A", 600)
     g.path((R, cB), (300, cT), (600 - R, cB))
-    g.bar((130, 230), (470, 230))
+    # the bar ends on the legs' centre lines, so its round ends stay inside them
+    ax = R + (300 - R) * (230 - cB) / (cT - cB)
+    g.bar((ax, 230), (600 - ax, 230))
     g = new("B", w)
     g.path((R + 250, cM), (R, cM), (R, cT), (w - 220, cT))
     g.arc((w - 220, (cT + cM) / 2), 220 - R - 30 + 30, (cT - cM) / 2, -90, 90)
