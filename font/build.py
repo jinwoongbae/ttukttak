@@ -31,9 +31,18 @@ STYLES = {  # source, corner radius, weight class
     "Bold": ("SUIT-Bold.ttf", 30, 700),
     "Black": ("SUIT-Heavy.ttf", 36, 900),
     "Outline": ("SUIT-Heavy.ttf", 36, 900),
+    "BoldItalic": ("SUIT-Bold.ttf", 30, 700),
+    "BlackItalic": ("SUIT-Heavy.ttf", 36, 900),
 }
+# The italics lean forward like the ㄸ of the 뚝딱 icon. They are slanted
+# before rounding, so the corners stay round rather than turning into
+# leaning ovals; the slant pivots on the middle of the Hangul body so letters
+# stay in their cells.
+SLANT, PIVOT = 11, 380
 BORDER = 24  # Outline: the Black letters, kept only this wide along their edge
 STYLE = next((a.split("=")[1] for a in sys.argv if a.startswith("--style=")), "Bold")
+BASE = STYLE.replace("Italic", "")
+ITALIC = STYLE.endswith("Italic")
 OUT = ROOT / "dist" / f"Ttukttak-{STYLE}.ttf"
 VERSION = "1.000"
 OPS = dict(fix_winding=True, keep_starting_points=False, clockwise=True)
@@ -288,6 +297,7 @@ def add_missing(font):
 
 def build():
     src, r, weight = STYLES[STYLE]
+    assert BASE in ("Bold", "Black", "Outline")
     font = TTFont(ROOT / "source" / src)
     add_missing(font)
     gs = font.getGlyphSet()
@@ -295,7 +305,13 @@ def build():
     new = {}
     for name in font.getGlyphOrder():
         p = pathops.Path()
-        gs[name].draw(p.getPen(glyphSet=gs))
+        pen = p.getPen(glyphSet=gs)
+        if ITALIC:
+            import math
+            from fontTools.pens.transformPen import TransformPen
+            k = math.tan(math.radians(SLANT))
+            pen = TransformPen(pen, (1, 0, k, 1, -k * PIVOT, 0))
+        gs[name].draw(pen)
         if len(p):
             p.simplify(fix_winding=False, keep_starting_points=False)
             p = soften(p, r)
@@ -316,28 +332,39 @@ def build():
             del font[t]
 
     # Names: this is not SUIT (its Reserved Font Name), it is 뚝딱체.
-    sub = "Bold" if STYLE == "Bold" else "Regular"
-    fam = "Ttukttak" if STYLE == "Bold" else f"Ttukttak {STYLE}"
+    # Bold and Bold Italic make one family with the plain names; Black (and
+    # Black Italic) and Outline are families of their own, as before.
+    bold = BASE == "Bold"
+    sub = ("Bold " if bold else "") + ("Italic" if ITALIC else "") or "Regular"
+    sub = sub.strip() or "Regular"
+    fam = "Ttukttak" if bold else f"Ttukttak {BASE}"
+    full = f"Ttukttak {BASE}" + (" Italic" if ITALIC else "")
     names = {
         0: "Copyright 2026 The Ttukttak Project Authors. Based on SUIT, "
            "Copyright (c) 2022 SUNN (http://sun.fo/suit), with Reserved Font Name SUIT.",
-        1: fam, 2: sub, 3: f"{VERSION};NONE;Ttukttak-{STYLE}", 4: f"Ttukttak {STYLE}",
+        1: fam, 2: sub, 3: f"{VERSION};NONE;Ttukttak-{STYLE}", 4: full,
         5: f"Version {VERSION}", 6: f"Ttukttak-{STYLE}",
         13: "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
-        14: "https://openfontlicense.org", 16: "Ttukttak", 17: STYLE,
+        14: "https://openfontlicense.org", 16: "Ttukttak", 17: full[9:],
     }
     name = font["name"]
     name.names = []
     for i, s in names.items():
         name.setName(s, i, 3, 1, 0x409)
-    ko = {1: "뚝딱체" if STYLE == "Bold" else f"뚝딱체 {STYLE}", 4: f"뚝딱체 {STYLE}", 16: "뚝딱체", 17: STYLE}
+    ko = {1: "뚝딱체" if bold else f"뚝딱체 {BASE}", 4: "뚝딱체" + full[8:], 16: "뚝딱체", 17: full[9:]}
     for i, s in ko.items():
         name.setName(s, i, 3, 1, 0x412)
     os2 = font["OS/2"]
     os2.usWeightClass = weight
     os2.achVendID = "NONE"
-    os2.fsSelection = (os2.fsSelection & ~0b1100001) | (0b100000 if STYLE == "Bold" else 0b1000000)
-    font["head"].macStyle = 1 if STYLE == "Bold" else 0
+    os2.fsSelection = (os2.fsSelection & ~0b1100001) | (0b100000 if bold else 0) | ITALIC
+    if not (bold or ITALIC):
+        os2.fsSelection |= 0b1000000
+    font["head"].macStyle = bold | ITALIC << 1
+    if ITALIC:
+        import math
+        font["post"].italicAngle = -SLANT
+        font["hhea"].caretSlopeRise, font["hhea"].caretSlopeRun = 1000, round(1000 * math.tan(math.radians(SLANT)))
     font["head"].fontRevision = float(VERSION)
     font["post"].formatType = 2.0
     OUT.parent.mkdir(exist_ok=True)
