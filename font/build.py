@@ -234,7 +234,9 @@ def layout(v, L, T):
     dbl = L in "ㄲㄸㅃㅆㅉ"  # two letters side by side want more width
     # A pair gets a little more width than one letter, not all of it: the
     # vowel keeps room for its own strokes (two of them in ㅐ ㅔ).
-    lw = (.56 if dbl else .5) if wide else (.6 if dbl else .53)  # right edge of the initial
+    lw = (.56 if dbl else .5) if wide else (.6 if dbl else .53)
+    if L in "ㅆㅉ":  # legs want width more than height
+        lw += .06  # right edge of the initial
     vx = lw + .07  # left edge of an upright vowel
     if T == " ":
         if k == "V":
@@ -255,7 +257,7 @@ def layout(v, L, T):
                 "V": (.54 if wide else .78, 0, 1, 1)}
     nL, nT = NEED.get(L, 1), NEED.get(T, 1)
     if k == "V":
-        t0 = 1 - .355 * nT  # top of the final
+        t0 = 1 - .375 * nT  # top of the final
         # The final ends under the vowel's upright stroke, not past it: under
         # ㅣ ㅓ ㅕ that stroke stands inside the vowel's box, and a final
         # reaching the full width would leave the top looking pushed left.
@@ -268,9 +270,13 @@ def layout(v, L, T):
     # the other two share what is left by how much each needs.
     lying = COMPOUND.get(v, v)[0]
     # the band for the lying vowel: room for its bar and a stem that shows
-    gap, vh = .05, {"ㅜ": .27, "ㅠ": .27, "ㅗ": .2, "ㅛ": .2, "ㅡ": .12}[lying]
+    gap, vh = .045, {"ㅜ": .27, "ㅠ": .27, "ㅗ": .2, "ㅛ": .2, "ㅡ": .12}[lying]
+    if k == "C":
+        vh -= .04  # beside a standing vowel the stem need not show as much
     rest = 1 - vh - 2 * gap
-    hL = rest * nL / (nL + nT)
+    # The final is given a little more than the initial, as in most type:
+    # finals are wide and carry the weight of the syllable's foot.
+    hL = rest * nL / (nL + nT * 1.3)
     l1, v0, v1, t0 = hL, hL + gap, hL + gap + vh, hL + 2 * gap + vh
     T_ = (.06, t0, .94, 1)
     if k == "H":
@@ -335,6 +341,12 @@ def consonant(g, c, b, half=False, side=False):
         # The first of a doubled initial is the narrower one.
         at = .42 if z == "ㅎ" else (.47 if side and a == z else .5)
         left, right = b.split(at)
+        if side and a == z and a in "ㅅㅈ":
+            # ㅆ ㅉ beside a vowel: the two halves share the middle, their
+            # inner feet meeting at the foot, so each can spread its legs.
+            mid = (b.x0 + b.x1) / 2
+            left = Box(b.x0, b.top, mid + W * .5, b.bottom)
+            right = Box(mid - W * .5, b.top, b.x1, b.bottom)
         consonant(g, a, left, True, side)
         consonant(g, z, right, True, side)
         return
@@ -342,7 +354,8 @@ def consonant(g, c, b, half=False, side=False):
     ow, oh = b.x1 - b.x0, b.top - b.bottom
     # Tallest a letter may be for its width: legs of ㅅ ㅈ ㅊ must spread, and
     # half of a pair (ㅃ, ㅉ …) must not become a thin upright box.
-    tall = (2.3 if c in "ㅅㅈㅊ" else 3.2) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
+    # (ㅆ ㅉ beside a vowel: legs spread like those of one ㅅ, not stilts)
+    tall = (2.2 if c in "ㅅㅈㅊ" else 3.2) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
     if c in "ㅅㅈㅊ" and not half and ow > 1.6 * oh:
         # In a low wide box (a final) the legs would lie flat like a roof:
         # keep it no wider than this, centred.
@@ -358,7 +371,7 @@ def consonant(g, c, b, half=False, side=False):
     w_ = max(min(W0, (ow - bx) / ax, (oh - by) / ay), W0 * .6)
     set_width(w_)
     try:
-        _consonant(g, c, Box(b.x0, b.top, b.x1, b.bottom), side)
+        _consonant(g, c, Box(b.x0, b.top, b.x1, b.bottom), side, half)
     finally:
         set_width(W0)
 
@@ -377,9 +390,16 @@ def _sweep(g, P, x0, y0, x1, y1):
     g.path(*pts)
 
 
-def _legs(g, P, top_x, top_y, side):
+def _legs(g, P, top_x, top_y, side, half=False):
     """The two legs of ㅅ (and of ㅈ ㅊ under their bar) from (top_x, top_y)."""
-    if side:
+    if side and half:
+        # Each half of ㅆ ㅉ in a narrow box: a short stem, then two legs
+        # spread from it (as 나눔스퀘어라운드 draws them), rather than a
+        # steep pair that reads as a stilt.
+        k = top_y + (1 - top_y) * .36
+        g.bar(P(.5, top_y), P(.5, k))
+        g.path(P(0, 1), P(.5, k), P(1, 1))
+    elif side:
         g.bar(P(top_x, top_y), P(0, 1))
         t = .42  # the short leg leaves the long one this far down
         g.bar(P(top_x * (1 - t), top_y + (1 - top_y) * t), P(1, 1))
@@ -387,7 +407,7 @@ def _legs(g, P, top_x, top_y, side):
         g.path(P(0, 1), P(top_x, top_y), P(1, 1))
 
 
-def _consonant(g, c, b, side=False):
+def _consonant(g, c, b, side=False, half=False):
     P = b.p
     w, h = b.w, b.h
     if c == "ㄱ" and side:
@@ -408,7 +428,7 @@ def _consonant(g, c, b, side=False):
         g.path(P(0, 0), P(0, 1), P(1, 1), P(1, 0))
         g.bar(P(0, .36), P(1, .36))  # above the middle: the closed part below needs the room
     elif c == "ㅅ":
-        _legs(g, P, .55 if side else .5, 0, side)
+        _legs(g, P, .55 if side else .5, 0, side, half)
     elif c == "ㅇ":
         r = min(w, h) / 2
         cx, cy = P(.5, .5)
@@ -422,12 +442,12 @@ def _consonant(g, c, b, side=False):
             g.ring((cx, cy), min(w / 2, r * (1.35 if w > 1.3 * h else 1.08)), r)
     elif c == "ㅈ":
         g.bar(P(0, 0), P(1, 0))
-        _legs(g, P, .55 if side else .5, 0, side)
+        _legs(g, P, .55 if side else .5, 0, side, half)
     elif c == "ㅊ":
         tb = min(.24 * h, max(h - 2.2 * (W + GAP), W * .3))
         g.bar(b.at(w / 2, 0), b.at(w / 2, tb))
         g.bar(b.at(0, tb), b.at(w, tb))
-        _legs(g, P, .55 if side else .5, tb / h, side)
+        _legs(g, P, .55 if side else .5, tb / h, side, half)
     elif c == "ㅋ" and side:
         g.bar(P(0, 0), P(1, 0))
         g.bar(P(1, 0), P(1, .25))
