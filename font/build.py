@@ -184,7 +184,7 @@ def layout(v, L, T):
     """Boxes (x0, y0, x1, y1) for initial, vowel parts and final."""
     k, wide = vowel_kind(v), v in WIDE
     dbl = L in "ㄲㄸㅃㅆㅉ"  # two letters side by side want more width
-    lw = (.54 if dbl else .43) if wide else (.66 if dbl else .53)  # right edge of the initial
+    lw = (.62 if dbl else .43) if wide else (.66 if dbl else .53)  # right edge of the initial
     vx = lw + .07  # left edge of an upright vowel
     if T == " ":
         if k == "V":
@@ -230,8 +230,8 @@ class Box:
         """A point by font units from the area's top left (y down)."""
         return (self.cx0 + x, self.ctop - y)
 
-    def split(self, frac_gap=0.09):
-        g = max(GAP + 6, (self.x1 - self.x0) * frac_gap)
+    def split(self, frac_gap=0.06):
+        g = max(GAP + 10, (self.x1 - self.x0) * frac_gap)
         mid = (self.x0 + self.x1) / 2
         return Box(self.x0, self.top, mid - g / 2, self.bottom), Box(mid + g / 2, self.top, self.x1, self.bottom)
 
@@ -246,12 +246,13 @@ def body_box(r):
 # (a, b) for width and for height: it needs a * stroke + b. Where its box is
 # smaller, that letter (only) is drawn with a thinner stroke, down to 60 %,
 # so the gaps stay open. ㅂ and ㅁ keep their inside about as wide as a
-# stroke, or ㅃ turns into a comb.
+# stroke, or ㅃ turns into a comb; the legs of ㅅ ㅈ ㅊ need even more, or a
+# narrow one fills in to a solid triangle.
 G2 = GAP * 1.6
 FIT = {
     "ㄷ": (1, 0, 2, G2), "ㄹ": (1, 0, 3, 2 * G2), "ㅁ": (2.6, 0, 2, G2), "ㅂ": (2.8, 0, 2, G2),
-    "ㅅ": (2, G2 * .5, 1, 0), "ㅇ": (2.6, 0, 2.6, 0), "ㅈ": (2, G2 * .5, 2, G2 * .5),
-    "ㅊ": (2, G2 * .5, 2.6, G2 * .5), "ㅋ": (1, 0, 2, G2), "ㅌ": (1, 0, 3, 2 * G2),
+    "ㅅ": (3.3, 0, 1, 0), "ㅇ": (2.6, 0, 2.6, 0), "ㅈ": (3.3, 0, 2, G2 * .5),
+    "ㅊ": (3.3, 0, 2.6, G2 * .5), "ㅋ": (1, 0, 2, G2), "ㅌ": (1, 0, 3, 2 * G2),
     "ㅍ": (3, 1.2 * G2, 2, G2), "ㅎ": (2.6, 0, 4.25, GAP * .9),
 }
 
@@ -265,8 +266,10 @@ def consonant(g, c, b, half=False):
         return
     ax, bx, ay, by = FIT.get(c, (1, 0, 1, 0))
     ow, oh = b.x1 - b.x0, b.top - b.bottom
-    tall = 2.1 if half else 1.25
-    if c in "ㅅㅈㅊ" and oh > tall * ow:
+    # Tallest a letter may be for its width: legs of ㅅ ㅈ ㅊ must spread, and
+    # half of a pair (ㅃ, ㅉ …) must not become a thin upright box.
+    tall = (1.8 if c in "ㅅㅈㅊ" else 2.3) if half else (1.25 if c in "ㅅㅈㅊ" else 99)
+    if oh > tall * ow:
         # In a tall narrow box the legs would stand straight up: keep it
         # no taller than this, centred.
         m, hh = (b.top + b.bottom) / 2, tall * ow / 2
@@ -329,13 +332,28 @@ def _consonant(g, c, b):
         g.bar(b.at(w * .1, t), b.at(w * .9, t))
         top = t + W + gap
         ry = max((h - top) / 2, R + .3 * W)
-        rx = min(w / 2, max(ry * 1.15, ry + 10))
+        rx = min(w / 2, max(ry * 1.15, ry + 10, w * .32))
         g.ring(b.at(w / 2, top + ry), rx, ry)
     else:
         raise KeyError(c)
 
 
+# Width a vowel needs, in strokes: two upright strokes with room between.
+VFIT = {v: 2.7 for v in "ㅐㅒㅔㅖ"}
+
+
 def vowel(g, v, b):
+    global W, R
+    ow = b.x1 - b.x0
+    w_ = max(min(W0, ow / VFIT.get(v, 1)), W0 * .6)
+    W, R = w_, w_ / 2
+    try:
+        _vowel(g, v, Box(b.x0, b.top, b.x1, b.bottom))
+    finally:
+        W, R = W0, W0 / 2
+
+
+def _vowel(g, v, b):
     """Simple vowels, drawn into their own box."""
     w, h = b.w, b.h
     at = b.at
@@ -459,9 +477,9 @@ def latin():
     g = new("F", 460)
     g.path((460 - R, cT), (R, cT), (R, cB))
     g.bar((R, cM), (410, cM))
-    g = new("G", 600)
+    g = new("G", 620)
     g.arc((310, cM), 310 - R, cM - R, 42, 360)
-    g.path((330, cM), (620 - R - 20, cM))
+    g.bar((330, cM), (620 - R, cM))
     g = new("H", 560)
     g.bar((R, cB), (R, cT)); g.bar((560 - R, cB), (560 - R, cT)); g.bar((R, cM), (560 - R, cM))
     g = new("I", W)
@@ -483,14 +501,14 @@ def latin():
     g.ring((330, cM), 330 - R, cM - R)
     g = new("P", 520)
     g.path((R, cB), (R, cT), (300, cT))
-    g.arc((300, (cT + 300) / 2 + 20), 520 - 300 - R, (cT - 300) / 2 - 20 + 20, -90, 90)
-    g.bar((R, 300 + 0), (300, 300))
+    g.arc((300, (cT + 300) / 2), 520 - 300 - R, (cT - 300) / 2, -90, 90)
+    g.bar((R, 300), (300, 300))
     g = new("Q", 660)
     g.ring((330, cM), 330 - R, cM - R)
     g.bar((420, 180), (660 - R, cB))
     g = new("R", 540)
     g.path((R, cB), (R, cT), (300, cT))
-    g.arc((300, (cT + 300) / 2 + 20), 520 - 300 - R, (cT - 300) / 2 - 20 + 20, -90, 90)
+    g.arc((300, (cT + 300) / 2), 520 - 300 - R, (cT - 300) / 2, -90, 90)
     g.bar((R, 300), (300, 300))
     g.bar((300, 300), (540 - R, cB))
     g = new("S", 520)
@@ -521,8 +539,9 @@ def latin():
     g = new("1", dw); g.path((140, cT - 110), (300, cT), (300, cB)); g.bar((140, cB), (440, cB))
     g = new("2", dw)
     rr = (cT - cM) / 1.1
-    g.arc((260, cT - rr), 260 - R - 10, rr, -40, 160)
-    g.path((260 + (250 - R) * math.cos(math.radians(-40)), cT - rr + rr * math.sin(math.radians(-40))), (R, cB), (dw - R, cB))
+    a = math.radians(-35)
+    g.arc((260, cT - rr), 260 - R, rr, -35, 165)
+    g.path((260 + (260 - R) * math.cos(a), cT - rr + rr * math.sin(a)), (R, cB), (dw - R, cB))
     g = new("3", dw)
     rr = (cT - cB) / 4
     g.arc((250, cT - rr), 250 - R, rr, -90, 160)
@@ -729,6 +748,7 @@ def sample():
         (64, "꽃 뺨 쌍 짜증 뛰어 왜 웬 의사"),
         (64, "뷁 쀍 핥 앓 훑 똠 많 꿿 쓿 읊 밟 몫 흙 넋 앉 닳 뭘 퓖"),
         (64, "빠 빼 뻐 뽀 뿌 쁘 삐 짜 째 쩌 쪼 쭈 쯔 찌 까 떠 싸 빻 짧 쌓 뺨 쨍"),
+        (64, "빼 째 쌔 깨 때 뻬 쩨 쎄 뺑 쨍 쌩 홍 홀 혹"),
         (64, "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"),
         (64, "ABCDEFGHIJKLMNOPQRSTUVWXYZ"),
         (64, "abcdefghijklmnopqrstuvwxyz"),
