@@ -374,7 +374,7 @@ pub fn fold(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, title
         ui.add_space(theme::space::M);
         return;
     }
-    let key = ui.id().with(("fold", id));
+    let key = ui.scope_id().with(("fold", id));
     let mut is_open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(open);
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::height::ROW), Sense::click());
     if resp.clicked() {
@@ -533,8 +533,13 @@ pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::U
     ui.add_space(2.0);
 }
 
+/// How long a panel tab's line takes to slide to a newly chosen tab.
+const TAB_SLIDE: f32 = 0.18;
+
 /// A panel's pages (미디어 · 글자 · 전환): one row across the panel, the open
-/// one in bright words over an accent line. The words never move.
+/// one in bright words over an accent line, which slides when another is
+/// chosen. The words never move.
+
 pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[(T, &str)]) {
     let a = accent(ui);
     let h = 26.0;
@@ -544,8 +549,10 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
     let edge = ui.clip_rect().top();
     let words_top = if row.top() - edge <= 12.0 { edge } else { row.top() };
     let w = row.width() / items.len().max(1) as f32;
-    let p = ui.painter();
+    let ctx = ui.ctx().clone();
+    let p = ui.painter().clone();
     p.hline(row.x_range(), row.bottom() - 0.5, Stroke::new(1.0, theme::BORDER));
+    let mut picked = None;
     for (i, (v, label)) in items.iter().enumerate() {
         let r = Rect::from_min_size(egui::pos2(row.left() + i as f32 * w, row.top()), egui::vec2(w, h));
         let resp = ui.interact(r, back.id.with(("tab", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -556,14 +563,21 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
             let half = r.bottom() - 3.0 - words.center().y;
             p.rect_filled(Rect::from_x_y_ranges(r.x_range().shrink(2.0), words.center().y - half..=words.center().y + half), theme::radius::BUTTON, theme::HOVER);
         }
-        if on {
-            p.rect_filled(Rect::from_min_max(egui::pos2(r.left() + 6.0, r.bottom() - 2.0), egui::pos2(r.right() - 6.0, r.bottom())), 0.0, a.main);
-        }
         let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        text_centered(p, words, label, egui::FontId::proportional(theme::size::BODY), col);
+        text_centered(&p, words, label, egui::FontId::proportional(theme::size::BODY), col);
         if resp.clicked() {
-            *cur = *v;
+            picked = Some(*v);
         }
+    }
+    if let Some(v) = picked {
+        *cur = v;
+    }
+    // The line under the chosen tab slides to a newly chosen one.
+    if let Some(i) = items.iter().position(|(v, _)| *v == *cur) {
+        let (l, rr) = (row.left() + i as f32 * w + 6.0, row.left() + (i + 1) as f32 * w - 6.0);
+        let l = ctx.animate_value_with_time(back.id.with("line-l"), l, TAB_SLIDE);
+        let rr = ctx.animate_value_with_time(back.id.with("line-r"), rr, TAB_SLIDE);
+        p.rect_filled(Rect::from_min_max(egui::pos2(l, row.bottom() - 2.0), egui::pos2(rr, row.bottom())), 0.0, a.main);
     }
     ui.add_space(theme::space::S + theme::space::XS);
 }

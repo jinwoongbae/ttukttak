@@ -276,3 +276,30 @@ fn a_cards_title_and_hint_sit_in_the_middle() {
         centred(&format!("pair at {h}"), (t[0].1, t[1].2), room.top(), room.bottom(), 0.6);
     }
 }
+
+/// A newly chosen panel tab's line slides there: part way at first, then
+/// all the way under it.
+#[test]
+fn a_panel_tabs_line_slides_to_the_chosen_tab() {
+    let ctx = egui::Context::default();
+    theme::apply(&ctx, ACCENT, theme::system_korean_font());
+    let line = |page: u8| {
+        let mut page = page;
+        let input = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(300.0, 200.0))), ..Default::default() };
+        let mut out = ctx.run_ui(input, |ui| crate::controls::panel_tabs(ui, &mut page, &[(0, "미디어"), (1, "글자"), (2, "전환")]));
+        out.textures_delta.clear();
+        let mut shapes = Vec::new();
+        out.shapes.into_iter().for_each(|c| flatten(c.shape, &mut shapes));
+        rects(&shapes, |r| r.fill == ACCENT.main)[0]
+    };
+    let first = line(0);
+    line(0);
+    line(2);
+    let moving = line(2);
+    let mut end = moving;
+    for _ in 0..40 {
+        end = line(2);
+    }
+    assert!(moving.left() > first.left() + 1.0 && moving.left() < end.left() - 1.0, "part way: {first:?} {moving:?} {end:?}");
+    assert!(end.left() > 200.0 - 1.0, "under the third tab at last: {end:?}");
+}
