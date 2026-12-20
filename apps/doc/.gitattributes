@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.hwp binary
+*.hwpx binary
+*.docx binary
+*.png binary
+*.ico binary
+*.gz binary
