@@ -84,10 +84,7 @@ impl App {
 
     pub(super) fn ribbon(&mut self, ui: &mut egui::Ui, now: f64) {
         let active = self.s.active_name();
-        ui.add_space(4.0);
-        // Narrow windows scroll the ribbon sideways instead of cutting it off.
-        egui::ScrollArea::horizontal().scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 2.0;
+        ttukttak_ui::controls::toolbar_row(ui, |ui| {
             let mut clicked: Option<&'static str> = None;
             let mut file_action: Option<u8> = None;
             group_body(ui, "파일", |ui| {
@@ -165,7 +162,7 @@ impl App {
                 Some(None) => self.zoom_extents(now),
                 None => {}
             }
-        }));
+        });
         ui.add_space(2.0);
     }
 }

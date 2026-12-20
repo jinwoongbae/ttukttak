@@ -11,9 +11,7 @@ use crate::widgets::library::Tab;
 
 impl App {
     pub(super) fn toolbar(&mut self, ui: &mut egui::Ui) {
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(2.0, 4.0);
-            ui.add_space(4.0);
+        ttukttak_ui::controls::toolbar_row(ui, |ui| {
             group(ui, "파일", |ui| {
                 if tool_button(ui, Icon::New, "새로", "새 프로젝트 (Ctrl+N)").clicked() {
                     self.new_tab();

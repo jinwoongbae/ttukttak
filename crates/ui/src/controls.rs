@@ -228,6 +228,19 @@ fn badge_font() -> egui::FontId {
     egui::FontId::proportional(theme::size::SMALL - 1.0)
 }
 
+/// The toolbar under the menu: its groups in one row that slides sideways
+/// when the window is too narrow for it, the same in every program.
+pub fn toolbar_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    ui.add_space(theme::space::S);
+    egui::ScrollArea::horizontal().scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.0;
+            ui.add_space(theme::space::S);
+            add(ui);
+        });
+    });
+}
+
 /// The frame of a side panel (layers, properties, media): the same room
 /// inside on every side, in every program.
 pub fn side_panel_frame() -> egui::Frame {
