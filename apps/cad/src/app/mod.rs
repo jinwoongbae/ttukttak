@@ -51,6 +51,8 @@ enum Pending {
 }
 
 pub struct App {
+    /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
+    perf: Option<ttukttak_ui::perf::Perf>,
     s: Session,
     report: LoadReport,
     camera: Camera,
@@ -131,6 +133,7 @@ impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, open: Option<PathBuf>) -> Self {
         theme::apply(&cc.egui_ctx);
         let mut app = App {
+            perf: ttukttak_ui::perf::Perf::from_env(),
             s: Session::new(commands::by_name),
             report: LoadReport::default(),
             camera: Camera { view_height: 400.0, ..Camera::default() },
@@ -191,8 +194,17 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(p) = &mut self.perf {
+            p.input(raw);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if let Some(p) = &mut self.perf {
+            p.begin();
+        }
         let now = ctx.input(|i| i.time);
         self.follow_space();
         // Entering the block editor shows the whole block; leaving it
@@ -270,6 +282,9 @@ impl eframe::App for App {
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;
+        }
+        if let Some(p) = &mut self.perf {
+            p.end(&ctx);
         }
     }
 }

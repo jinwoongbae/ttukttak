@@ -49,6 +49,8 @@ enum Then {
 }
 
 pub struct App {
+    /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
+    perf: Option<ttukttak_ui::perf::Perf>,
     project: Project,
     path: Option<PathBuf>,
     /// The project as last saved (or opened), to tell whether it changed.
@@ -103,6 +105,7 @@ impl App {
         let player = Player::new(library.audio.clone(), move || ctx.request_repaint());
         let project = Project::new();
         let mut app = App {
+            perf: ttukttak_ui::perf::Perf::from_env(),
             saved: project.clone(),
             history: History::new(&project),
             shared: Arc::new(project.clone()),
@@ -385,8 +388,17 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(p) = &mut self.perf {
+            p.input(raw);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if let Some(p) = &mut self.perf {
+            p.begin();
+        }
         self.frames += 1;
         let title = self.title();
         if title != self.shown_title {
@@ -539,6 +551,9 @@ impl eframe::App for App {
         }
         if self.player.playing() || !self.library.busy.is_empty() || self.importer.pending > 0 {
             ctx.request_repaint();
+        }
+        if let Some(p) = &mut self.perf {
+            p.end(&ctx);
         }
     }
 }

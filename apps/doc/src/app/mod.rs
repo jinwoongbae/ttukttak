@@ -63,6 +63,8 @@ struct PageTex {
 }
 
 pub struct App {
+    /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
+    perf: Option<ttukttak_ui::perf::Perf>,
     ed: Editor,
     fonts: FontDb,
     layout: Layout,
@@ -71,6 +73,10 @@ pub struct App {
     renderer: Renderer,
     textures: Vec<Option<PageTex>>,
     zoom: f32,
+    /// The page scale last drawn and when it last changed: while the zoom
+    /// moves, pages keep their pictures stretched and are drawn sharp again
+    /// once it rests.
+    zoom_seen: (f32, Instant),
     status: String,
     picker: FontPicker,
     scroll_to_caret: bool,
@@ -174,6 +180,7 @@ impl App {
         // Ctrl+=/- zoom the page, not the whole interface.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         let mut app = App {
+            perf: ttukttak_ui::perf::Perf::from_env(),
             ed: Editor::new(doc),
             fonts,
             layout: Layout::default(),
@@ -181,6 +188,7 @@ impl App {
             preedit: String::new(),
             renderer: Renderer::default(),
             textures: Vec::new(),
+            zoom_seen: (0.0, Instant::now()),
             zoom: 1.0,
             status,
             picker,
@@ -301,6 +309,9 @@ fn skipped_message(d: &Document) -> String {
 impl eframe::App for App {
     /// `--capture` checks: TTDOC_POINTER=x,y puts the mouse there.
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(p) = &mut self.perf {
+            p.input(raw);
+        }
         if self.capture.is_some()
             && let Ok(v) = std::env::var("TTDOC_POINTER")
             && let Some((x, y)) = v.split_once(',')
@@ -324,6 +335,9 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        if let Some(p) = &mut self.perf {
+            p.begin();
+        }
         self.outside_events(&ctx);
         let title = self.title();
         if title != self.shown_title {
@@ -375,6 +389,9 @@ impl eframe::App for App {
         self.page_window(&ctx);
         if self.confirm_close {
             self.close_window(&ctx);
+        }
+        if let Some(p) = &mut self.perf {
+            p.end(&ctx);
         }
     }
 }

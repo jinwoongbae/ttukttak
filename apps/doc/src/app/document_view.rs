@@ -192,12 +192,25 @@ impl App {
     }
 
     /// The pages, each with its shadow; a page's picture is drawn again only
-    /// when the text or the zoom changed, and pages far out of view let theirs go.
+    /// when the text changed or the zoom has come to rest at a new size, and
+    /// pages far out of view let theirs go.
     fn paint_pages(&mut self, ui: &egui::Ui, ctx: &egui::Context, painter: &egui::Painter, area: Rect, avail: f32, s: f32) {
         let mut y = area.top() + GAP;
         self.page_rects.clear();
         let ppp = ctx.pixels_per_point();
         let clip = ui.clip_rect();
+        // Drawing a page is slow; doing every page in view again on each
+        // step of a zoom made zooming stutter.
+        const REST: std::time::Duration = std::time::Duration::from_millis(150);
+        if s != self.zoom_seen.0 {
+            self.zoom_seen = (s, Instant::now());
+        }
+        let zooming = self.zoom_seen.1.elapsed() < REST;
+        if zooming {
+            ctx.request_repaint_after(REST);
+        }
+        // Once it rests, one page is drawn sharp a frame, not all at once.
+        let mut sharpened = false;
         for (i, page) in self.layout.pages.iter().enumerate() {
             let w = page.width * s;
             let h = page.height * s;
@@ -219,7 +232,16 @@ impl App {
             let max_side = ctx.input(|i| i.max_texture_side) as f32;
             let want = (s * ppp).min(max_side / page.width.max(page.height).max(1.0));
             let stale = match &self.textures[i] {
-                Some(t) => t.version != self.laid.0 || (t.scale - want).abs() > 0.01 || t.version == 0,
+                Some(t) if t.version != self.laid.0 || t.version == 0 => true,
+                Some(t) if (t.scale - want).abs() > 0.01 => {
+                    let now = !zooming && !sharpened;
+                    sharpened |= now;
+                    if !now {
+                        ctx.request_repaint();
+                    }
+                    now
+                }
+                Some(_) => false,
                 None => true,
             };
             if stale {
