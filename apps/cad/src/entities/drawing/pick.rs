@@ -1,6 +1,6 @@
 //! Screen-space picking, window selection and object snaps.
 
-use crate::entities::drawing::model::{Document, Geom};
+use crate::entities::drawing::model::{Document, Entity, Geom};
 use crate::entities::drawing::geom::{self, Prim};
 use glam::{DMat4, DVec2, DVec3, DVec4};
 
@@ -9,8 +9,11 @@ use glam::{DMat4, DVec2, DVec3, DVec4};
 pub struct GeomCache {
     pub strips: Vec<Vec<Vec<DVec3>>>,
     pub prims: Vec<Vec<Prim>>,
-    /// Filled text glyphs (TrueType).
+    /// Filled triangles: hatches, arrowheads, and TrueType text inside
+    /// inserts and dimensions.
     pub fills: Vec<Vec<[DVec3; 3]>>,
+    /// A text's TrueType glyphs, placed (drawn from one shape per glyph).
+    pub glyphs: Vec<Vec<crate::entities::drawing::text::PlacedGlyph>>,
     /// Areas that pick by their inside (text boxes, hatch boundaries).
     pub regions: Vec<Vec<Vec<DVec3>>>,
     /// Inserts: which strips and fills belong to which piece, with that
@@ -24,6 +27,28 @@ pub struct GeomCache {
     /// A box round each entity's lines, areas and faces, so picking can pass
     /// over the ones nowhere near the pointer without looking at every line.
     pub boxes: Vec<Option<(DVec3, DVec3)>>,
+    /// What it was made from, to keep entries of unchanged entities
+    /// (see [`GeomCache::rebuild`]).
+    key: Option<DocKey>,
+    src: Vec<Entity>,
+}
+
+/// How far on an entity is looked for when it is not where it was.
+const LOOK_AHEAD: usize = 256;
+
+/// What the whole drawing's lines are made with besides the entities.
+#[derive(Clone, PartialEq)]
+struct DocKey {
+    layer_linetypes: Vec<String>,
+    linetypes: Vec<crate::entities::drawing::model::Linetype>,
+    ltscale: u64,
+    frames: (bool, bool),
+}
+
+impl DocKey {
+    fn of(doc: &Document) -> DocKey {
+        DocKey { layer_linetypes: doc.layers.iter().map(|l| l.linetype.clone()).collect(), linetypes: doc.linetypes.clone(), ltscale: doc.ltscale.to_bits(), frames: (doc.wipeout_frame, doc.image_frame) }
+    }
 }
 
 /// An area painted over what was drawn before it.
@@ -206,82 +231,140 @@ impl GeomCache {
 
     /// The cache for `ents`, drawn with `doc`'s layers and linetypes (the
     /// model while a sheet is shown).
-    pub fn build_for(doc: &Document, ents: &[crate::entities::drawing::model::Entity]) -> Self {
-        let mut c = GeomCache::default();
+    pub fn build_for(doc: &Document, ents: &[Entity]) -> Self {
+        let mut c = GeomCache { key: Some(DocKey::of(doc)), src: ents.to_vec(), ..Default::default() };
         for e in ents {
-            let mut parts = Vec::new();
-            let mut drawn: Vec<Vec<DVec3>> = Vec::new();
-            let mut any_dash = false;
-            let (strips, fills, regions, prims) = match &e.geom {
-                Geom::Insert(ins) => {
-                    let (mut strips, mut fills, mut regions, mut prims) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-                    for leaf in crate::entities::drawing::block::leaves(ins) {
-                        let (s, f, r) = shape(&leaf.geom);
-                        let layer = leaf.layer.unwrap_or(e.layer);
-                        let inherit = leaf.color == crate::entities::drawing::model::EntColor::ByBlock || (leaf.color == crate::entities::drawing::model::EntColor::ByLayer && leaf.layer.is_none());
-                        let color = if inherit { e.color } else { leaf.color };
-                        let pattern = if !takes_linetype(&leaf.geom) {
-                            None
-                        } else if leaf.linetype.eq_ignore_ascii_case("BYBLOCK") {
-                            doc.pattern(&e.linetype, e.layer)
-                        } else {
-                            doc.pattern(&leaf.linetype, layer)
-                        };
-                        let (mut d, mut dashed_any) = dashed(&s, pattern, doc.ltscale * e.ltscale * leaf.ltscale);
-                        if !frame_shown(doc, &leaf.geom) {
-                            d.clear();
-                            dashed_any = true;
-                        }
-                        any_dash |= dashed_any;
-                        parts.push(Part {
-                            strips: strips.len()..strips.len() + s.len(),
-                            fills: fills.len()..fills.len() + f.len(),
-                            drawn: drawn.len()..drawn.len() + d.len(),
-                            layer,
-                            color,
-                            cover: cover(&leaf.geom),
-                        });
-                        drawn.extend(d);
-                        strips.extend(s);
-                        fills.extend(f);
-                        regions.extend(r);
-                        prims.extend(geom::prims(&leaf.geom));
-                    }
-                    (strips, fills, regions, prims)
-                }
-                g @ (Geom::Text(_) | Geom::AttDef(_) | Geom::Dim(_) | Geom::Hatch(_) | Geom::Tolerance(_)) => {
-                    let (s, f, r) = shape(g);
-                    (s, f, r, Vec::new())
-                }
-                g @ (Geom::Image(_) | Geom::Wipeout(_)) => {
-                    let (s, f, r) = shape(g);
-                    if !frame_shown(doc, g) {
-                        any_dash = true;
-                    }
-                    (s, f, r, geom::prims(g))
-                }
-                g => {
-                    let s = geom::strips(g);
-                    if takes_linetype(g)
-                        && let Some(p) = doc.pattern(&e.linetype, e.layer)
-                    {
-                        let (d, a) = dashed(&s, Some(p), doc.ltscale * e.ltscale);
-                        drawn = d;
-                        any_dash = a;
-                    }
-                    (s, Vec::new(), Vec::new(), geom::prims(g))
-                }
-            };
-            c.boxes.push(around(&e.geom, &strips, &regions));
-            c.drawn.push(any_dash.then_some(drawn));
-            c.covers.push(cover(&e.geom));
-            c.strips.push(strips);
-            c.fills.push(fills);
-            c.regions.push(regions);
-            c.prims.push(prims);
-            c.parts.push(parts);
+            c.add(doc, e);
         }
         c
+    }
+
+    /// The cache for `doc`'s entities after an edit, keeping what `self`
+    /// had for entities that are just as they were: a big drawing then
+    /// redoes only what was edited. Anything the whole drawing is drawn
+    /// with (layers' linetypes, linetypes, their scale, frames) changed
+    /// means doing all again.
+    pub fn rebuild(&mut self, doc: &Document) -> Self {
+        let ents = &doc.entities;
+        if self.key.as_ref() != Some(&DocKey::of(doc)) {
+            return Self::build(doc);
+        }
+        let mut c = GeomCache { key: self.key.take(), src: ents.to_vec(), ..Default::default() };
+        let old = std::mem::take(&mut self.src);
+        // Walk both lists; an entity not where it was is looked for a little
+        // way on (others before it erased), and made new when not found.
+        let mut j = 0;
+        for e in ents {
+            match old.get(j..(j + LOOK_AHEAD).min(old.len())).and_then(|w| w.iter().position(|o| o == e)) {
+                Some(k) => {
+                    c.take(self, j + k);
+                    j += k + 1;
+                }
+                None => c.add(doc, e),
+            }
+        }
+        c
+    }
+
+    /// Moves entity `i`'s entry over from `old`.
+    fn take(&mut self, old: &mut GeomCache, i: usize) {
+        self.boxes.push(old.boxes[i].take());
+        self.drawn.push(old.drawn[i].take());
+        self.covers.push(old.covers[i].take());
+        self.strips.push(std::mem::take(&mut old.strips[i]));
+        self.fills.push(std::mem::take(&mut old.fills[i]));
+        self.regions.push(std::mem::take(&mut old.regions[i]));
+        self.prims.push(std::mem::take(&mut old.prims[i]));
+        self.parts.push(std::mem::take(&mut old.parts[i]));
+        self.glyphs.push(std::mem::take(&mut old.glyphs[i]));
+    }
+
+    /// Makes entity `e`'s entry.
+    fn add(&mut self, doc: &Document, e: &Entity) {
+        let c = self;
+        let mut parts = Vec::new();
+        let mut drawn: Vec<Vec<DVec3>> = Vec::new();
+        let mut any_dash = false;
+        let mut glyphs = Vec::new();
+        let (strips, fills, regions, prims) = match &e.geom {
+            Geom::Insert(ins) => {
+                let (mut strips, mut fills, mut regions, mut prims) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                for leaf in crate::entities::drawing::block::leaves(ins) {
+                    let (s, f, r) = shape(&leaf.geom);
+                    let layer = leaf.layer.unwrap_or(e.layer);
+                    let inherit = leaf.color == crate::entities::drawing::model::EntColor::ByBlock || (leaf.color == crate::entities::drawing::model::EntColor::ByLayer && leaf.layer.is_none());
+                    let color = if inherit { e.color } else { leaf.color };
+                    let pattern = if !takes_linetype(&leaf.geom) {
+                        None
+                    } else if leaf.linetype.eq_ignore_ascii_case("BYBLOCK") {
+                        doc.pattern(&e.linetype, e.layer)
+                    } else {
+                        doc.pattern(&leaf.linetype, layer)
+                    };
+                    let (mut d, mut dashed_any) = dashed(&s, pattern, doc.ltscale * e.ltscale * leaf.ltscale);
+                    if !frame_shown(doc, &leaf.geom) {
+                        d.clear();
+                        dashed_any = true;
+                    }
+                    any_dash |= dashed_any;
+                    parts.push(Part {
+                        strips: strips.len()..strips.len() + s.len(),
+                        fills: fills.len()..fills.len() + f.len(),
+                        drawn: drawn.len()..drawn.len() + d.len(),
+                        layer,
+                        color,
+                        cover: cover(&leaf.geom),
+                    });
+                    drawn.extend(d);
+                    strips.extend(s);
+                    fills.extend(f);
+                    regions.extend(r);
+                    prims.extend(geom::prims(&leaf.geom));
+                }
+                (strips, fills, regions, prims)
+            }
+            Geom::Text(t) => {
+                let l = crate::entities::drawing::text::layout_glyphs(t);
+                glyphs = l.glyphs;
+                (l.strokes, Vec::new(), vec![l.corners.to_vec()], Vec::new())
+            }
+            Geom::AttDef(a) => {
+                let l = crate::entities::drawing::text::layout_glyphs(&a.tag_text());
+                glyphs = l.glyphs;
+                (l.strokes, Vec::new(), vec![l.corners.to_vec()], Vec::new())
+            }
+            g @ (Geom::Dim(_) | Geom::Hatch(_) | Geom::Tolerance(_)) => {
+                let (s, f, r) = shape(g);
+                (s, f, r, Vec::new())
+            }
+            g @ (Geom::Image(_) | Geom::Wipeout(_)) => {
+                let (s, f, r) = shape(g);
+                if !frame_shown(doc, g) {
+                    any_dash = true;
+                }
+                (s, f, r, geom::prims(g))
+            }
+            g => {
+                let s = geom::strips(g);
+                if takes_linetype(g)
+                    && let Some(p) = doc.pattern(&e.linetype, e.layer)
+                {
+                    let (d, a) = dashed(&s, Some(p), doc.ltscale * e.ltscale);
+                    drawn = d;
+                    any_dash = a;
+                }
+                (s, Vec::new(), Vec::new(), geom::prims(g))
+            }
+        };
+        c.glyphs.push(glyphs);
+        c.boxes.push(around(&e.geom, &strips, &regions));
+        c.drawn.push(any_dash.then_some(drawn));
+        c.covers.push(cover(&e.geom));
+        c.strips.push(strips);
+        c.fills.push(fills);
+        c.regions.push(regions);
+        c.prims.push(prims);
+        c.parts.push(parts);
     }
 }
 
@@ -735,6 +818,55 @@ mod tests {
     use super::*;
     use crate::entities::drawing::model::{EntColor, Entity, Text, TextStyle};
     use crate::shared::lib::camera::{Camera, Projection, StdView};
+
+    /// Keeping entries of unchanged entities gives the cache building all
+    /// again gives: after moving one, erasing some, adding at the front and
+    /// the end, and changing the linetype scale.
+    #[test]
+    fn rebuilt_cache_matches_a_new_one() {
+        let st = TextStyle::default();
+        let mut doc = Document::default();
+        doc.ensure_linetype("DASHED");
+        for k in 0..300 {
+            let p = DVec3::new(k as f64 * 3.0, (k % 17) as f64 * 5.0, 0.0);
+            let g = match k % 3 {
+                0 => Geom::Line(p, p + DVec3::new(20.0, 7.0, 0.0)),
+                1 => Geom::Circle { center: p, radius: 4.0, normal: DVec3::Z },
+                _ => Geom::Text(Box::new(Text::new(format!("글{k}"), p, 3.0, &st))),
+            };
+            let mut e = Entity::new(0, EntColor::ByLayer, g);
+            if k % 5 == 0 {
+                e.linetype = "DASHED".into();
+            }
+            doc.entities.push(e);
+        }
+        let mut cache = GeomCache::build(&doc);
+        let same = |a: &GeomCache, doc: &Document, what: &str| {
+            let b = GeomCache::build(doc);
+            assert_eq!(a.strips, b.strips, "{what}: strips");
+            assert_eq!(a.fills, b.fills, "{what}: fills");
+            assert_eq!(a.regions, b.regions, "{what}: regions");
+            assert_eq!(a.boxes, b.boxes, "{what}: boxes");
+            assert_eq!(a.drawn, b.drawn, "{what}: drawn");
+            let placed = |c: &GeomCache| c.glyphs.iter().map(|gs| gs.iter().map(|g| (std::sync::Arc::as_ptr(&g.glyph), g.at, g.x, g.y)).collect::<Vec<_>>()).collect::<Vec<_>>();
+            assert_eq!(placed(a), placed(&b), "{what}: glyphs");
+            assert_eq!(a.parts.len(), b.parts.len(), "{what}: parts");
+            assert_eq!(format!("{:?}", a.prims), format!("{:?}", b.prims), "{what}: prims");
+        };
+        type Step<'a> = (&'a str, Box<dyn Fn(&mut Document)>);
+        let steps: [Step; 5] = [
+            ("moved", Box::new(|d| d.entities[40].geom = Geom::Line(DVec3::ZERO, DVec3::new(1.0, 2.0, 0.0)))),
+            ("erased", Box::new(|d| drop(d.entities.drain(10..60)))),
+            ("added at the front", Box::new(|d| d.entities.insert(0, Entity::new(0, EntColor::ByLayer, Geom::Circle { center: DVec3::ONE, radius: 9.0, normal: DVec3::Z })))),
+            ("added at the end", Box::new(|d| d.entities.push(Entity::new(0, EntColor::ByLayer, Geom::Line(DVec3::ZERO, DVec3::X))))),
+            ("linetype scale", Box::new(|d| d.ltscale = 3.0)),
+        ];
+        for (what, f) in steps {
+            f(&mut doc);
+            cache = cache.rebuild(&doc);
+            same(&cache, &doc, what);
+        }
+    }
 
     /// Passing over entities by their boxes picks just what looking at every
     /// entity does, seen from above and in perspective.

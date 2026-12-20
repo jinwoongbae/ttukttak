@@ -134,7 +134,7 @@ impl Session {
     }
 
     fn changed(&mut self) {
-        self.cache = GeomCache::build(&self.doc);
+        self.cache = self.cache.rebuild(&self.doc);
         self.refresh_model_cache();
         self.version += 1;
     }

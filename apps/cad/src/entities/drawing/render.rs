@@ -54,6 +54,16 @@ struct TriVertex {
     normal: [f32; 3],
 }
 
+/// One placed copy of a glyph's shape (see `text::PlacedGlyph`).
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct GlyphInst {
+    at: [f32; 3],
+    x: [f32; 3],
+    y: [f32; 3],
+    color: [f32; 3],
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct ImgVertex {
@@ -64,7 +74,8 @@ struct ImgVertex {
 /// What is drawn, in drawing order: runs of ordinary geometry, and the
 /// wipeouts and images that cover whatever came before them.
 enum Seg {
-    Scene { lines: Range<u32>, tris: Range<u32> },
+    /// `glyphs` indexes `Scene::glyph_draws`.
+    Scene { lines: Range<u32>, tris: Range<u32>, glyphs: Range<u32> },
     Wipe(Range<u32>),
     Picture { verts: Range<u32>, tex: String },
 }
@@ -76,6 +87,27 @@ struct Scene {
     segs: Vec<Seg>,
     lines: Chunks,
     tris: Chunks,
+    /// Placed glyphs, and per glyph shape the run of them that copy it.
+    glyph_insts: Chunks,
+    glyph_draws: Vec<(Range<u32>, Range<u32>)>,
+}
+
+/// Glyphs waiting for the end of a run: which shape, and where.
+type Pending = Vec<(usize, GlyphInst)>;
+
+/// The glyphs of a run, grouped by shape so each shape is one draw;
+/// returns the run's draws in `draws`.
+fn flush_glyphs(pending: &mut Pending, insts: &mut Vec<GlyphInst>, draws: &mut Vec<(Range<u32>, Range<u32>)>, meshes: &HashMap<usize, Range<u32>>) -> Range<u32> {
+    let first = draws.len() as u32;
+    pending.sort_by_key(|(k, _)| *k);
+    for group in pending.chunk_by(|a, b| a.0 == b.0) {
+        let Some(mesh) = meshes.get(&group[0].0) else { continue };
+        let start = insts.len() as u32;
+        insts.extend(group.iter().map(|(_, g)| *g));
+        draws.push((mesh.clone(), start..insts.len() as u32));
+    }
+    pending.clear();
+    first..draws.len() as u32
 }
 
 /// Geometry over as many buffers as it takes: a graphics card takes a
@@ -248,6 +280,16 @@ fn fs_img(i: IOut) -> @location(0) vec4<f32> {
     return textureSample(pic, pic_sampler, i.uv);
 }
 
+@vertex
+fn vs_glyph(@location(0) p: vec2<f32>, @location(1) at: vec3<f32>, @location(2) x: vec3<f32>,
+            @location(3) y: vec3<f32>, @location(4) color: vec3<f32>) -> TOut {
+    var o: TOut;
+    o.pos = u.view_proj * vec4<f32>(at + x * p.x + y * p.y, 1.0);
+    o.color = color;
+    o.normal = vec3<f32>(0.0);
+    return o;
+}
+
 @fragment
 fn fs_tri(i: TOut) -> @location(0) vec4<f32> {
     // Text glyphs carry no normal: flat, unlit colour.
@@ -284,6 +326,12 @@ pub struct Viewport {
     line_pipe: wgpu::RenderPipeline,
     overlay_pipe: wgpu::RenderPipeline,
     tri_pipe: wgpu::RenderPipeline,
+    /// Text: each glyph's shape once (`glyph_verts`), drawn per placed copy.
+    glyph_pipe: wgpu::RenderPipeline,
+    glyph_mesh: HashMap<usize, Range<u32>>,
+    glyph_keep: Vec<std::sync::Arc<crate::entities::drawing::text::TtfGlyph>>,
+    glyph_verts: Vec<[f32; 2]>,
+    glyph_buf: Option<(wgpu::Buffer, u32)>,
     /// Wipeouts: background-coloured faces over everything before them.
     cover_pipe: wgpu::RenderPipeline,
     /// Depth-only: shut out, then open again, what lies outside a
@@ -447,12 +495,50 @@ impl Viewport {
         let overlay_pipe = make("overlay lines", "vs_line", "fs_line", line_layout, false, 0, true);
         let tri_pipe = make("faces", "vs_tri", "fs_tri", tri_layout.clone(), true, 3, false);
         let cover_pipe = make_with("wipeouts", &layout, "vs_tri", "fs_tri", tri_layout, true, true, 12, false);
+        let glyph_attrs = wgpu::vertex_attr_array![0 => Float32x2];
+        let inst_attrs = wgpu::vertex_attr_array![1 => Float32x3, 2 => Float32x3, 3 => Float32x3, 4 => Float32x3];
+        let glyph_pipe = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("glyphs"),
+            layout: Some(&layout),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("vs_glyph"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    Some(wgpu::VertexBufferLayout { array_stride: 8, step_mode: wgpu::VertexStepMode::Vertex, attributes: &glyph_attrs }),
+                    Some(wgpu::VertexBufferLayout { array_stride: std::mem::size_of::<GlyphInst>() as u64, step_mode: wgpu::VertexStepMode::Instance, attributes: &inst_attrs }),
+                ],
+            },
+            primitive: wgpu::PrimitiveState { topology: wgpu::PrimitiveTopology::TriangleList, cull_mode: None, ..Default::default() },
+            // As the faces pipeline.
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                stencil: Default::default(),
+                bias: wgpu::DepthBiasState { constant: 3, slope_scale: 1.5, clamp: 0.0 },
+            }),
+            multisample: wgpu::MultisampleState { count: MSAA, ..Default::default() },
+            fragment: Some(wgpu::FragmentState {
+                module: &shader,
+                entry_point: Some("fs_tri"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState { format: COLOR_FORMAT, blend: None, write_mask: wgpu::ColorWrites::ALL })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
         let img_pipe = make_with("pictures", &img_layout, "vs_img", "fs_img", img_vlayout, true, true, 12, true);
 
         Viewport {
             line_pipe,
             overlay_pipe,
             tri_pipe,
+            glyph_pipe,
+            glyph_mesh: HashMap::new(),
+            glyph_keep: Vec::new(),
+            glyph_verts: Vec::new(),
+            glyph_buf: None,
             cover_pipe,
             mask_near_pipe,
             mask_far_pipe,
@@ -555,6 +641,25 @@ impl Viewport {
     #[allow(clippy::too_many_arguments)]
     fn build_scene(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, doc: &Document, ents: &[crate::entities::drawing::model::Entity], cache: &GeomCache, sel: &BTreeSet<usize>, ppp: f32, o: DVec3, mark: f64, layer_ok: &dyn Fn(usize) -> bool) -> Scene {
         let rel = |p: DVec3| (p - o).as_vec3().to_array();
+        // Every glyph shape the text uses, in the shapes buffer.
+        for gs in &cache.glyphs {
+            for g in gs {
+                let key = std::sync::Arc::as_ptr(&g.glyph) as usize;
+                if !self.glyph_mesh.contains_key(&key) {
+                    let start = self.glyph_verts.len() as u32;
+                    self.glyph_verts.extend(g.glyph.tris.iter().flatten().map(|p| [p.x as f32, p.y as f32]));
+                    self.glyph_mesh.insert(key, start..self.glyph_verts.len() as u32);
+                    self.glyph_keep.push(g.glyph.clone());
+                }
+            }
+        }
+        if self.glyph_buf.as_ref().map_or(0, |b| b.1) as usize != self.glyph_verts.len() {
+            self.glyph_buf = upload_buf(device, &self.glyph_verts, "glyph shapes");
+        }
+        let meshes = self.glyph_mesh.clone();
+        let mut pending: Pending = Vec::new();
+        let mut glyph_insts: Vec<GlyphInst> = Vec::new();
+        let mut glyph_draws: Vec<(Range<u32>, Range<u32>)> = Vec::new();
 
         let mut lines: Vec<LineInst> = Vec::new();
         let mut tris: Vec<TriVertex> = Vec::new();
@@ -563,10 +668,11 @@ impl Viewport {
         // Start of the run of ordinary geometry not yet in `segs`.
         let mut run = (0u32, 0u32);
         let bg = lin(BACKGROUND);
-        let mut covered = |c: &crate::entities::drawing::pick::Cover, lines: &Vec<LineInst>, tris: &mut Vec<TriVertex>, segs: &mut Vec<Seg>, run: &mut (u32, u32)| {
+        let mut covered = |c: &crate::entities::drawing::pick::Cover, lines: &Vec<LineInst>, tris: &mut Vec<TriVertex>, segs: &mut Vec<Seg>, run: &mut (u32, u32), pending: &mut Pending, glyph_insts: &mut Vec<GlyphInst>, glyph_draws: &mut Vec<(Range<u32>, Range<u32>)>| {
             let (l, t) = (lines.len() as u32, tris.len() as u32);
-            if l > run.0 || t > run.1 {
-                segs.push(Seg::Scene { lines: run.0..l, tris: run.1..t });
+            let glyphs = flush_glyphs(pending, glyph_insts, glyph_draws, &meshes);
+            if l > run.0 || t > run.1 || !glyphs.is_empty() {
+                segs.push(Seg::Scene { lines: run.0..l, tris: run.1..t, glyphs });
             }
             match c {
                 crate::entities::drawing::pick::Cover::Wipe(ts) => {
@@ -594,7 +700,7 @@ impl Viewport {
                 continue;
             }
             if let Some(c) = &cache.covers[i] {
-                covered(c, &lines, &mut tris, &mut segs, &mut run);
+                covered(c, &lines, &mut tris, &mut segs, &mut run, &mut pending, &mut glyph_insts, &mut glyph_draws);
             }
             let selected = sel.contains(&i);
             let base = lin(doc.resolve_color(e).to_f32());
@@ -625,6 +731,9 @@ impl Viewport {
             } else {
                 lin(ACCENT)
             };
+            for g in cache.glyphs.get(i).into_iter().flatten() {
+                pending.push((std::sync::Arc::as_ptr(&g.glyph) as usize, GlyphInst { at: rel(g.at), x: g.x.as_vec3().to_array(), y: g.y.as_vec3().to_array(), color: text_color }));
+            }
             if parts.is_empty() {
                 for t in &cache.fills[i] {
                     for p in t {
@@ -638,7 +747,7 @@ impl Viewport {
                     continue;
                 }
                 if let Some(c) = &part.cover {
-                    covered(c, &lines, &mut tris, &mut segs, &mut run);
+                    covered(c, &lines, &mut tris, &mut segs, &mut run, &mut pending, &mut glyph_insts, &mut glyph_draws);
                 }
                 let pc = lin(doc.resolve_color(&crate::entities::drawing::model::Entity::new(part.layer, part.color, Geom::Point(DVec3::ZERO))).to_f32());
                 let lc = if selected { accent } else { [pc[0], pc[1], pc[2], 1.0] };
@@ -676,10 +785,18 @@ impl Viewport {
             }
         }
         let (l, t) = (lines.len() as u32, tris.len() as u32);
-        if l > run.0 || t > run.1 {
-            segs.push(Seg::Scene { lines: run.0..l, tris: run.1..t });
+        let glyphs = flush_glyphs(&mut pending, &mut glyph_insts, &mut glyph_draws, &meshes);
+        if l > run.0 || t > run.1 || !glyphs.is_empty() {
+            segs.push(Seg::Scene { lines: run.0..l, tris: run.1..t, glyphs });
         }
-        Scene { segs, lines: Chunks::upload(device, &lines, "scene lines", 1), tris: Chunks::upload(device, &tris, "scene faces", 3), imgs: Chunks::upload(device, &imgs, "pictures", 3) }
+        Scene {
+            segs,
+            lines: Chunks::upload(device, &lines, "scene lines", 1),
+            tris: Chunks::upload(device, &tris, "scene faces", 3),
+            imgs: Chunks::upload(device, &imgs, "pictures", 3),
+            glyph_insts: Chunks::upload(device, &glyph_insts, "placed glyphs", 1),
+            glyph_draws,
+        }
     }
 
     /// The picture a drawing links as `path`, loaded on first use. Looked
@@ -891,13 +1008,25 @@ impl Viewport {
     // In drawing order: each wipeout or picture covers what came before.
     for seg in &sc.segs {
             match seg {
-                Seg::Scene { lines, tris } => {
+                Seg::Scene { lines, tris, glyphs } => {
                     if !tris.is_empty() {
                         pass.set_pipeline(&self.tri_pipe);
                         sc.tris.each(tris, |buf, r| {
                             pass.set_vertex_buffer(0, buf.slice(..));
                             pass.draw(r, 0..1);
                         });
+                    }
+                    if let Some((shapes, _)) = &self.glyph_buf
+                        && !glyphs.is_empty()
+                    {
+                        pass.set_pipeline(&self.glyph_pipe);
+                        pass.set_vertex_buffer(0, shapes.slice(..));
+                        for (mesh, insts) in &sc.glyph_draws[glyphs.start as usize..glyphs.end as usize] {
+                            sc.glyph_insts.each(insts, |buf, r| {
+                                pass.set_vertex_buffer(1, buf.slice(..));
+                                pass.draw(mesh.clone(), r);
+                            });
+                        }
                     }
                     if !lines.is_empty() {
                         pass.set_pipeline(&self.line_pipe);

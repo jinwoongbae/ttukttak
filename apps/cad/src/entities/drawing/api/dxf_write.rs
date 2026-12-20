@@ -330,7 +330,7 @@ pub fn write_r12(doc: &Document) -> Vec<u8> {
                 anon += 1;
                 let name = format!("*X{anon}");
                 let l = crate::entities::drawing::tolerance::layout(t);
-                let frame = crate::entities::drawing::text::Layout { strokes: l.strokes[..l.frame].to_vec(), tris: Vec::new(), corners: l.corners };
+                let frame = crate::entities::drawing::text::Layout { strokes: l.strokes[..l.frame].to_vec(), tris: Vec::new(), glyphs: Vec::new(), corners: l.corners };
                 block_begin(&mut blocks, &name);
                 block_geometry(&mut blocks, &frame);
                 for x in &l.texts {

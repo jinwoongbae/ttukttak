@@ -680,8 +680,21 @@ pub const LINE_SPACING: f64 = 5.0 / 3.0;
 pub struct Layout {
     pub strokes: Vec<Vec<DVec3>>,
     pub tris: Vec<[DVec3; 3]>,
+    /// TrueType glyphs as placed copies of each glyph's shape, instead of
+    /// `tris`, when laid out with [`layout_glyphs`].
+    pub glyphs: Vec<PlacedGlyph>,
     /// Corners of the text box (counter-clockwise from bottom-left).
     pub corners: [DVec3; 4],
+}
+
+/// One glyph where it goes: a point `p` of its shape (font units) lands
+/// on `at + x * p.x + y * p.y`.
+#[derive(Clone)]
+pub struct PlacedGlyph {
+    pub glyph: Arc<TtfGlyph>,
+    pub at: DVec3,
+    pub x: DVec3,
+    pub y: DVec3,
 }
 
 enum GlyphRef {
@@ -851,6 +864,17 @@ pub fn export_lines(t: &Text) -> Vec<(String, DVec3)> {
 }
 
 pub fn layout(t: &Text) -> Layout {
+    layout_with(t, false)
+}
+
+/// Like [`layout`], with TrueType glyphs in `glyphs` rather than `tris`:
+/// a glyph's shape is kept once and drawn where each copy goes, which for
+/// a drawing full of lettering is a great deal less to make and keep.
+pub fn layout_glyphs(t: &Text) -> Layout {
+    layout_with(t, true)
+}
+
+fn layout_with(t: &Text, placed: bool) -> Layout {
     let fonts = FontPair::new(&t.font, &t.bigfont);
     let lines = shape_lines(&fonts, t);
     let h = t.height;
@@ -885,6 +909,12 @@ pub fn layout(t: &Text) -> Layout {
                     for st in &g.strokes {
                         out.strokes.push(st.iter().map(|p| to_world(org + DVec2::new(p.x * s * w, p.y * s))).collect());
                     }
+                }
+                GlyphRef::Ttf(g, s) if placed => {
+                    // to_world is linear: its origin and where a unit step
+                    // along each glyph axis goes.
+                    let at = to_world(org);
+                    out.glyphs.push(PlacedGlyph { glyph: g.clone(), at, x: to_world(org + DVec2::new(s * w, 0.0)) - at, y: to_world(org + DVec2::new(0.0, *s)) - at });
                 }
                 GlyphRef::Ttf(g, s) => {
                     for tri in &g.tris {

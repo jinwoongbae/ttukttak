@@ -76,7 +76,7 @@ pub struct Linetype {
 
 /// One face of a mesh. A triangle repeats its third point as the fourth.
 /// Bit i of `hidden` hides the edge pts[i] -> pts[(i + 1) % 4].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeshFace {
     pub pts: [DVec3; 4],
     pub hidden: u8,
@@ -92,7 +92,7 @@ impl MeshFace {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PolyVertex {
     pub pos: DVec3,
     /// tan(included angle / 4) of the arc to the next vertex; 0 = straight,
@@ -343,6 +343,17 @@ pub struct Solid {
     pub moved: DMat4,
 }
 
+/// The same solid: its mesh and ACIS text are shared, not compared.
+impl PartialEq for Solid {
+    fn eq(&self, o: &Self) -> bool {
+        self.kind == o.kind && Arc::ptr_eq(&self.mesh, &o.mesh) && self.moved == o.moved && match (&self.sat, &o.sat) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
 impl Solid {
     pub fn new(kind: SolidKind, mesh: crate::entities::drawing::api::acis::Tess) -> Self {
         Solid { kind, mesh: Arc::new(mesh), sat: None, moved: DMat4::IDENTITY }
@@ -362,7 +373,7 @@ impl Solid {
 }
 
 /// A geometric tolerance frame (DXF TOLERANCE); see `crate::entities::drawing::tolerance`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tolerance {
     /// AutoCAD's code: `%%v` between cells, `^J` between rows.
     pub text: String,
@@ -375,7 +386,7 @@ pub struct Tolerance {
     pub height: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Geom {
     Point(DVec3),
     Line(DVec3, DVec3),
@@ -577,7 +588,7 @@ pub struct Visibility {
 }
 
 /// A labelled text carried by an insert (title block fields and the like).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Attrib {
     pub tag: String,
     /// In world coordinates.
@@ -592,7 +603,7 @@ pub const ATT_CONSTANT: u8 = 2;
 
 /// An attribute definition inside a block: each insert of the block
 /// carries a value for `tag`, placed and styled like `text`.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AttDef {
     pub tag: String,
     /// Asked when inserting.
@@ -627,6 +638,13 @@ pub struct Insert {
     pub attribs: Vec<Attrib>,
     /// Visibility state, when the block has them.
     pub state: usize,
+}
+
+/// The same insert: the same block (shared, not compared), placed alike.
+impl PartialEq for Insert {
+    fn eq(&self, o: &Self) -> bool {
+        Arc::ptr_eq(&self.block, &o.block) && self.pos == o.pos && self.scale == o.scale && self.rotation == o.rotation && self.normal == o.normal && self.attribs == o.attribs && self.state == o.state
+    }
 }
 
 impl Insert {
@@ -686,7 +704,7 @@ impl Geom {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Entity {
     pub layer: usize,
     pub color: EntColor,
