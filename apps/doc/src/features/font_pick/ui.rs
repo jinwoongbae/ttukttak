@@ -371,7 +371,8 @@ impl FontPicker {
         p.with_clip_rect(Rect::from_min_size(pos2(x, rect.top()), vec2(nw, 30.0))).galley(pos2(x, rect.top() + 10.0), name_g, Color32::WHITE);
         x += nw + 6.0;
         if current {
-            ttukttak_ui::controls::badge(&p, pos2(x, rect.top() + 17.0), "사용 중", theme::ACCENT_DIM, Color32::WHITE);
+            let mid = ttukttak_ui::controls::letters_middle(&p, &egui::FontId::proportional(12.0), rect.top() + 10.0);
+            ttukttak_ui::controls::badge(&p, pos2(x, mid), "사용 중", theme::ACCENT_DIM, Color32::WHITE);
         }
         let fav = self.is_fav(name);
         if star_resp.hovered() {

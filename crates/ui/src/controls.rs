@@ -13,14 +13,50 @@ pub fn accent(ui: &egui::Ui) -> Accent {
     Accent { main: s.stroke.color, dim: s.bg_fill }
 }
 
-/// Words centred in `rect`: their letters in the middle, not their line
-/// (see `theme::text_lift`), on a whole pixel. The one way to put a label in
-/// a box.
+/// Words centred in `rect`: their own letters' ink in the middle (not their
+/// line, which the Korean UI fonts sit low in), on a whole pixel. The one way
+/// to put a label in a box.
 pub fn text_centered(p: &egui::Painter, rect: Rect, text: &str, font: egui::FontId, color: Color32) {
-    let lift = theme::text_lift(p.ctx(), font.size);
+    let g = p.layout_no_wrap(text.to_string(), font, color);
+    let (top, bottom) = ink_span(&g);
+    let x = rect.center().x - g.size().x / 2.0;
+    let y = rect.center().y - (top + bottom) / 2.0;
+    p.galley(snap(p, egui::pos2(x, y)), g, color);
+}
+
+/// Words with their left at `left` and their ink's middle on `rect`'s.
+pub fn text_left(p: &egui::Painter, rect: Rect, left: f32, text: &str, font: egui::FontId, color: Color32) {
+    let g = p.layout_no_wrap(text.to_string(), font, color);
+    let (top, bottom) = ink_span(&g);
+    p.galley(snap(p, egui::pos2(left, rect.center().y - (top + bottom) / 2.0)), g, color);
+}
+
+/// Letters whose tails hang below the line; their tails are left out when
+/// centring, so "1080p" sits like "1080".
+const TAILS: &str = "gjpqy,;()[]{}|/_";
+
+/// From the top of a laid-out line, where its letters' ink starts and ends
+/// (tails left out); the line's own top and bottom when it has no ink.
+fn ink_span(g: &egui::Galley) -> (f32, f32) {
+    let (mut top, mut bottom) = (f32::INFINITY, f32::NEG_INFINITY);
+    for row in &g.rows {
+        for gl in &row.row.glyphs {
+            if gl.uv_rect.size.y <= 0.0 {
+                continue;
+            }
+            let t = row.pos.y + gl.pos.y + gl.uv_rect.offset.y;
+            let b = if TAILS.contains(gl.chr) { row.pos.y + gl.pos.y } else { t + gl.uv_rect.size.y };
+            top = top.min(t);
+            bottom = bottom.max(b);
+        }
+    }
+    if top.is_finite() { (top, bottom) } else { (0.0, g.size().y) }
+}
+
+/// `pos` on a whole pixel.
+fn snap(p: &egui::Painter, pos: egui::Pos2) -> egui::Pos2 {
     let ppp = p.pixels_per_point();
-    let y = ((rect.center().y - lift) * ppp).round() / ppp;
-    p.text(egui::pos2(rect.center().x, y), egui::Align2::CENTER_CENTER, text, font, color);
+    egui::pos2((pos.x * ppp).round() / ppp, (pos.y * ppp).round() / ppp)
 }
 
 /// An "✕": two strokes `arm` long each way from `centre`.
@@ -162,10 +198,20 @@ pub fn search_field(ui: &mut egui::Ui, text: &mut String, hint: &str, width: f32
     ui.add(egui::TextEdit::singleline(text).hint_text(format!("🔍 {hint}")).desired_width(width))
 }
 
-/// A small pill of words (사용 중, 무료) with its left edge at `left`,
-/// centred on its line; the room it took.
+/// Where the letters of a line of `font` drawn with its top at `top` have
+/// their middle: put a badge or an icon beside them there.
+pub fn letters_middle(p: &egui::Painter, font: &egui::FontId, top: f32) -> f32 {
+    let h = p.layout_no_wrap("가".into(), font.clone(), Color32::WHITE).size().y;
+    top + h / 2.0 + theme::text_lift(p.ctx(), font.size)
+}
+
+/// A small pill of words (사용 중, 무료) with its left edge at `left.x`
+/// and its middle at `left.y` (`letters_middle` of the words beside it);
+/// the room it took.
 pub fn badge(p: &egui::Painter, left: egui::Pos2, text: &str, fill: Color32, color: Color32) -> Rect {
-    let r = Rect::from_min_size(egui::pos2(left.x, left.y - 9.0), badge_size(p, text));
+    let ppp = p.pixels_per_point();
+    let top = ((left.y - 9.0) * ppp).round() / ppp;
+    let r = Rect::from_min_size(egui::pos2(left.x, top), badge_size(p, text));
     p.rect_filled(r, 9.0, fill);
     text_centered(p, r, text, badge_font(), color);
     r
@@ -231,11 +277,7 @@ pub fn list_row(ui: &mut egui::Ui, width: f32, height: f32, selected: bool) -> (
 /// The words of a list row, from its left at `ROW_INSET` (or `left` when
 /// something is drawn before them), centred as every label is.
 pub fn row_text(p: &egui::Painter, rect: Rect, left: f32, text: &str, color: Color32) {
-    let font = egui::FontId::proportional(theme::size::BODY);
-    let lift = theme::text_lift(p.ctx(), font.size);
-    let ppp = p.pixels_per_point();
-    let y = ((rect.center().y - lift) * ppp).round() / ppp;
-    p.text(egui::pos2(rect.left() + left, y), egui::Align2::LEFT_CENTER, text, font, color);
+    text_left(p, rect, rect.left() + left, text, egui::FontId::proportional(theme::size::BODY), color);
 }
 
 /// A card to click (a choice with a picture and words): `size`, lit under

@@ -171,7 +171,8 @@ impl Translate {
                 // The tag, a pill at the top right.
                 let free = tag.contains("무료");
                 let w = ttukttak_ui::controls::badge_size(p, tag).x;
-                ttukttak_ui::controls::badge(p, egui::pos2(r.right() - 12.0 - w, r.top() + 19.0), tag, if on { theme::PANEL_DARK } else if free { theme::ACCENT_DIM } else { theme::HOVER_STRONG }, if free || on { Color32::WHITE } else { theme::TEXT });
+                let mid = ttukttak_ui::controls::letters_middle(p, &egui::FontId::proportional(15.0), r.top() + 11.0);
+                ttukttak_ui::controls::badge(p, egui::pos2(r.right() - 12.0 - w, mid), tag, if on { theme::PANEL_DARK } else if free { theme::ACCENT_DIM } else { theme::HOVER_STRONG }, if free || on { Color32::WHITE } else { theme::TEXT });
                 if on {
                     let c = egui::pos2(r.right() - 16.0, r.bottom() - 16.0);
                     p.circle_filled(c, 7.0, theme::ACCENT);

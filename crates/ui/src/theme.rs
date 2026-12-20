@@ -112,19 +112,17 @@ pub fn title_font(size: f32) -> FontId {
 
 const TITLE: &str = "ttukttak";
 
-/// The Korean UI fonts (Malgun Gothic and the like) sit low in egui's line:
-/// their letters come out this much of the font size below the middle.
-const KOREAN_LIFT: f32 = 0.12;
-
-fn lift_id() -> egui::Id {
-    egui::Id::unique("ttukttak-ui::theme::lift")
-}
-
-/// How far to raise text of `size` points so its letters, not its line, sit
-/// in the middle of a box (0 without a Korean UI font). Used by
-/// `controls::text_centered`; nothing else should nudge text by hand.
+/// How far the letters' middle sits below the middle of their line, for a
+/// proportional font of `size` points: measured from the ink of "가" in the
+/// font actually installed, so text of any size lands in the middle of its
+/// box (the Korean UI fonts sit low in egui's line, small sizes less so).
+/// Used by `controls::text_centered`; nothing else should nudge text by hand.
 pub fn text_lift(ctx: &egui::Context, size: f32) -> f32 {
-    ctx.data(|d| d.get_temp::<f32>(lift_id())).unwrap_or(0.0) * size
+    let g = ctx.fonts_mut(|f| f.layout_no_wrap("가".into(), FontId::proportional(size), Color32::WHITE));
+    let Some(row) = g.rows.first() else { return 0.0 };
+    let Some(glyph) = row.row.glyphs.first() else { return 0.0 };
+    let top = row.pos.y + glyph.pos.y + glyph.uv_rect.offset.y;
+    top + glyph.uv_rect.size.y / 2.0 - g.size().y / 2.0
 }
 
 /// The first Korean UI font installed: Malgun Gothic, NanumGothic or Gulim
@@ -161,8 +159,6 @@ fn install_fonts(ctx: &egui::Context, korean: Option<egui::FontData>) {
 /// Sets the series' look on `ctx`, in `accent`. `korean`: the UI font for
 /// Hangul (and Latin with it), say from `system_korean_font`.
 pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>) {
-    let lift = if korean.is_some() { KOREAN_LIFT } else { 0.0 };
-    ctx.data_mut(|d| d.insert_temp(lift_id(), lift));
     install_fonts(ctx, korean);
     let mut v = Visuals::dark();
     v.panel_fill = PANEL;
@@ -253,15 +249,6 @@ mod tests {
             o.textures_delta.clear();
         }
         out
-    }
-
-    #[test]
-    fn text_is_lifted_only_for_a_korean_font() {
-        let ctx = egui::Context::default();
-        super::apply(&ctx, super::Accent { main: Color32::RED, dim: Color32::DARK_RED }, None);
-        assert_eq!(super::text_lift(&ctx, 12.5), 0.0);
-        ctx.data_mut(|d| d.insert_temp(super::lift_id(), super::KOREAN_LIFT));
-        assert!((super::text_lift(&ctx, 12.5) - 1.5).abs() < 1e-4);
     }
 
     #[test]
