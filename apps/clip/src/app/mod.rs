@@ -77,6 +77,9 @@ pub struct App {
     /// The mouse is moving something (no undo step until it lets go).
     busy: bool,
     frames: u64,
+    /// The window title last sent: sent again only when it changes, as
+    /// sending it makes the window draw again.
+    shown_title: String,
     capture: Option<PathBuf>,
     /// The frame to take the --capture screenshot on.
     shot_at: Option<u64>,
@@ -123,6 +126,7 @@ impl App {
             status: String::new(),
             busy: false,
             frames: 0,
+            shown_title: String::new(),
             capture,
             shot_at: None,
             tabs: vec![None],
@@ -384,7 +388,11 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.frames += 1;
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.title()));
+        let title = self.title();
+        if title != self.shown_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.shown_title = title;
+        }
         self.outside_events(&ctx);
         self.take_imports(&ctx);
         self.checks(&ctx);

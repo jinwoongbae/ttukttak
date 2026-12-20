@@ -135,6 +135,9 @@ pub struct App {
     /// `--type`: text typed in at the start (for checking).
     pub script: Option<String>,
     frames: u32,
+    /// The window title last sent: sent again only when it changes, as
+    /// sending it makes the window draw again.
+    shown_title: String,
     /// The find bar: shown, query, replacement.
     find: Option<crate::features::find_replace::ui::FindBar>,
     table: crate::features::table::ui::TableMenu,
@@ -215,6 +218,7 @@ impl App {
             capture: None,
             script: None,
             frames: 0,
+            shown_title: String::new(),
             find: None,
             table: Default::default(),
             doc_focus: false,
@@ -321,7 +325,11 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.outside_events(&ctx);
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(self.title()));
+        let title = self.title();
+        if title != self.shown_title {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
+            self.shown_title = title;
+        }
         self.frames += 1;
         self.checks(&ctx);
         if self.capture.is_some() {
