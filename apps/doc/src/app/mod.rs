@@ -499,27 +499,11 @@ impl App {
     /// "저장하지 않은 내용이 있습니다": save, don't, or cancel; then what was
     /// waiting (closing the tab or the program, opening, …) goes on.
     fn close_window(&mut self, ctx: &egui::Context) {
-        let what = format!("'{}'을(를) 닫기 전에 저장할까요?", Self::tab_name(&self.ed));
-        let mut answer = None;
-        egui::Modal::new(egui::Id::new("close")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
-            ui.set_width(340.0);
-            ui.label(egui::RichText::new("저장하지 않은 내용이 있습니다").heading().color(theme::TEXT));
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new(what).color(theme::TEXT_DIM));
-            ui.add_space(10.0);
-            // Fixed-size buttons, right-aligned, so pointing at one doesn't shift the others.
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let size = egui::vec2(88.0, 30.0);
-                if ui.add(egui::Button::new("취소").min_size(size)).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-                    answer = Some(0);
-                }
-                if ui.add(egui::Button::new("저장 안 함").min_size(size)).clicked() {
-                    answer = Some(2);
-                }
-                if ui.add(egui::Button::new(egui::RichText::new("저장").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(size)).clicked() {
-                    answer = Some(1);
-                }
-            });
+        use ttukttak_ui::dialog::{confirm_save, SaveChoice};
+        let answer = confirm_save(ctx, &Self::tab_name(&self.ed)).map(|c| match c {
+            SaveChoice::Save => 1,
+            SaveChoice::Discard => 2,
+            SaveChoice::Cancel => 0,
         });
         match answer {
             Some(1) => {

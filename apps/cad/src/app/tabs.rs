@@ -52,7 +52,7 @@ impl Tab {
 }
 
 /// The name shown on a drawing's tab.
-fn tab_name(s: &Session) -> String {
+pub(super) fn tab_name(s: &Session) -> String {
     s.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "제목 없음".into())
 }
 

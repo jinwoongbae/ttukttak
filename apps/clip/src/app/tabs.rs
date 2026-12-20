@@ -61,7 +61,7 @@ impl Session {
     }
 }
 
-fn tab_name(path: &Option<PathBuf>) -> String {
+pub(super) fn tab_name(path: &Option<PathBuf>) -> String {
     path.as_ref().and_then(|p| p.file_stem()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "새 프로젝트".into())
 }
 

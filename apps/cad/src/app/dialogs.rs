@@ -19,24 +19,11 @@ impl App {
 
     /// "저장하지 않은 변경 사항": save, don't, or cancel; then what was waiting.
     fn unsaved_window(&mut self, ctx: &egui::Context, what: Pending) {
-        let mut choice: Option<u8> = None;
-        egui::Modal::new(egui::Id::unique("unsaved")).show(ctx, |ui| {
-            ui.set_width(360.0);
-            ui.heading("저장하지 않은 변경 사항");
-            ui.add_space(6.0);
-            ui.label("현재 도면의 변경 사항을 저장할까요?");
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new("저장").fill(theme::ACCENT_DIM)).clicked() {
-                    choice = Some(0);
-                }
-                if ui.button("저장 안 함").clicked() {
-                    choice = Some(1);
-                }
-                if ui.button("취소").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
-                    choice = Some(2);
-                }
-            });
+        use ttukttak_ui::dialog::{confirm_save, SaveChoice};
+        let choice = confirm_save(ctx, &tabs::tab_name(&self.s)).map(|c| match c {
+            SaveChoice::Save => 0,
+            SaveChoice::Discard => 1,
+            SaveChoice::Cancel => 2,
         });
         match choice {
             Some(0) => {
@@ -57,16 +44,13 @@ impl App {
 
     /// A drawing that would not open, and why.
     fn open_error_window(&mut self, ctx: &egui::Context, name: &str, why: &str) {
-        let mut ok = false;
-        egui::Modal::new(egui::Id::unique("open_error")).show(ctx, |ui| {
-            ui.set_width(400.0);
-            ui.heading("도면을 열 수 없습니다");
-            ui.add_space(6.0);
+        use ttukttak_ui::dialog;
+        let ok = dialog::show(ctx, "open-error", 400.0, |ui| {
+            dialog::title(ui, "도면을 열 수 없습니다");
             ui.label(egui::RichText::new(name).strong());
             ui.add_space(4.0);
-            ui.label(why);
-            ui.add_space(12.0);
-            ok = ui.add(egui::Button::new("확인").fill(theme::ACCENT_DIM)).clicked() || ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape));
+            dialog::message(ui, why);
+            dialog::buttons(ui, |ui| ui.add(dialog::primary(ui, "확인")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)))
         });
         if ok {
             self.open_error = None;

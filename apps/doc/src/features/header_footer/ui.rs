@@ -1,6 +1,6 @@
 //! The 머리말·꼬리말 window.
 
-use eframe::egui::{self, Color32, Key, Stroke};
+use eframe::egui::{self, Key};
 
 use crate::entities::document::model::PageNumPos;
 use crate::shared::ui::theme;
@@ -16,9 +16,9 @@ pub struct Dialog {
 /// `many_sections` says it changes only the caret's section.
 pub fn show(ctx: &egui::Context, dlg: &mut Dialog, many_sections: bool) -> Option<bool> {
     let mut done = None;
-    egui::Modal::new(egui::Id::new("header-footer")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("header-footer")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
         ui.set_width(420.0);
-        ui.label(egui::RichText::new("머리말·꼬리말").heading().color(theme::TEXT));
+        ttukttak_ui::dialog::title(ui, "머리말·꼬리말");
         ui.add_space(8.0);
         ui.label(egui::RichText::new("머리말 (쪽마다 맨 위)").color(theme::TEXT_DIM));
         ui.add(egui::TextEdit::multiline(&mut dlg.header).desired_rows(2).desired_width(f32::INFINITY).hint_text("예: 회사 이름, 문서 제목"));
@@ -49,10 +49,10 @@ pub fn show(ctx: &egui::Context, dlg: &mut Dialog, many_sections: bool) -> Optio
         }
         ui.add_space(10.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new("취소").min_size(egui::vec2(72.0, 30.0))).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 done = Some(false);
             }
-            if ui.add(egui::Button::new(egui::RichText::new("적용").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(72.0, 30.0))).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary(ui, "적용")).clicked() {
                 done = Some(true);
             }
         });

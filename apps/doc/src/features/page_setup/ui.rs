@@ -36,9 +36,9 @@ pub fn page_preview(ui: &mut egui::Ui, d: &PageDlg) {
 /// `several`: the document has more than one section.
 pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<bool> {
     let mut done: Option<bool> = None;
-    egui::Modal::new(egui::Id::new("page-setup")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("page-setup")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
         ui.set_width(520.0);
-        ui.label(egui::RichText::new("쪽 설정").heading().color(theme::TEXT));
+        ttukttak_ui::dialog::title(ui, "쪽 설정");
         ui.add_space(12.0);
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = 20.0;
@@ -110,11 +110,10 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
         });
         ui.add_space(16.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let size = egui::vec2(88.0, 30.0);
-            if ui.add(egui::Button::new("취소").min_size(size)).clicked() {
+            if ui.add(ttukttak_ui::dialog::button("취소")).clicked() {
                 done = Some(false);
             }
-            if ui.add(egui::Button::new(egui::RichText::new("적용").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(size)).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary(ui, "적용")).clicked() {
                 done = Some(true);
             }
             ui.label(egui::RichText::new(format!("글 쓰는 폭 {} × {} mm", trim_num((dlg.w - dlg.left - dlg.right).max(0.0)), trim_num((dlg.h - dlg.top - dlg.bottom).max(0.0)))).size(11.5).color(theme::TEXT_DIM));

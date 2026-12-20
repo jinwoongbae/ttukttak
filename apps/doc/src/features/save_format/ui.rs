@@ -16,20 +16,19 @@ pub enum Lossy {
 /// "Saving over the original loses `what`": what to do.
 pub fn ask_lossy(ctx: &egui::Context, what: &str) -> Option<Lossy> {
     let mut answer = None;
-    egui::Modal::new(egui::Id::new("lossy")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("lossy")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
         ui.set_width(400.0);
-        ui.label(egui::RichText::new("원래 파일에 저장하면 빠지는 내용이 있습니다").heading().color(theme::TEXT));
-        ui.add_space(4.0);
+        ttukttak_ui::dialog::title(ui, "원래 파일에 저장하면 빠지는 내용이 있습니다");
         ui.label(egui::RichText::new(format!("이 문서의 {what}은(는) 뚝딱문서가 아직 다루지 못해, 그대로 저장하면 원래 파일에서 사라집니다. 다른 이름으로 저장하면 원래 파일은 그대로 남습니다.")).color(theme::TEXT_DIM));
         ui.add_space(10.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new("취소").min_size(egui::vec2(72.0, 30.0))).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 answer = Some(Lossy::Cancel);
             }
-            if ui.add(egui::Button::new("그래도 저장").min_size(egui::vec2(96.0, 30.0))).clicked() {
+            if ui.add(ttukttak_ui::dialog::button("그래도 저장")).clicked() {
                 answer = Some(Lossy::SaveAnyway);
             }
-            if ui.add(egui::Button::new(egui::RichText::new("다른 이름으로 저장").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(128.0, 30.0))).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary(ui, "다른 이름으로 저장")).clicked() {
                 answer = Some(Lossy::SaveAs);
             }
         });
@@ -48,10 +47,9 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
     let tag = if format.is_none() { "기본" } else { "지금 형식" };
     let mut pick = None;
     let mut cancel = false;
-    egui::Modal::new(egui::Id::new("save-kind")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("save-kind")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
         ui.set_width(452.0);
-        ui.label(egui::RichText::new("어떤 문서로 저장할까요?").heading().color(theme::TEXT));
-        ui.add_space(4.0);
+        ttukttak_ui::dialog::title(ui, "어떤 문서로 저장할까요?");
         ui.label(egui::RichText::new(format!("'{name}'")).color(theme::TEXT_DIM));
         ui.add_space(14.0);
         ui.horizontal(|ui| {
@@ -84,7 +82,7 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
         });
         ui.add_space(14.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new("취소").min_size(egui::vec2(88.0, 30.0))).clicked() {
+            if ui.add(ttukttak_ui::dialog::button("취소")).clicked() {
                 cancel = true;
             }
             ui.label(egui::RichText::new(format!("Enter: {} 형식({})으로", tag.trim_end_matches(" 형식"), if current == Format::Docx { "워드" } else { "한글" })).small().color(theme::TEXT_DIM));
@@ -120,14 +118,13 @@ pub fn font_notice(ctx: &egui::Context, fonts: &[String], format: Format) -> boo
             format!("{list}은(는) 한컴오피스에 들어 있지 않은 글꼴입니다. 한글 문서는 글꼴을 함께 담아 보낼 수 없어서, 이 글꼴이 없는 PC의 한글에서는 다른 글꼴로 바뀌어 보이고 줄이 나뉘는 곳도 달라질 수 있습니다.\n\n그대로 보여야 하면 받는 분이 같은 글꼴을 설치하거나, 워드 문서(docx)로 저장해 보내세요. docx에는 글꼴이 함께 들어갑니다."),
         ),
     };
-    egui::Modal::new(egui::Id::new("font-notice")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::new("font-notice")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
         ui.set_width(420.0);
-        ui.label(egui::RichText::new(title).heading().color(theme::TEXT));
-        ui.add_space(4.0);
+        ttukttak_ui::dialog::title(ui, title);
         ui.label(egui::RichText::new(body).color(theme::TEXT_DIM));
         ui.add_space(10.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let ok = ui.add(egui::Button::new(egui::RichText::new("확인").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(72.0, 30.0)));
+            let ok = ui.add(ttukttak_ui::dialog::primary(ui, "확인"));
             if ok.clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
                 close = true;
             }

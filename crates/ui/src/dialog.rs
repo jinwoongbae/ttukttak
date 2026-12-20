@@ -1,0 +1,117 @@
+//! Dialogs: small windows over the program that ask or set something and
+//! keep the rest out of reach until answered. One frame, one title, and the
+//! buttons in a row at the right with the main choice in the accent.
+
+use egui::{self, Color32, Key, RichText, Stroke};
+
+use crate::controls::accent;
+use crate::theme::{self, radius, size, space};
+
+/// The smallest a dialog button is; longer words make it wider.
+pub const BUTTON_SIZE: egui::Vec2 = egui::vec2(80.0, 30.0);
+
+/// The frame every dialog has.
+pub fn frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(theme::SURFACE)
+        .stroke(Stroke::new(1.0, theme::BORDER))
+        .corner_radius(radius::WINDOW as u8)
+        .inner_margin(space::XL as i8)
+}
+
+/// A dialog `width` wide over everything, named `id`; what `add` gave.
+pub fn show<R>(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::Modal::new(egui::Id::unique(("ttukttak-dialog", id)))
+        .frame(frame())
+        .show(ctx, |ui| {
+            ui.set_width(width);
+            add(ui)
+        })
+        .inner
+}
+
+/// The dialog's title, in 뚝딱체.
+pub fn title(ui: &mut egui::Ui, text: &str) {
+    ui.label(RichText::new(text).font(theme::title_font(size::TITLE)).color(theme::TEXT));
+    ui.add_space(space::S);
+}
+
+/// A line of explanation under the title.
+pub fn message(ui: &mut egui::Ui, text: impl Into<String>) {
+    ui.label(RichText::new(text.into()).size(size::BODY).color(theme::TEXT_DIM));
+}
+
+/// The row of buttons at the bottom, from the right: add the rightmost
+/// (취소) first and the main choice last.
+pub fn buttons<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.add_space(space::L + space::S);
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add).inner
+}
+
+/// The main choice (저장, 적용, 확인): white on the program's accent.
+pub fn primary<'a>(ui: &egui::Ui, label: &str) -> egui::Button<'a> {
+    let a = accent(ui);
+    egui::Button::new(RichText::new(label).color(Color32::WHITE).strong()).fill(a.dim).stroke(Stroke::new(1.0, a.main)).min_size(BUTTON_SIZE)
+}
+
+/// Any other choice (저장 안 함, 취소).
+pub fn button<'a>(label: &str) -> egui::Button<'a> {
+    egui::Button::new(label.to_owned()).min_size(BUTTON_SIZE)
+}
+
+/// What to do with unsaved changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveChoice {
+    Save,
+    Discard,
+    Cancel,
+}
+
+/// "저장하지 않은 내용이 있습니다": save the file called `name`, don't, or
+/// cancel (also Esc). Shown every frame while asked; the answer once given.
+pub fn confirm_save(ctx: &egui::Context, name: &str) -> Option<SaveChoice> {
+    show(ctx, "confirm-save", 340.0, |ui| {
+        title(ui, "저장하지 않은 내용이 있습니다");
+        message(ui, format!("'{name}'{} 닫기 전에 저장할까요?", object_particle(name)));
+        buttons(ui, |ui| {
+            let cancel = ui.add(button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape));
+            let discard = ui.add(button("저장 안 함")).clicked();
+            let save = ui.add(primary(ui, "저장")).clicked();
+            if save {
+                Some(SaveChoice::Save)
+            } else if discard {
+                Some(SaveChoice::Discard)
+            } else if cancel {
+                Some(SaveChoice::Cancel)
+            } else {
+                None
+            }
+        })
+    })
+}
+
+/// 을 or 를 after `word`, by its last syllable; 을(를) after anything else.
+pub fn object_particle(word: &str) -> &'static str {
+    match word.chars().last() {
+        Some(c @ '가'..='힣') => {
+            if (c as u32 - '가' as u32) % 28 == 0 {
+                "를"
+            } else {
+                "을"
+            }
+        }
+        _ => "을(를)",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::object_particle;
+
+    #[test]
+    fn the_object_particle_follows_the_last_syllable() {
+        assert_eq!(object_particle("새 문서"), "를");
+        assert_eq!(object_particle("도면"), "을");
+        assert_eq!(object_particle("plan.dxf"), "을(를)");
+    }
+}

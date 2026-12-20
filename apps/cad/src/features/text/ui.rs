@@ -27,23 +27,20 @@ impl TextEditor {
     if let Some((i, mut text)) = self.editing.take() {
         let mut keep = true;
         let mut ok = false;
-        egui::Modal::new(egui::Id::unique("text_edit")).show(ctx, |ui| {
-            ui.set_width(420.0);
-            ui.label(egui::RichText::new("문자 편집").font(theme::title_font(16.0)));
-            ui.add_space(6.0);
+        ttukttak_ui::dialog::show(ctx, "text-edit", 420.0, |ui| {
+            ttukttak_ui::dialog::title(ui, "문자 편집");
             let r = ui.add(egui::TextEdit::multiline(&mut text).desired_rows(4).desired_width(f32::INFINITY));
             if !r.has_focus() && ui.ctx().memory(|m| m.focused().is_none()) {
                 r.request_focus();
             }
             ui.add_space(4.0);
             ui.label(egui::RichText::new("Ctrl+Enter: 확인 · Esc: 취소").color(theme::TEXT_DIM).size(11.5));
-            ui.add_space(6.0);
-            ui.horizontal(|ui| {
-                if ui.button("  확인  ").clicked() || ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::Enter)) {
-                    ok = true;
-                }
-                if ui.button("  취소  ").clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+            ttukttak_ui::dialog::buttons(ui, |ui| {
+                if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     keep = false;
+                }
+                if ui.add(ttukttak_ui::dialog::primary(ui, "확인")).clicked() || ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::Enter)) {
+                    ok = true;
                 }
             });
         });

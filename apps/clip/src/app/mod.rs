@@ -356,24 +356,11 @@ impl App {
 
     fn ask_save_window(&mut self, ctx: &egui::Context) {
         let Some(then) = self.ask_save.clone() else { return };
-        let mut answer = None;
-        egui::Modal::new(egui::Id::unique("ask_save")).show(ctx, |ui| {
-            ui.set_width(340.0);
-            ui.label(RichText::new("바뀐 내용을 저장할까요?").font(theme::title_font(16.0)));
-            ui.add_space(6.0);
-            ui.label(format!("{}의 바뀐 내용이 저장되지 않았습니다.", self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "새 프로젝트".into())));
-            ui.add_space(10.0);
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new("저장").fill(theme::ACCENT_DIM)).clicked() {
-                    answer = Some(1);
-                }
-                if ui.button("저장 안 함").clicked() {
-                    answer = Some(2);
-                }
-                if ui.button("취소").clicked() {
-                    answer = Some(0);
-                }
-            });
+        use ttukttak_ui::dialog::{confirm_save, SaveChoice};
+        let answer = confirm_save(ctx, &tabs::tab_name(&self.path)).map(|c| match c {
+            SaveChoice::Save => 1,
+            SaveChoice::Discard => 2,
+            SaveChoice::Cancel => 0,
         });
         match answer {
             Some(0) => self.ask_save = None,

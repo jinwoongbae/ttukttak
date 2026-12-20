@@ -218,7 +218,7 @@ impl Translate {
             t.job = None;
         }
         let mut asks = Asks::default();
-        egui::Modal::new(egui::Id::new("translate")).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(12).inner_margin(20)).show(ctx, |ui| {
+        egui::Modal::new(egui::Id::new("translate")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
             ui.set_width(if t.result.is_some() { 720.0 } else { 460.0 });
             self.title_bar(ui, &mut asks.close);
             ui.add_space(8.0);
@@ -292,7 +292,7 @@ impl Translate {
     /// The name, the service in use, and an X that closes from any page.
     fn title_bar(&self, ui: &mut egui::Ui, close: &mut bool) {
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("번역").heading().color(theme::TEXT));
+            ttukttak_ui::dialog::title(ui, "번역");
             ui.label(egui::RichText::new(self.service.name()).color(theme::TEXT_DIM));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // X closes at once, from any page.
@@ -330,17 +330,17 @@ impl Translate {
         });
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Button::new(egui::RichText::new("바꾸기").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(88.0, 30.0))).on_hover_text("원문 자리에 번역을 넣습니다 (되돌리기로 돌아갈 수 있습니다)").clicked() {
+            if ui.add(ttukttak_ui::dialog::primary(ui, "바꾸기")).on_hover_text("원문 자리에 번역을 넣습니다 (되돌리기로 돌아갈 수 있습니다)").clicked() {
                 asks.put = Some(Put::Replace);
             }
-            if ui.add(egui::Button::new("아래에 넣기").min_size(egui::vec2(88.0, 30.0))).on_hover_text("문단마다 바로 아래에 번역 문단을 넣습니다").clicked() {
+            if ui.add(ttukttak_ui::dialog::button("아래에 넣기")).on_hover_text("문단마다 바로 아래에 번역 문단을 넣습니다").clicked() {
                 asks.put = Some(Put::Below);
             }
-            if ui.add(egui::Button::new("새 문서로").min_size(egui::vec2(88.0, 30.0))).on_hover_text("이 문서는 그대로 두고, 번역한 문서를 새 탭으로 엽니다").clicked() {
+            if ui.add(ttukttak_ui::dialog::button("새 문서로")).on_hover_text("이 문서는 그대로 두고, 번역한 문서를 새 탭으로 엽니다").clicked() {
                 asks.put = Some(Put::NewDoc);
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new("닫기").min_size(egui::vec2(72.0, 30.0))).clicked() {
+                if ui.add(ttukttak_ui::dialog::button("닫기")).clicked() {
                     asks.close = true;
                 }
             });
@@ -454,7 +454,7 @@ impl Translate {
     fn settings_buttons(&mut self, ui: &mut egui::Ui, t: &mut Window, can_back: bool, close: &mut bool) {
         ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let esc = ui.input(|i| i.key_pressed(Key::Escape));
-            let cancel = ui.add(egui::Button::new("취소").min_size(egui::vec2(72.0, 30.0))).on_hover_text(if can_back { "바꾼 것 없이 번역 화면으로" } else { "닫기" }).clicked();
+            let cancel = ui.add(ttukttak_ui::dialog::button("취소")).on_hover_text(if can_back { "바꾼 것 없이 번역 화면으로" } else { "닫기" }).clicked();
             if cancel || esc {
                 if can_back {
                     if let Some((sv, setups)) = t.before.take() {
@@ -468,7 +468,7 @@ impl Translate {
                 }
             }
             let ready = !self.service.needs_key() || !self.setup().key.is_empty();
-            if ui.add_enabled(ready, egui::Button::new(egui::RichText::new(if can_back { "완료" } else { "다음" }).color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(88.0, 30.0))).clicked() {
+            if ui.add_enabled(ready, ttukttak_ui::dialog::primary(ui, if can_back { "완료" } else { "다음" })).clicked() {
                 t.before = None;
                 t.editing_key = false;
                 t.settings = false;
@@ -516,10 +516,10 @@ impl Translate {
                 t.before = Some((self.service, self.setups.clone()));
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Button::new("취소").min_size(egui::vec2(72.0, 30.0))).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
+                if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     asks.close = true;
                 }
-                if ui.add(egui::Button::new(egui::RichText::new("번역").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT)).min_size(egui::vec2(88.0, 30.0))).clicked() || ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) && !ui.ctx().memory(|m| m.focused().is_some()) {
+                if ui.add(ttukttak_ui::dialog::primary(ui, "번역")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) && !ui.ctx().memory(|m| m.focused().is_some()) {
                     asks.go = true;
                 }
             });
@@ -571,7 +571,7 @@ fn working(ui: &mut egui::Ui, job: &api::Job, close: &mut bool) {
     ui.add(egui::ProgressBar::new(n as f32 / job.total.max(1) as f32));
     ui.add_space(10.0);
     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui.add(egui::Button::new("그만두기").min_size(egui::vec2(80.0, 30.0))).clicked() {
+        if ui.add(ttukttak_ui::dialog::button("그만두기")).clicked() {
             job.cancel();
             *close = true;
         }
