@@ -257,7 +257,7 @@ impl eframe::App for App {
         egui::Panel::top("menu").frame(bar(theme::PANEL_DARK)).show(ui, |ui| self.menu_bar(ui, now));
         egui::Panel::top("ribbon").frame(bar(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER))).show(ui, |ui| self.ribbon(ui, now));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
-        egui::Panel::bottom("status").frame(bar(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(8, 4))).show(ui, |ui| self.status_bar(ui));
+        egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| self.status_bar(ui));
         egui::Panel::bottom("cmdline").frame(bar(theme::PANEL).inner_margin(egui::Margin::symmetric(10, 2))).show(ui, |ui| self.command_line(ui, now));
         egui::Panel::left("layers").resizable(true).default_size(230.0).frame(bar(theme::PANEL).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| self.layers.show(ui, &mut self.s));
         egui::Panel::right("props").resizable(true).default_size(260.0).frame(bar(theme::PANEL).inner_margin(egui::Margin::symmetric(10, 4))).show(ui, |ui| crate::widgets::properties::show(ui, &mut self.s, self.camera.view_height));

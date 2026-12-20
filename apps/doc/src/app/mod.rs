@@ -349,7 +349,7 @@ impl eframe::App for App {
         if self.find.is_some() {
             egui::Panel::top("find").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 6))).show(ui, |ui| self.find_bar(ui));
         }
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 3))).show(ui, |ui| self.status_bar.show(ui, &mut self.ed, &self.layout, &self.status, &mut self.zoom));
+        egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| self.status_bar.show(ui, &mut self.ed, &self.layout, &self.status, &mut self.zoom));
         // Toolbar buttons hand the keyboard back to the document, so the caret
         // stays and typing goes on (with the new size, bold and so on). Text
         // fields such as the size box keep it.

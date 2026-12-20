@@ -407,7 +407,7 @@ impl eframe::App for App {
         egui::Panel::top("menu").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| self.menu_bar(ui));
         egui::Panel::top("toolbar").frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(4, 4))).show(ui, |ui| self.toolbar(ui));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
-        egui::Panel::bottom("status").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 3))).show(ui, |ui| {
+        egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new(&self.status).small());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

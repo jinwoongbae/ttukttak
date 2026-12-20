@@ -2,9 +2,9 @@
 //! buttons come from `ttukttak_ui::controls`; here are side-panel sections
 //! and rows, joined choice buttons, tabs, colour wells and labelled buttons.
 
-use eframe::egui::{self, Color32, Rect, Sense, Stroke};
+use eframe::egui::{self, Color32, Rect, Sense};
 
-pub use ttukttak_ui::controls::{group, segmented, setting_row, small_icon, tool_button};
+pub use ttukttak_ui::controls::{group, panel_tabs as tabs, segmented, setting_row, small_icon, tool_button};
 pub use ttukttak_ui::text::section as panel_heading;
 
 use super::icons::{self, Icon};
@@ -52,29 +52,3 @@ pub fn color_button(ui: &mut egui::Ui, c: &mut [u8; 4]) -> egui::Response {
     ttukttak_ui::color::color_well(ui, c, true)
 }
 
-/// A panel's tabs: one row across the panel, the open one in bright text over
-/// an accent line. The words never move, whatever the state.
-pub fn tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[(T, &str)]) {
-    let h = 30.0;
-    let (row, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::hover());
-    let w = row.width() / items.len().max(1) as f32;
-    let p = ui.painter();
-    p.hline(row.x_range(), row.bottom() - 0.5, Stroke::new(1.0, theme::BORDER));
-    for (i, (v, label)) in items.iter().enumerate() {
-        let r = Rect::from_min_size(egui::pos2(row.left() + i as f32 * w, row.top()), egui::vec2(w, h));
-        let resp = ui.interact(r, ui.scope_id().with(("tab", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        let on = *cur == *v;
-        if resp.hovered() && !on {
-            p.rect_filled(r.shrink2(egui::vec2(2.0, 3.0)), 4.0, theme::HOVER);
-        }
-        if on {
-            p.rect_filled(Rect::from_min_max(egui::pos2(r.left() + 6.0, r.bottom() - 2.0), egui::pos2(r.right() - 6.0, r.bottom())), 0.0, theme::ACCENT);
-        }
-        let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        p.text(r.center() - egui::vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(13.5), col);
-        if resp.clicked() {
-            *cur = *v;
-        }
-    }
-    ui.add_space(6.0);
-}

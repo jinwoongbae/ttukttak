@@ -39,6 +39,11 @@ pub enum Action {
     New,
 }
 
+/// The frame of the status bar along the window's bottom.
+pub fn status_frame() -> egui::Frame {
+    egui::Frame::new().fill(theme::PANEL_DARK).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(10, 4))
+}
+
 /// The frame of the panel the tab row sits in.
 pub fn panel_frame() -> egui::Frame {
     egui::Frame::new().fill(theme::PANEL_DARK).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(0, 1))

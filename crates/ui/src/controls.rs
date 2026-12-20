@@ -115,17 +115,17 @@ pub fn tool_toggle(ui: &mut egui::Ui, icon: impl Paint, label: &str, on: bool, t
 }
 
 /// The size of the ribbon's small buttons; every row of them shares it.
-pub const BTN: egui::Vec2 = egui::vec2(26.0, 26.0);
+pub const BTN: egui::Vec2 = egui::vec2(theme::height::CONTROL, theme::height::CONTROL);
 
 /// The background of a small button: accent when `on`, a tint under the pointer.
 pub fn small_frame(ui: &egui::Ui, rect: Rect, resp: &egui::Response, on: bool) {
     let a = accent(ui);
     let p = ui.painter();
     if on {
-        p.rect_filled(rect, 4.0, a.dim);
-        p.rect_stroke(rect, 4.0, Stroke::new(1.0, a.main), StrokeKind::Inside);
+        p.rect_filled(rect, theme::radius::BUTTON, a.dim);
+        p.rect_stroke(rect, theme::radius::BUTTON, Stroke::new(1.0, a.main), StrokeKind::Inside);
     } else if resp.hovered() {
-        p.rect_filled(rect, 4.0, theme::HOVER);
+        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
     }
 }
 
@@ -194,6 +194,34 @@ pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::U
         add(ui);
     });
     ui.add_space(2.0);
+}
+
+/// A panel's pages (미디어 · 글자 · 전환): one row across the panel, the open
+/// one in bright words over an accent line. The words never move.
+pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[(T, &str)]) {
+    let a = accent(ui);
+    let h = 30.0;
+    let (row, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::hover());
+    let w = row.width() / items.len().max(1) as f32;
+    let p = ui.painter();
+    p.hline(row.x_range(), row.bottom() - 0.5, Stroke::new(1.0, theme::BORDER));
+    for (i, (v, label)) in items.iter().enumerate() {
+        let r = Rect::from_min_size(egui::pos2(row.left() + i as f32 * w, row.top()), egui::vec2(w, h));
+        let resp = ui.interact(r, back.id.with(("tab", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let on = *cur == *v;
+        if resp.hovered() && !on {
+            p.rect_filled(r.shrink2(egui::vec2(2.0, 3.0)), theme::radius::BUTTON, theme::HOVER);
+        }
+        if on {
+            p.rect_filled(Rect::from_min_max(egui::pos2(r.left() + 6.0, r.bottom() - 2.0), egui::pos2(r.right() - 6.0, r.bottom())), 0.0, a.main);
+        }
+        let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
+        text_centered(p, r.with_max_y(r.bottom() - 2.0), label, egui::FontId::proportional(theme::size::BODY), col);
+        if resp.clicked() {
+            *cur = *v;
+        }
+    }
+    ui.add_space(theme::space::S + theme::space::XS);
 }
 
 /// One choice out of a few, as joined buttons across the room left. Each

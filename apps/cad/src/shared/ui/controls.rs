@@ -2,9 +2,9 @@
 //! tool buttons come from `ttukttak_ui::controls`; here are menu items, small
 //! buttons, section titles, toggles, tooltips.
 
-use crate::shared::ui::icons::{self, Icon};
+use crate::shared::ui::icons::Icon;
 use crate::shared::ui::theme;
-use eframe::egui::{self, Color32, FontId, Pos2, Rect, Sense, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, vec2};
 
 pub use ttukttak_ui::controls::{group_body, tool_button, tool_toggle};
 
@@ -19,12 +19,7 @@ pub fn menu_item(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
 }
 
 pub fn icon_button(ui: &mut egui::Ui, icon: Icon, tip: &str) -> egui::Response {
-    let (rect, resp) = ui.allocate_exact_size(vec2(24.0, 24.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(56, 61, 70));
-    }
-    icons::paint(ui.painter(), rect.shrink(4.0), icon, if resp.hovered() { Color32::WHITE } else { theme::TEXT });
-    resp.on_hover_text(tip)
+    ttukttak_ui::controls::small_icon(ui, icon, false, tip)
 }
 
 pub fn section(ui: &mut egui::Ui, title: &str) {

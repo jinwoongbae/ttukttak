@@ -21,25 +21,11 @@ pub fn symbol_panel(ui: &mut egui::Ui, tab: &mut usize, recent: &mut Vec<String>
     let width = COLS as f32 * CELL;
     ui.set_width(width);
     let mut out = None;
-    // Page tabs as a segmented bar.
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 0.0;
-        let w = width / SYMBOL_TABS.len() as f32;
-        for (i, (name, _)) in SYMBOL_TABS.iter().enumerate() {
-            let (r, resp) = ui.allocate_exact_size(egui::vec2(w, 26.0), Sense::click());
-            let on = *tab == i;
-            let p = ui.painter();
-            if on {
-                p.rect_filled(r.shrink(1.0), 4.0, theme::ACCENT_DIM);
-            } else if resp.hovered() {
-                p.rect_filled(r.shrink(1.0), 4.0, theme::HOVER);
-            }
-            p.text(r.center(), egui::Align2::CENTER_CENTER, *name, egui::FontId::proportional(12.5), if on { Color32::WHITE } else { theme::TEXT });
-            if resp.clicked() {
-                *tab = i;
-            }
-        }
-    });
+    // The pages, as joined buttons.
+    let pages: Vec<(usize, &str, &str)> = SYMBOL_TABS.iter().enumerate().map(|(i, (name, _))| (i, *name, "")).collect();
+    if let Some(i) = ttukttak_ui::controls::segmented(ui, Some(*tab), &pages, None) {
+        *tab = i;
+    }
     ui.add_space(6.0);
     let mut grid = |ui: &mut egui::Ui, items: Vec<String>| {
         ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
