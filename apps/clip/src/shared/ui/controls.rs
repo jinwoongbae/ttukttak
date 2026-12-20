@@ -4,7 +4,7 @@
 
 use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 
-pub use ttukttak_ui::controls::{group, small_icon, tool_button};
+pub use ttukttak_ui::controls::{group, segmented, small_icon, tool_button};
 
 use super::icons::{self, Icon};
 use super::theme;
@@ -71,57 +71,6 @@ pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::U
         add(ui);
     });
     ui.add_space(2.0);
-}
-
-/// One choice out of a few, as joined buttons across the room left. Each
-/// item: its value, its words, its tip (empty for none). `disabled`: why it
-/// cannot be used now. The chosen value, when one is clicked.
-pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: &[(T, &str, &str)], disabled: Option<&str>) -> Option<T> {
-    let (row, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::hover());
-    let id = back.id;
-    if let Some(why) = disabled {
-        back.on_hover_text(why);
-    }
-    let p = ui.painter();
-    let px = |v: f32| (v * p.pixels_per_point()).round() / p.pixels_per_point();
-    // Every edge on a whole pixel, so the chosen box sits square in its slot.
-    let n = items.len().max(1);
-    let edge = |i: usize| px(row.left() + row.width() * i as f32 / n as f32);
-    p.rect_filled(row, 5.0, Color32::from_rgb(38, 42, 48));
-    p.rect_stroke(row, 5.0, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
-    let mut picked = None;
-    for (i, (v, label, tip)) in items.iter().enumerate() {
-        let r = Rect::from_x_y_ranges(edge(i)..=edge(i + 1), row.y_range());
-        let on = cur == Some(*v);
-        let sense = if disabled.is_some() { Sense::hover() } else { Sense::click() };
-        let mut resp = ui.interact(r, id.with(("segment", i)), sense);
-        let inner = r.shrink(2.0);
-        if on {
-            p.rect_filled(inner, 4.0, if disabled.is_some() { theme::HOVER } else { theme::ACCENT_DIM });
-            if disabled.is_none() {
-                p.rect_stroke(inner, 4.0, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
-            }
-        } else if resp.hovered() && disabled.is_none() {
-            p.rect_filled(inner, 4.0, theme::HOVER);
-        } else if i > 0 && cur != Some(items[i - 1].0) {
-            // A hairline between two plain neighbours.
-            p.vline(r.left(), r.shrink2(egui::vec2(0.0, 7.0)).y_range(), Stroke::new(1.0, theme::BORDER));
-        }
-        let col = if disabled.is_some() { theme::TEXT_DIM.gamma_multiply(0.7) } else if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        // The UI font sits low in its line; lift it so the letters are
-        // centred in the box, not their line.
-        p.text(egui::pos2(r.center().x, px(r.center().y - 1.5)), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), col);
-        if disabled.is_none() {
-            resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-            if !tip.is_empty() {
-                resp = resp.on_hover_text(*tip);
-            }
-            if resp.clicked() {
-                picked = Some(*v);
-            }
-        }
-    }
-    picked
 }
 
 /// A colour well for an RGBA colour (not premultiplied): the series' palette.

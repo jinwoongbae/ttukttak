@@ -82,11 +82,9 @@ fn text_style(ui: &mut egui::Ui, st: &mut TextStyle) {
         color_button(ui, &mut st.color);
         ui.end_row();
         ui.label("정렬");
-        ui.horizontal(|ui| {
-            ui.selectable_value(&mut st.align, Align::Left, "왼쪽");
-            ui.selectable_value(&mut st.align, Align::Center, "가운데");
-            ui.selectable_value(&mut st.align, Align::Right, "오른쪽");
-        });
+        if let Some(a) = ttukttak_ui::controls::segmented(ui, Some(st.align), &[(Align::Left, "왼쪽", ""), (Align::Center, "가운데", ""), (Align::Right, "오른쪽", "")], None) {
+            st.align = a;
+        }
         ui.end_row();
         ui.label("테두리");
         ui.horizontal(|ui| {

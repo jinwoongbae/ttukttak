@@ -137,6 +137,70 @@ pub fn small_icon(ui: &mut egui::Ui, icon: impl Paint, on: bool, tip: &str) -> e
     resp.on_hover_text(tip)
 }
 
+/// One choice out of a few, as joined buttons across the room left. Each
+/// item: its value, its words, its tip (empty for none). `cur`: the chosen
+/// one (none for a value that is none of them). `disabled`: why it cannot be
+/// used now. The value clicked, if one was.
+pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: &[(T, &str, &str)], disabled: Option<&str>) -> Option<T> {
+    let n = items.len().max(1) as f32;
+    let w = ui.available_width();
+    joined(ui, cur, items, disabled, &vec![w / n; items.len()])
+}
+
+/// The joined buttons, `widths` each: a dark track, the chosen one in the
+/// accent, hairlines between plain neighbours.
+fn joined<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: &[(T, &str, &str)], disabled: Option<&str>, widths: &[f32]) -> Option<T> {
+    let a = accent(ui);
+    let total: f32 = widths.iter().sum();
+    let (row, back) = ui.allocate_exact_size(egui::vec2(total, theme::height::CONTROL), Sense::hover());
+    let id = back.id;
+    if let Some(why) = disabled {
+        back.on_hover_text(why);
+    }
+    let p = ui.painter();
+    let ppp = p.pixels_per_point();
+    let px = |v: f32| (v * ppp).round() / ppp;
+    // Every edge on a whole pixel, so the chosen box sits square in its slot.
+    let mut edges = vec![px(row.left())];
+    let mut x = row.left();
+    for w in widths {
+        x += w;
+        edges.push(px(x));
+    }
+    p.rect_filled(row, theme::radius::CARD, theme::SURFACE);
+    p.rect_stroke(row, theme::radius::CARD, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
+    let mut picked = None;
+    for (i, (v, label, tip)) in items.iter().enumerate() {
+        let r = Rect::from_x_y_ranges(edges[i]..=edges[i + 1], row.y_range());
+        let on = cur == Some(*v);
+        let sense = if disabled.is_some() { Sense::hover() } else { Sense::click() };
+        let mut resp = ui.interact(r, id.with(("segment", i)), sense);
+        let inner = r.shrink(2.0);
+        if on {
+            p.rect_filled(inner, theme::radius::BUTTON, if disabled.is_some() { theme::HOVER } else { a.dim });
+            if disabled.is_none() {
+                p.rect_stroke(inner, theme::radius::BUTTON, Stroke::new(1.0, a.main), StrokeKind::Inside);
+            }
+        } else if resp.hovered() && disabled.is_none() {
+            p.rect_filled(inner, theme::radius::BUTTON, theme::HOVER);
+        } else if i > 0 && cur != Some(items[i - 1].0) {
+            p.vline(r.left(), r.shrink2(egui::vec2(0.0, 7.0)).y_range(), Stroke::new(1.0, theme::BORDER));
+        }
+        let col = if disabled.is_some() { theme::TEXT_OFF } else if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
+        text_centered(p, r, label, egui::FontId::proportional(theme::size::BUTTON), col);
+        if disabled.is_none() {
+            resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if !tip.is_empty() {
+                resp = resp.on_hover_text(*tip);
+            }
+            if resp.clicked() {
+                picked = Some(*v);
+            }
+        }
+    }
+    picked
+}
+
 #[cfg(test)]
 mod tests {
     use egui::Color32;

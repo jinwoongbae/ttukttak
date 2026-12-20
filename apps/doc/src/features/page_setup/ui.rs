@@ -56,34 +56,22 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
                             }
                         }
                     });
-                    // 세로 / 가로 as a two-part switch.
-                    for (land, label) in [(false, "세로"), (true, "가로")] {
-                        let on = (dlg.w > dlg.h) == land;
-                        let (r, resp) = ui.allocate_exact_size(egui::vec2(48.0, 24.0), Sense::click());
-                        let p = ui.painter();
-                        p.rect_filled(r, 4.0, if on { theme::ACCENT_DIM } else if resp.hovered() { theme::HOVER } else { Color32::from_rgb(40, 44, 51) });
-                        if on {
-                            p.rect_stroke(r, 4.0, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
-                        }
-                        p.text(r.center(), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(12.5), if on { Color32::WHITE } else { theme::TEXT });
-                        if resp.clicked() && !on {
-                            std::mem::swap(&mut dlg.w, &mut dlg.h);
-                        }
+                    // 세로 / 가로.
+                    let land = dlg.w > dlg.h;
+                    if ttukttak_ui::controls::segmented(ui, Some(land), &[(false, "세로", ""), (true, "가로", "")], None).is_some_and(|l| l != land) {
+                        std::mem::swap(&mut dlg.w, &mut dlg.h);
                     }
                 });
                 ui.add_space(4.0);
                 section_title(ui, "여백 (mm)");
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 4.0;
-                    for (name, m) in MARGIN_PRESETS {
-                        let on = dlg.margins() == m;
-                        let resp = ui.add(egui::Button::new(egui::RichText::new(name).size(12.0).color(if on { Color32::WHITE } else { theme::TEXT })).fill(if on { theme::ACCENT_DIM } else { Color32::from_rgb(40, 44, 51) }).stroke(Stroke::new(1.0, if on { theme::ACCENT } else { theme::BORDER })).min_size(egui::vec2(0.0, 24.0)));
-                        let resp = resp.on_hover_text(format!("위 {} · 아래 {} · 왼쪽 {} · 오른쪽 {}", trim_num(m[0]), trim_num(m[1]), trim_num(m[2]), trim_num(m[3])));
-                        if resp.clicked() {
-                            [dlg.top, dlg.bottom, dlg.left, dlg.right] = m;
-                        }
+                {
+                    let tips: Vec<String> = MARGIN_PRESETS.iter().map(|(_, m)| format!("위 {} · 아래 {} · 왼쪽 {} · 오른쪽 {}", trim_num(m[0]), trim_num(m[1]), trim_num(m[2]), trim_num(m[3]))).collect();
+                    let items: Vec<(usize, &str, &str)> = MARGIN_PRESETS.iter().enumerate().map(|(i, (name, _))| (i, *name, tips[i].as_str())).collect();
+                    let cur = MARGIN_PRESETS.iter().position(|(_, m)| dlg.margins() == *m);
+                    if let Some(i) = ttukttak_ui::controls::segmented(ui, cur, &items, None) {
+                        [dlg.top, dlg.bottom, dlg.left, dlg.right] = MARGIN_PRESETS[i].1;
                     }
-                });
+                }
                 egui::Grid::new("margins").num_columns(4).spacing(egui::vec2(8.0, 6.0)).show(ui, |ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, max: f32| {
                         ui.label(egui::RichText::new(label).color(theme::TEXT_DIM));
