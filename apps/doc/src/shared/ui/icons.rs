@@ -1,7 +1,8 @@
 //! Toolbar icons drawn with the egui painter (crisp at any DPI, no image files).
 
+pub use ttukttak_ui::icons::{minus, plus};
+use ttukttak_ui::icons::Common;
 use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
-use std::f32::consts::{FRAC_PI_2, PI};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
@@ -55,11 +56,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         let pts: Vec<Pos2> = pts.iter().map(|(x, y)| at(*x, *y)).collect();
         p.add(if closed { Shape::closed_line(pts, k) } else { Shape::line(pts, k) });
     };
-    let arrow_head = |tip: Pos2, dir: eframe::egui::Vec2, c: Color32| {
-        let d = dir.normalized() * 3.6 * s;
-        let n = vec2(-d.y, d.x) * 0.75;
-        p.add(Shape::convex_polygon(vec![tip, tip - d + n, tip - d - n], c, Stroke::NONE));
-    };
     let page = || {
         poly(&[(6.0, 3.0), (14.0, 3.0), (19.0, 8.0), (19.0, 21.0), (6.0, 21.0)], true, st);
         poly(&[(14.0, 3.0), (14.0, 8.0), (19.0, 8.0)], false, thin);
@@ -71,24 +67,17 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         }
     };
     match icon {
+        Icon::Open => ttukttak_ui::icons::paint(p, r, Common::Open, color, accent),
+        Icon::Save => ttukttak_ui::icons::paint(p, r, Common::Save, color, accent),
+        Icon::SaveAs => ttukttak_ui::icons::paint(p, r, Common::SaveAs, color, accent),
+        Icon::Undo => ttukttak_ui::icons::paint(p, r, Common::Undo, color, accent),
+        Icon::Redo => ttukttak_ui::icons::paint(p, r, Common::Redo, color, accent),
+        Icon::Plus => ttukttak_ui::icons::paint(p, r, Common::Plus, color, accent),
+        Icon::Minus => ttukttak_ui::icons::paint(p, r, Common::Minus, color, accent),
         Icon::New => {
             page();
             line(at(12.5, 11.0), at(12.5, 18.0), Stroke::new(st.width, accent));
             line(at(9.0, 14.5), at(16.0, 14.5), Stroke::new(st.width, accent));
-        }
-        Icon::Open => {
-            poly(&[(3.0, 6.0), (9.0, 6.0), (11.0, 8.0), (20.0, 8.0), (20.0, 19.0), (3.0, 19.0)], true, st);
-            line(at(3.0, 11.0), at(20.0, 11.0), st);
-        }
-        Icon::Save | Icon::SaveAs => {
-            poly(&[(4.0, 4.0), (17.0, 4.0), (20.0, 7.0), (20.0, 20.0), (4.0, 20.0)], true, st);
-            poly(&[(8.0, 4.0), (8.0, 9.0), (15.0, 9.0), (15.0, 4.0)], false, thin);
-            p.rect_stroke(Rect::from_min_max(at(7.5, 13.0), at(16.5, 20.0)), 0.0, thin, StrokeKind::Middle);
-            if icon == Icon::SaveAs {
-                let k = Stroke::new(st.width, accent);
-                line(at(14.0, 22.0), at(22.0, 14.0), k);
-                arrow_head(at(22.5, 13.5), vec2(1.0, -1.0), accent);
-            }
         }
         Icon::Pdf => {
             page();
@@ -101,20 +90,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             p.rect_stroke(Rect::from_min_max(at(3.0, 9.0), at(21.0, 17.0)), 2.0 * s, st, StrokeKind::Middle);
             poly(&[(7.0, 14.0), (17.0, 14.0), (17.0, 21.0), (7.0, 21.0)], true, st);
             p.circle_filled(at(18.0, 12.0), 1.0 * s, accent);
-        }
-        Icon::Undo | Icon::Redo => {
-            let flip = icon == Icon::Redo;
-            let fx = |x: f32| if flip { 24.0 - x } else { x };
-            let pts: Vec<Pos2> = (0..=20)
-                .map(|i| {
-                    let a = -FRAC_PI_2 + PI * i as f32 / 20.0;
-                    at(fx(12.0 + 6.5 * a.cos()), 12.5 + 6.5 * a.sin())
-                })
-                .collect();
-            p.add(Shape::line(pts, st));
-            line(at(fx(12.0), 6.0), at(fx(7.0), 6.0), st);
-            line(at(fx(12.0), 19.0), at(fx(6.0), 19.0), st);
-            arrow_head(at(fx(4.5), 6.0), vec2(if flip { 1.0 } else { -1.0 }, 0.0), color);
         }
         Icon::Find => {
             p.circle_stroke(at(10.0, 10.0), 6.0 * s, st);
@@ -186,7 +161,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             // A "가" sits above the colour bar painted by the caller.
             p.text(at(12.0, 10.0), eframe::egui::Align2::CENTER_CENTER, "가", eframe::egui::FontId::proportional(14.0 * s), color);
         }
-        Icon::Minus => minus(p, r.center(), (6.0 * s).max(5.0), 2.0, color),
         Icon::IndentLess | Icon::IndentMore => {
             // Text lines, the middle ones pushed in, and an arrow showing the way.
             line(at(2.0, 3.5), at(22.0, 3.5), st);
@@ -267,39 +241,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             line(at(10.0, 12.5), at(14.0, 12.5), thin);
             line(at(10.0, 15.0), at(13.0, 15.0), thin);
         }
-        Icon::Plus => plus(p, r.center(), (6.0 * s).max(5.0), 2.0, color),
     }
     let _ = pos2;
-}
-
-/// Snaps a bar of `thick` points to whole screen pixels: returns the pixel
-/// count and where the bar's centre must sit so its edges fall on pixel lines.
-fn snap(p: &Painter, centre: f32, thick: f32) -> (f32, f32) {
-    let ppp = p.pixels_per_point();
-    let px = (thick * ppp).round().max(1.0);
-    let c = centre * ppp;
-    // Odd widths centre on a pixel's middle, even ones on a pixel edge.
-    let c = if px as i32 % 2 == 1 { c.floor() + 0.5 } else { c.round() };
-    (px / ppp, c / ppp)
-}
-
-/// A crisp "+": two filled bars on whole pixels, arms of equal length.
-pub fn plus(p: &Painter, centre: Pos2, arm: f32, thick: f32, color: Color32) {
-    let (t, cx) = snap(p, centre.x, thick);
-    let (_, cy) = snap(p, centre.y, thick);
-    let ppp = p.pixels_per_point();
-    // Arm measured from the bar's edge, a whole number of pixels.
-    let a = ((arm - t / 2.0) * ppp).round().max(1.0) / ppp + t / 2.0;
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy), vec2(2.0 * a, t)), 0.0, color);
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy - (a + t / 2.0) / 2.0), vec2(t, a - t / 2.0)), 0.0, color);
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy + (a + t / 2.0) / 2.0), vec2(t, a - t / 2.0)), 0.0, color);
-}
-
-/// The matching crisp "−".
-pub fn minus(p: &Painter, centre: Pos2, arm: f32, thick: f32, color: Color32) {
-    let (t, cx) = snap(p, centre.x, thick);
-    let (_, cy) = snap(p, centre.y, thick);
-    let ppp = p.pixels_per_point();
-    let a = ((arm - t / 2.0) * ppp).round().max(1.0) / ppp + t / 2.0;
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy), vec2(2.0 * a, t)), 0.0, color);
 }

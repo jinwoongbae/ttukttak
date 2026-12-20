@@ -1,15 +1,16 @@
 //! Toolbar icons drawn with the egui painter (crisp at any DPI, no image
 //! files), in the same hand as 뚝딱문서 and 뚝딱캐드.
 
-use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, pos2, vec2};
-use std::f32::consts::{FRAC_PI_2, PI};
+pub use ttukttak_ui::icons::plus;
+use ttukttak_ui::icons::Common;
+use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, StrokeKind, vec2};
+use std::f32::consts::PI;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Icon {
     New,
     Open,
     Save,
-    SaveAs,
     Import,
     Export,
     Undo,
@@ -104,23 +105,21 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         p.circle_filled(at(12.0, 16.0), 1.3 * s, accent);
     };
     match icon {
+        Icon::Open => ttukttak_ui::icons::paint(p, r, Common::Open, color, accent),
+        Icon::Save => ttukttak_ui::icons::paint(p, r, Common::Save, color, accent),
+        Icon::Undo => ttukttak_ui::icons::paint(p, r, Common::Undo, color, accent),
+        Icon::Redo => ttukttak_ui::icons::paint(p, r, Common::Redo, color, accent),
+        Icon::Eye => ttukttak_ui::icons::paint(p, r, Common::Eye, color, accent),
+        Icon::EyeOff => ttukttak_ui::icons::paint(p, r, Common::EyeOff, color, accent),
+        Icon::Fit => ttukttak_ui::icons::paint(p, r, Common::Fit, color, accent),
+        Icon::Plus => ttukttak_ui::icons::paint(p, r, Common::Plus, color, accent),
+        Icon::Minus => ttukttak_ui::icons::paint(p, r, Common::Minus, color, accent),
+        Icon::PopOut => ttukttak_ui::icons::paint(p, r, Common::PopOut, color, accent),
+        Icon::DockIn => ttukttak_ui::icons::paint(p, r, Common::DockIn, color, accent),
         Icon::New => {
             film(4.0, 5.0, 20.0, 19.0);
             line(at(12.0, 9.0), at(12.0, 15.0), acc);
             line(at(9.0, 12.0), at(15.0, 12.0), acc);
-        }
-        Icon::Open => {
-            poly(&[(3.0, 6.0), (9.0, 6.0), (11.0, 8.0), (20.0, 8.0), (20.0, 19.0), (3.0, 19.0)], true, st);
-            line(at(3.0, 11.0), at(20.0, 11.0), st);
-        }
-        Icon::Save | Icon::SaveAs => {
-            poly(&[(4.0, 4.0), (17.0, 4.0), (20.0, 7.0), (20.0, 20.0), (4.0, 20.0)], true, st);
-            poly(&[(8.0, 4.0), (8.0, 9.0), (15.0, 9.0), (15.0, 4.0)], false, thin);
-            rect(7.5, 13.0, 16.5, 20.0, 0.0, thin);
-            if icon == Icon::SaveAs {
-                line(at(14.0, 22.0), at(22.0, 14.0), acc);
-                arrow_head(at(22.5, 13.5), vec2(1.0, -1.0), accent);
-            }
         }
         Icon::Import => {
             film(3.0, 11.0, 21.0, 21.0);
@@ -131,20 +130,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             film(3.0, 11.0, 21.0, 21.0);
             line(at(12.0, 9.5), at(12.0, 4.0), acc);
             arrow_head(at(12.0, 2.5), vec2(0.0, -1.0), accent);
-        }
-        Icon::Undo | Icon::Redo => {
-            let flip = icon == Icon::Redo;
-            let fx = |x: f32| if flip { 24.0 - x } else { x };
-            let pts: Vec<Pos2> = (0..=20)
-                .map(|i| {
-                    let a = -FRAC_PI_2 + PI * i as f32 / 20.0;
-                    at(fx(12.0 + 6.5 * a.cos()), 12.5 + 6.5 * a.sin())
-                })
-                .collect();
-            p.add(Shape::line(pts, st));
-            line(at(fx(12.0), 6.0), at(fx(7.0), 6.0), st);
-            line(at(fx(12.0), 19.0), at(fx(6.0), 19.0), st);
-            arrow_head(at(fx(4.5), 6.0), vec2(if flip { 1.0 } else { -1.0 }, 0.0), color);
         }
         Icon::Cut => {
             p.circle_stroke(at(7.0, 17.5), 3.0 * s, st);
@@ -219,13 +204,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             line(at(5.0, 17.5), at(5.0, 20.0), Stroke::new(3.2 * s, accent));
             line(at(19.0, 17.5), at(19.0, 20.0), Stroke::new(3.2 * s, accent));
         }
-        Icon::Fit => {
-            for (x, y, dx, dy) in [(4.0, 4.0, 1.0, 1.0), (20.0, 4.0, -1.0, 1.0), (4.0, 20.0, 1.0, -1.0), (20.0, 20.0, -1.0, -1.0)] {
-                line(at(x, y), at(x + 5.0 * dx, y), st);
-                line(at(x, y), at(x, y + 5.0 * dy), st);
-            }
-            line(at(8.0, 12.0), at(16.0, 12.0), acc);
-        }
         Icon::Play => fill(&[(7.0, 4.5), (19.5, 12.0), (7.0, 19.5)], color),
         Icon::Pause => {
             p.rect_filled(Rect::from_min_max(at(6.5, 5.0), at(10.5, 19.0)), 1.0 * s, color);
@@ -241,18 +219,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             fill(&[(f(13.0), 6.0), (f(13.0), 18.0), (f(6.5), 12.0)], color);
             fill(&[(f(20.0), 6.0), (f(20.0), 18.0), (f(13.5), 12.0)], color);
             p.rect_filled(Rect::from_min_max(at(f(4.0).min(f(5.8)), 6.0), at(f(4.0).max(f(5.8)), 18.0)), 0.0, color);
-        }
-        Icon::Eye | Icon::EyeOff => {
-            let top: Vec<Pos2> = (0..=16).map(|i| at(3.0 + i as f32 * 18.0 / 16.0, 12.0 - (PI * i as f32 / 16.0).sin() * 6.0)).collect();
-            let bot: Vec<Pos2> = (0..=16).map(|i| at(3.0 + i as f32 * 18.0 / 16.0, 12.0 + (PI * i as f32 / 16.0).sin() * 6.0)).collect();
-            p.add(Shape::line(top, st));
-            p.add(Shape::line(bot, st));
-            p.circle_stroke(at(12.0, 12.0), 2.8 * s, st);
-            if icon == Icon::EyeOff {
-                line(at(4.0, 20.0), at(20.0, 4.0), Stroke::new(st.width, accent));
-            } else {
-                p.circle_filled(at(12.0, 12.0), 1.2 * s, accent);
-            }
         }
         Icon::Speaker | Icon::Mute => {
             speaker();
@@ -285,50 +251,5 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         }
         Icon::Lock => padlock(false),
         Icon::Unlock => padlock(true),
-        Icon::Plus => plus(p, r.center(), (6.0 * s).max(5.0), 2.0, color),
-        Icon::Minus => minus(p, r.center(), (6.0 * s).max(5.0), 2.0, color),
-        Icon::PopOut => {
-            // Two windows, one over the other (⧉): out into a window of its own.
-            poly(&[(8.0, 7.0), (8.0, 4.0), (21.0, 4.0), (21.0, 15.0), (17.0, 15.0)], false, thin);
-            rect(3.0, 9.0, 16.0, 20.0, 1.0, st);
-            line(at(3.0, 12.0), at(16.0, 12.0), acc);
-        }
-        Icon::DockIn => {
-            // A window with a panel down its right side: back into the panel.
-            rect(3.0, 5.0, 21.0, 19.0, 1.0, st);
-            p.rect_filled(Rect::from_min_max(at(14.0, 5.0), at(21.0, 19.0)), 0.0, accent.gamma_multiply(0.55));
-            line(at(14.0, 5.0), at(14.0, 19.0), acc);
-        }
     }
-}
-
-/// Snaps a bar of `thick` points to whole screen pixels: returns the pixel
-/// count and where the bar's centre must sit so its edges fall on pixel lines.
-fn snap(p: &Painter, centre: f32, thick: f32) -> (f32, f32) {
-    let ppp = p.pixels_per_point();
-    let px = (thick * ppp).round().max(1.0);
-    let c = centre * ppp;
-    // Odd widths centre on a pixel's middle, even ones on a pixel edge.
-    let c = if px as i32 % 2 == 1 { c.floor() + 0.5 } else { c.round() };
-    (px / ppp, c / ppp)
-}
-
-/// A crisp "+": two filled bars on whole pixels, arms of equal length.
-pub fn plus(p: &Painter, centre: Pos2, arm: f32, thick: f32, color: Color32) {
-    let (t, cx) = snap(p, centre.x, thick);
-    let (_, cy) = snap(p, centre.y, thick);
-    let ppp = p.pixels_per_point();
-    let a = ((arm - t / 2.0) * ppp).round().max(1.0) / ppp + t / 2.0;
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy), vec2(2.0 * a, t)), 0.0, color);
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy - (a + t / 2.0) / 2.0), vec2(t, a - t / 2.0)), 0.0, color);
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy + (a + t / 2.0) / 2.0), vec2(t, a - t / 2.0)), 0.0, color);
-}
-
-/// The matching crisp "−".
-pub fn minus(p: &Painter, centre: Pos2, arm: f32, thick: f32, color: Color32) {
-    let (t, cx) = snap(p, centre.x, thick);
-    let (_, cy) = snap(p, centre.y, thick);
-    let ppp = p.pixels_per_point();
-    let a = ((arm - t / 2.0) * ppp).round().max(1.0) / ppp + t / 2.0;
-    p.rect_filled(Rect::from_center_size(pos2(cx, cy), vec2(2.0 * a, t)), 0.0, color);
 }

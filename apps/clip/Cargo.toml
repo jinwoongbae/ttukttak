@@ -6,6 +6,7 @@ description = "뚝딱클립 — 무료 멀티트랙 영상 편집기"
 license = "GPL-3.0-or-later"
 
 [dependencies]
+ttukttak-ui = { path = "../../crates/ui" }
 cpal = "0.18.2"
 eframe = { version = "0.38.1", features = ["persistence"] }
 image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "bmp", "gif", "webp", "tiff"] }

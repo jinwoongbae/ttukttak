@@ -1,5 +1,5 @@
 [workspace]
-members = ["apps/cad", "apps/doc", "apps/clip"]
+members = ["crates/ui", "apps/cad", "apps/doc", "apps/clip"]
 resolver = "3"
 
 [profile.release]

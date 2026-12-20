@@ -8,11 +8,13 @@
 | [`apps/doc`](apps/doc) | 뚝딱문서 | 한글(hwp·hwpx)·워드(docx) 문서 열고 고치기 |
 | [`apps/clip`](apps/clip) | 뚝딱클립 | 멀티트랙 영상 편집, MP4 내보내기 |
 | [`font`](font) | 뚝딱체 | 시리즈가 함께 쓰는 글꼴 (SIL OFL 1.1) |
+| [`crates/ui`](crates/ui) | ttukttak-ui | 세 프로그램이 함께 쓰는 화면 요소: 테마(어두운 화면, 글꼴), 뚝딱체 UI 글꼴, 공통 아이콘 |
 
 ## 빌드
 
 저장소 전체가 Cargo 작업 공간 하나입니다. 세 프로그램이 같은 `target` 폴더를 함께 써서,
-공통 부품(egui 등)은 한 번만 빌드됩니다.
+공통 부품(egui 등)은 한 번만 빌드됩니다. 프로그램마다 다른 것은 강조색(캐드 파랑, 문서 초록, 클립 빨강)과
+그 프로그램만의 아이콘입니다.
 
 ```
 cargo run --release -p ttukttak-cad      # 뚝딱캐드

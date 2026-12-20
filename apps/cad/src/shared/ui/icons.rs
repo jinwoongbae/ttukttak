@@ -1,6 +1,7 @@
 //! Vector toolbar icons, drawn with the egui painter so they stay crisp at
 //! any DPI and need no image assets.
 
+use ttukttak_ui::icons::Common;
 use eframe::egui::{Color32, Painter, Pos2, Rect, Shape, Stroke, pos2, vec2};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
@@ -107,6 +108,14 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32) {
     };
 
     match icon {
+        Icon::Open => ttukttak_ui::icons::paint(p, r, Common::Open, color, color),
+        Icon::Save => ttukttak_ui::icons::paint(p, r, Common::Save, color, color),
+        Icon::Undo => ttukttak_ui::icons::paint(p, r, Common::Undo, color, color),
+        Icon::Redo => ttukttak_ui::icons::paint(p, r, Common::Redo, color, color),
+        Icon::Eye => ttukttak_ui::icons::paint(p, r, Common::Eye, color, color),
+        Icon::EyeOff => ttukttak_ui::icons::paint(p, r, Common::EyeOff, color, color),
+        Icon::Fit => ttukttak_ui::icons::paint(p, r, Common::Fit, color, color),
+        Icon::Plus => ttukttak_ui::icons::paint(p, r, Common::Plus, color, color),
         Icon::Line => {
             line(at(5.0, 19.0), at(19.0, 5.0));
             node(5.0, 19.0);
@@ -391,59 +400,9 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32) {
             cube(None);
             p.circle_filled(at(12.0, 12.0), 1.8 * s, color);
         }
-        Icon::Fit => {
-            for (cx, cy, dx, dy) in [(4.0, 4.0, 1.0, 1.0), (20.0, 4.0, -1.0, 1.0), (4.0, 20.0, 1.0, -1.0), (20.0, 20.0, -1.0, -1.0)] {
-                poly(&[(cx + 5.0 * dx, cy), (cx, cy), (cx, cy + 5.0 * dy)], false, st);
-            }
-            p.rect_stroke(Rect::from_min_max(at(9.0, 9.0), at(15.0, 15.0)), 1.0 * s, thin, eframe::egui::StrokeKind::Middle);
-        }
-        Icon::Undo | Icon::Redo => {
-            let flip = if icon == Icon::Redo { -1.0 } else { 1.0 };
-            let fx = |x: f32| if flip < 0.0 { 24.0 - x } else { x };
-            let n = 20;
-            let pts: Vec<Pos2> = (0..=n)
-                .map(|i| {
-                    let a = -FRAC_PI_2 + PI * i as f32 / n as f32;
-                    at(fx(12.0 + 6.5 * a.cos()), 12.5 + 6.5 * a.sin())
-                })
-                .collect();
-            p.add(Shape::line(pts, st));
-            line(at(fx(12.0), 6.0), at(fx(7.0), 6.0));
-            line(at(fx(12.0), 19.0), at(fx(6.0), 19.0));
-            arrow_head(at(fx(4.5), 6.0), vec2(-flip, 0.0));
-        }
         Icon::New => {
             poly(&[(6.0, 3.0), (14.0, 3.0), (19.0, 8.0), (19.0, 21.0), (6.0, 21.0)], true, st);
             poly(&[(14.0, 3.0), (14.0, 8.0), (19.0, 8.0)], false, thin);
-        }
-        Icon::Open => {
-            poly(&[(3.0, 6.0), (9.0, 6.0), (11.0, 8.0), (20.0, 8.0), (20.0, 19.0), (3.0, 19.0)], true, st);
-            line(at(3.0, 11.0), at(20.0, 11.0));
-        }
-        Icon::Save => {
-            poly(&[(4.0, 4.0), (17.0, 4.0), (20.0, 7.0), (20.0, 20.0), (4.0, 20.0)], true, st);
-            poly(&[(8.0, 4.0), (8.0, 9.0), (15.0, 9.0), (15.0, 4.0)], false, thin);
-            p.rect_stroke(Rect::from_min_max(at(7.5, 13.0), at(16.5, 20.0)), 0.0, thin, eframe::egui::StrokeKind::Middle);
-        }
-        Icon::Eye | Icon::EyeOff => {
-            let upper: Vec<Pos2> = (0..=16)
-                .map(|i| {
-                    let t = i as f32 / 16.0;
-                    pos2(3.0 + 18.0 * t, 12.0 - 6.0 * (t * PI).sin())
-                })
-                .map(|q| at(q.x, q.y))
-                .collect();
-            let lower: Vec<Pos2> = upper.iter().map(|q| pos2(q.x, at(0.0, 24.0).y - (q.y - o.y))).collect();
-            p.add(Shape::line(upper, st));
-            p.add(Shape::line(lower, st));
-            p.circle_stroke(at(12.0, 12.0), 2.8 * s, st);
-            if icon == Icon::EyeOff {
-                line(at(4.0, 20.0), at(20.0, 4.0));
-            }
-        }
-        Icon::Plus => {
-            line(at(12.0, 5.0), at(12.0, 19.0));
-            line(at(5.0, 12.0), at(19.0, 12.0));
         }
     }
 }
