@@ -328,12 +328,10 @@ impl App {
                 if small_icon(ui, Icon::Fit, false, "전체 보기").clicked() {
                     self.timeline.fit(self.project.duration());
                 }
-                if small_icon(ui, Icon::Plus, false, "확대 (Ctrl+휠, +)").clicked() {
-                    self.timeline.zoom_by(1.4, self.playhead);
-                }
-                ui.add(egui::Slider::new(&mut self.timeline.pps, 2.0..=1200.0).logarithmic(true).show_value(false));
-                if small_icon(ui, Icon::Minus, false, "축소 (Ctrl+휠, −)").clicked() {
-                    self.timeline.zoom_by(1.0 / 1.4, self.playhead);
+                match ttukttak_ui::controls::zoom_bar(ui, &mut self.timeline.pps, 2.0..=1200.0, "축소 (Ctrl+휠, −)", "확대 (Ctrl+휠, +)") {
+                    Some(ttukttak_ui::controls::Zoom::In) => self.timeline.zoom_by(1.4, self.playhead),
+                    Some(ttukttak_ui::controls::Zoom::Out) => self.timeline.zoom_by(1.0 / 1.4, self.playhead),
+                    None => {}
                 }
             });
         });

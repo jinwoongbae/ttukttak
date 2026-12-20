@@ -241,6 +241,37 @@ pub fn toolbar_row(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     });
 }
 
+/// Which end of a [`zoom_bar`] was pressed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Zoom {
+    In,
+    Out,
+}
+
+/// The zoom bar every program shows: − a slider +, left to right, the same
+/// size everywhere. The slider changes `value` itself (on a log scale over
+/// `range`); a press of − or + is handed back so each program zooms its
+/// own way (around the playhead, by its own step).
+pub fn zoom_bar(ui: &mut egui::Ui, value: &mut f32, range: std::ops::RangeInclusive<f32>, out_tip: &str, in_tip: &str) -> Option<Zoom> {
+    const SLIDER_W: f32 = 100.0;
+    let gap = theme::space::XS;
+    let size = egui::vec2(BTN.x * 2.0 + SLIDER_W + gap * 2.0, BTN.y);
+    ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.spacing_mut().item_spacing.x = gap;
+        ui.spacing_mut().slider_width = SLIDER_W;
+        let mut asked = None;
+        if small_icon(ui, crate::icons::Common::Minus, false, out_tip).clicked() {
+            asked = Some(Zoom::Out);
+        }
+        ui.add(egui::Slider::new(value, range).logarithmic(true).show_value(false).trailing_fill(true));
+        if small_icon(ui, crate::icons::Common::Plus, false, in_tip).clicked() {
+            asked = Some(Zoom::In);
+        }
+        asked
+    })
+    .inner
+}
+
 /// The frame of a side panel (layers, properties, media): the same room
 /// inside on every side, in every program.
 pub fn side_panel_frame() -> egui::Frame {

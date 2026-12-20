@@ -4,8 +4,6 @@ use eframe::egui;
 
 use crate::entities::document::layout::Layout;
 use crate::entities::editor::{Editor, Pos};
-use crate::shared::ui::controls::small_icon;
-use crate::shared::ui::icons::Icon;
 use crate::shared::ui::theme;
 use ttukttak_ui::widgets::button;
 
@@ -39,15 +37,11 @@ impl StatusBar {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 2.0;
-                if small_icon(ui, Icon::Plus, false, "확대 (Ctrl++)").clicked() {
-                    *zoom = (*zoom * 1.1).min(5.0);
-                }
                 let mut pct = *zoom * 100.0;
-                if ui.add(egui::Slider::new(&mut pct, 25.0..=500.0).logarithmic(true).show_value(false).trailing_fill(true)).changed() {
-                    *zoom = pct / 100.0;
-                }
-                if small_icon(ui, Icon::Minus, false, "축소 (Ctrl+-)").clicked() {
-                    *zoom = (*zoom / 1.1).max(0.25);
+                match ttukttak_ui::controls::zoom_bar(ui, &mut pct, 25.0..=500.0, "축소 (Ctrl+-)", "확대 (Ctrl++)") {
+                    Some(ttukttak_ui::controls::Zoom::In) => *zoom = (*zoom * 1.1).min(5.0),
+                    Some(ttukttak_ui::controls::Zoom::Out) => *zoom = (*zoom / 1.1).max(0.25),
+                    None => *zoom = pct / 100.0,
                 }
                 if ui.add(button(format!("{:.0}%", *zoom * 100.0)).frame(false).min_size(egui::vec2(44.0, 0.0))).on_hover_text("100%로").clicked() {
                     *zoom = 1.0;

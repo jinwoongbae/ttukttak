@@ -311,3 +311,31 @@ fn a_number_field_takes_typing_only() {
     s.frame(&mut st, f);
     assert_eq!(st.n, 13, "rounded to a whole number");
 }
+
+#[derive(Default)]
+struct ZoomSt {
+    v: f32,
+    got: Vec<crate::controls::Zoom>,
+    rect: Rect,
+}
+
+/// The zoom bar: − and + hand back which end was pressed, left to right.
+#[test]
+fn a_zoom_bar_reports_its_ends() {
+    use crate::controls::{Zoom, zoom_bar};
+    let mut s = Sim::new();
+    let mut st = ZoomSt { v: 100.0, ..Default::default() };
+    let f: fn(&mut egui::Ui, &mut ZoomSt) = |ui, st| {
+        let r = ui.horizontal(|ui| zoom_bar(ui, &mut st.v, 25.0..=500.0, "축소", "확대"));
+        st.rect = r.response.rect.into();
+        if let Some(z) = r.inner {
+            st.got.push(z);
+        }
+    };
+    s.frame(&mut st, f);
+    let r = st.rect.0;
+    s.click(egui::pos2(r.left() + 10.0, r.center().y), &mut st, f);
+    s.click(egui::pos2(r.right() - 10.0, r.center().y), &mut st, f);
+    assert_eq!(st.got, vec![Zoom::Out, Zoom::In]);
+    assert_eq!(st.v, 100.0, "the buttons leave the value to the program");
+}
