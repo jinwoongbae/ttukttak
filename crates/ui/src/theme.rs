@@ -4,12 +4,87 @@
 
 use egui::{self, Color32, CornerRadius, FontId, Stroke, TextStyle, Visuals};
 
-pub const PANEL: Color32 = Color32::from_rgb(32, 35, 40);
+// --- Colours ------------------------------------------------------------
+// Every grey the series uses has a name here; programs use these, never a
+// number of their own. Darkest first.
+
+/// Behind status bars and fields: the deepest grey.
 pub const PANEL_DARK: Color32 = Color32::from_rgb(25, 28, 32);
+/// Panels, toolbars, menus' ground.
+pub const PANEL: Color32 = Color32::from_rgb(32, 35, 40);
+/// Something sitting on a panel that is not pressed: an idle tab, the new-tab button.
+pub const SUNKEN: Color32 = Color32::from_rgb(36, 40, 46);
+/// Cards, joined-button tracks, list rows' ground, windows and dialogs.
+pub const SURFACE: Color32 = Color32::from_rgb(38, 42, 48);
+/// Widgets at rest (egui buttons, fields).
+pub const WIDGET: Color32 = Color32::from_rgb(44, 48, 55);
+/// Lines between parts.
 pub const BORDER: Color32 = Color32::from_rgb(48, 52, 59);
+/// Under the pointer.
+pub const HOVER: Color32 = Color32::from_rgb(52, 57, 65);
+/// Raised above the rest: the open tab.
+pub const RAISED: Color32 = Color32::from_rgb(50, 55, 63);
+/// Under the pointer, stronger (egui widgets).
+pub const HOVER_STRONG: Color32 = Color32::from_rgb(56, 61, 70);
+/// A border that has to show: around the open tab, a hovered field.
+pub const BORDER_STRONG: Color32 = Color32::from_rgb(72, 78, 88);
+
 pub const TEXT: Color32 = Color32::from_rgb(214, 218, 224);
 pub const TEXT_DIM: Color32 = Color32::from_rgb(140, 147, 158);
-pub const HOVER: Color32 = Color32::from_rgb(52, 57, 65);
+/// Words that cannot be used now.
+pub const TEXT_OFF: Color32 = Color32::from_rgb(92, 98, 108);
+
+/// Careful: unsaved, a missing file, a caution.
+pub const WARN: Color32 = Color32::from_rgb(255, 196, 92);
+/// Errors and what destroys (delete), as text or a mark.
+pub const DANGER: Color32 = Color32::from_rgb(255, 120, 110);
+/// Behind a dangerous choice under the pointer.
+pub const DANGER_DIM: Color32 = Color32::from_rgb(92, 40, 44);
+
+// --- Sizes ----------------------------------------------------------------
+
+/// The font sizes, in points. Five, nothing in between.
+pub mod size {
+    /// Captions, hints, group names, counts.
+    pub const SMALL: f32 = 11.5;
+    /// Words on buttons, tabs and joined buttons.
+    pub const BUTTON: f32 = 12.5;
+    /// Body text, list rows, fields.
+    pub const BODY: f32 = 13.5;
+    /// Panel and dialog titles (in 뚝딱체, `title_font`).
+    pub const TITLE: f32 = 16.0;
+    /// The one big line of an empty screen.
+    pub const DISPLAY: f32 = 20.0;
+}
+
+/// Corner radii.
+pub mod radius {
+    /// Buttons, fields, swatches, the chosen box in a joined row.
+    pub const BUTTON: f32 = 4.0;
+    /// Cards, list rows, joined-button tracks, floating bars.
+    pub const CARD: f32 = 6.0;
+    /// Windows, dialogs, menus, tabs.
+    pub const WINDOW: f32 = 8.0;
+}
+
+/// Spacing steps between and inside parts.
+pub mod space {
+    pub const XS: f32 = 2.0;
+    pub const S: f32 = 4.0;
+    pub const M: f32 = 8.0;
+    pub const L: f32 = 12.0;
+    pub const XL: f32 = 20.0;
+}
+
+/// How tall interactive parts are.
+pub mod height {
+    /// Small icon buttons, joined buttons, setting rows, fields.
+    pub const CONTROL: f32 = 26.0;
+    /// One-line list rows and menu-like rows.
+    pub const ROW: f32 = 28.0;
+    /// Big ribbon buttons (icon over name).
+    pub const TOOL: f32 = 56.0;
+}
 
 /// A program's own colour: `main` for marks and the chosen, `dim` behind them.
 #[derive(Clone, Copy, Debug)]
@@ -28,6 +103,21 @@ pub fn title_font(size: f32) -> FontId {
 }
 
 const TITLE: &str = "ttukttak";
+
+/// The Korean UI fonts (Malgun Gothic and the like) sit low in egui's line:
+/// their letters come out this much of the font size below the middle.
+const KOREAN_LIFT: f32 = 0.12;
+
+fn lift_id() -> egui::Id {
+    egui::Id::unique("ttukttak-ui::theme::lift")
+}
+
+/// How far to raise text of `size` points so its letters, not its line, sit
+/// in the middle of a box (0 without a Korean UI font). Used by
+/// `controls::text_centered`; nothing else should nudge text by hand.
+pub fn text_lift(ctx: &egui::Context, size: f32) -> f32 {
+    ctx.data(|d| d.get_temp::<f32>(lift_id())).unwrap_or(0.0) * size
+}
 
 /// The first Korean UI font installed: Malgun Gothic, NanumGothic or Gulim
 /// on Windows, Apple SD Gothic Neo on a Mac, Noto Sans CJK on Linux.
@@ -63,42 +153,44 @@ fn install_fonts(ctx: &egui::Context, korean: Option<egui::FontData>) {
 /// Sets the series' look on `ctx`, in `accent`. `korean`: the UI font for
 /// Hangul (and Latin with it), say from `system_korean_font`.
 pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>) {
+    let lift = if korean.is_some() { KOREAN_LIFT } else { 0.0 };
+    ctx.data_mut(|d| d.insert_temp(lift_id(), lift));
     install_fonts(ctx, korean);
     let mut v = Visuals::dark();
     v.panel_fill = PANEL;
-    v.window_fill = Color32::from_rgb(38, 42, 48);
+    v.window_fill = SURFACE;
     v.extreme_bg_color = PANEL_DARK;
-    v.faint_bg_color = Color32::from_rgb(36, 40, 45);
+    v.faint_bg_color = SUNKEN;
     v.window_stroke = Stroke::new(1.0, BORDER);
-    v.window_corner_radius = CornerRadius::same(8);
-    v.menu_corner_radius = CornerRadius::same(6);
+    v.window_corner_radius = CornerRadius::same(radius::WINDOW as u8);
+    v.menu_corner_radius = CornerRadius::same(radius::CARD as u8);
     v.selection.bg_fill = accent.dim;
     v.selection.stroke = Stroke::new(1.0, accent.main);
     v.hyperlink_color = accent.main;
-    let r = CornerRadius::same(4);
+    let r = CornerRadius::same(radius::BUTTON as u8);
     for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
         w.corner_radius = r;
     }
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, BORDER);
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, TEXT);
-    v.widgets.inactive.bg_fill = Color32::from_rgb(44, 48, 55);
-    v.widgets.inactive.weak_bg_fill = Color32::from_rgb(44, 48, 55);
+    v.widgets.inactive.bg_fill = WIDGET;
+    v.widgets.inactive.weak_bg_fill = WIDGET;
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, TEXT);
-    v.widgets.hovered.bg_fill = Color32::from_rgb(56, 61, 70);
-    v.widgets.hovered.weak_bg_fill = Color32::from_rgb(56, 61, 70);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, Color32::from_rgb(72, 78, 88));
+    v.widgets.hovered.bg_fill = HOVER_STRONG;
+    v.widgets.hovered.weak_bg_fill = HOVER_STRONG;
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, BORDER_STRONG);
     v.widgets.active.bg_fill = accent.dim;
     v.widgets.active.weak_bg_fill = accent.dim;
-    v.widgets.open.weak_bg_fill = Color32::from_rgb(56, 61, 70);
+    v.widgets.open.weak_bg_fill = HOVER_STRONG;
     steady_widgets(&mut v);
     ctx.set_theme(egui::Theme::Dark);
     ctx.set_visuals_of(egui::Theme::Dark, v);
     ctx.all_styles_mut(|s| {
         s.text_styles = [
-            (TextStyle::Small, FontId::proportional(11.5)),
-            (TextStyle::Body, FontId::proportional(13.5)),
-            (TextStyle::Button, FontId::proportional(13.5)),
-            (TextStyle::Heading, title_font(16.0)),
+            (TextStyle::Small, FontId::proportional(size::SMALL)),
+            (TextStyle::Body, FontId::proportional(size::BODY)),
+            (TextStyle::Button, FontId::proportional(size::BODY)),
+            (TextStyle::Heading, title_font(size::TITLE)),
             (TextStyle::Monospace, FontId::monospace(13.0)),
         ]
         .into();
@@ -153,6 +245,15 @@ mod tests {
             o.textures_delta.clear();
         }
         out
+    }
+
+    #[test]
+    fn text_is_lifted_only_for_a_korean_font() {
+        let ctx = egui::Context::default();
+        super::apply(&ctx, super::Accent { main: Color32::RED, dim: Color32::DARK_RED }, None);
+        assert_eq!(super::text_lift(&ctx, 12.5), 0.0);
+        ctx.data_mut(|d| d.insert_temp(super::lift_id(), super::KOREAN_LIFT));
+        assert!((super::text_lift(&ctx, 12.5) - 1.5).abs() < 1e-4);
     }
 
     #[test]

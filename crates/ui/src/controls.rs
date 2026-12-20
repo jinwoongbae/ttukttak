@@ -13,6 +13,16 @@ pub fn accent(ui: &egui::Ui) -> Accent {
     Accent { main: s.stroke.color, dim: s.bg_fill }
 }
 
+/// Words centred in `rect`: their letters in the middle, not their line
+/// (see `theme::text_lift`), on a whole pixel. The one way to put a label in
+/// a box.
+pub fn text_centered(p: &egui::Painter, rect: Rect, text: &str, font: egui::FontId, color: Color32) {
+    let lift = theme::text_lift(p.ctx(), font.size);
+    let ppp = p.pixels_per_point();
+    let y = ((rect.center().y - lift) * ppp).round() / ppp;
+    p.text(egui::pos2(rect.center().x, y), egui::Align2::CENTER_CENTER, text, font, color);
+}
+
 /// A ribbon group: its tools, a caption underneath, a divider after. In a
 /// wrapping row a group that will not fit goes whole to the next row.
 pub fn group(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
