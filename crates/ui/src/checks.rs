@@ -183,10 +183,12 @@ fn shared_widgets_centre_their_words() {
         choice(ui, true, "고른 24");
         menu(ui, "파일", |_| {});
         ui.add(button("열기").shortcut_text("Ctrl+O").fill(theme::WIDGET));
+        let mut v = 1080.0;
+        ui.add(crate::widgets::number(&mut v).unit(" px"));
     });
     let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
     let all = texts(&shapes);
-    assert_eq!(all.len(), 11, "every widget drew its words: {all:?}");
+    assert_eq!(all.len(), 12, "every widget drew its words: {all:?}");
     for (t, top, bottom) in all {
         if t == "파일" {
             continue; // a menu title has no frame until hovered

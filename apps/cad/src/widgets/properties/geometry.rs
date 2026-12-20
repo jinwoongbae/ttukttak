@@ -9,7 +9,7 @@ use crate::shared::ui::theme;
 use eframe::egui::{self};
 use glam::{DVec2, DVec3};
 use crate::shared::lib::format::*;
-use ttukttak_ui::widgets::{Combo, check, choice, choose};
+use ttukttak_ui::widgets::{Combo, check, choice, choose, number};
 
 pub(super) fn props(ui: &mut egui::Ui, s: &mut Session, view_height: f64, i: usize) {
     let mut g = s.doc.entities[i].geom.clone();
@@ -69,7 +69,7 @@ impl Rows {
     fn num(&mut self, ui: &mut egui::Ui, label: &str, v: &mut f64) {
         self.field += 1;
         ui.label(label);
-        let r = ui.add(egui::DragValue::new(v).speed(self.speed).max_decimals(4).min_decimals(0));
+        let r = ui.add(number(v).speed(self.speed).decimals(4));
         if r.changed() {
             self.changed = Some(self.field);
         }
@@ -177,7 +177,7 @@ fn image(ui: &mut egui::Ui, f: &mut Rows, img: &mut crate::entities::drawing::mo
     let mut width = img.u.length() * img.size[0];
     let before = width;
     ui.label("폭");
-    if ui.add(egui::DragValue::new(&mut width).speed(0.5).max_decimals(4).range(1e-6..=f64::MAX)).changed() && width != before && before > 0.0 {
+    if ui.add(number(&mut width).speed(0.5).decimals(4).range(1e-6..=f64::MAX)).changed() && width != before && before > 0.0 {
         let k = width / before;
         img.u *= k;
         img.v *= k;
@@ -225,7 +225,7 @@ fn xline(ui: &mut egui::Ui, f: &mut Rows, base: &mut DVec3, dir: &mut DVec3) {
     let mut deg = dir.y.atan2(dir.x).to_degrees();
     let before = deg;
     ui.label("각도 (°)");
-    if ui.add(egui::DragValue::new(&mut deg).speed(0.5).max_decimals(3)).changed() && deg != before {
+    if ui.add(number(&mut deg).speed(0.5).decimals(3)).changed() && deg != before {
         let a = deg.to_radians();
         *dir = DVec3::new(a.cos(), a.sin(), 0.0);
         f.changed = Some(9_001);

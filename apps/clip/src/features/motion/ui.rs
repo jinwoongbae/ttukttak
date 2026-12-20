@@ -4,6 +4,7 @@ use eframe::egui::{self, RichText};
 
 use crate::entities::project::model::{Clip, Motion, MotionKind};
 use crate::shared::ui::controls::section;
+use ttukttak_ui::widgets::number;
 
 /// How long a motion lasts when first chosen.
 pub const DEFAULT_DUR: f64 = 0.5;
@@ -36,7 +37,7 @@ fn part(ui: &mut egui::Ui, title: &str, m: &mut Option<Motion>, out: bool, len: 
     if let Some(x) = m {
         ui.horizontal(|ui| {
             ui.label("길이");
-            ui.add(egui::DragValue::new(&mut x.dur).range(0.1..=len.max(0.1)).speed(0.02).suffix(" 초").max_decimals(2));
+            ui.add(number(&mut x.dur).range(0.1..=len.max(0.1)).speed(0.02).unit(" 초").decimals(2));
         });
     }
 }

@@ -8,7 +8,7 @@ use crate::entities::project::model::Project;
 use crate::shared::lib::timecode;
 use crate::shared::ui::controls::{segmented, setting_row};
 use crate::shared::ui::theme;
-use ttukttak_ui::widgets::button;
+use ttukttak_ui::widgets::{button, number};
 
 /// Behind the cards and tiles.
 
@@ -39,9 +39,9 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
     });
     setting_row(ui, "크기", |ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
-        ui.add(egui::DragValue::new(&mut p.width).range(16..=7680).speed(2).suffix(" px"));
+        ui.add(number(&mut p.width).range(16..=7680).speed(2).unit(" px"));
         ui.label(RichText::new("×").color(theme::TEXT_DIM));
-        ui.add(egui::DragValue::new(&mut p.height).range(16..=7680).speed(2).suffix(" px"));
+        ui.add(number(&mut p.height).range(16..=7680).speed(2).unit(" px"));
         if ui.add(button("⇄").small()).on_hover_text("가로·세로 바꾸기").clicked() {
             std::mem::swap(&mut p.width, &mut p.height);
         }

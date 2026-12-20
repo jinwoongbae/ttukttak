@@ -5,6 +5,7 @@ use eframe::egui;
 use crate::entities::project::model::Clip;
 use crate::entities::project::ui::anim_row;
 use crate::shared::ui::controls::section;
+use ttukttak_ui::widgets::number;
 
 /// `heard`: the clip's sound plays (it has some, and it was not moved off).
 pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
@@ -21,10 +22,10 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
         egui::Grid::new("fades").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
             let max = c.len;
             ui.label("페이드 인");
-            ui.add(egui::DragValue::new(&mut c.fade_in).range(0.0..=max).speed(0.02).suffix(" 초").max_decimals(2));
+            ui.add(number(&mut c.fade_in).range(0.0..=max).speed(0.02).unit(" 초").decimals(2));
             ui.end_row();
             ui.label("페이드 아웃");
-            ui.add(egui::DragValue::new(&mut c.fade_out).range(0.0..=max).speed(0.02).suffix(" 초").max_decimals(2));
+            ui.add(number(&mut c.fade_out).range(0.0..=max).speed(0.02).unit(" 초").decimals(2));
             ui.end_row();
         });
     });

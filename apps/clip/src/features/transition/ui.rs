@@ -5,7 +5,7 @@ use eframe::egui::{self, RichText, vec2};
 use crate::entities::project::model::{Clip, Transition, TransitionKind};
 use crate::shared::ui::controls::section;
 use crate::shared::ui::theme;
-use ttukttak_ui::widgets::{Combo, button, check, choose};
+use ttukttak_ui::widgets::{Combo, button, check, choose, number};
 
 /// The kinds to choose from; disabled until a clip is selected.
 pub fn list(ui: &mut egui::Ui, enabled: bool) -> Option<TransitionKind> {
@@ -40,7 +40,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip) {
                 });
                 ui.end_row();
                 ui.label("길이");
-                ui.add(egui::DragValue::new(&mut tr.dur).range(0.1..=5.0).speed(0.02).suffix(" 초").max_decimals(2));
+                ui.add(number(&mut tr.dur).range(0.1..=5.0).speed(0.02).unit(" 초").decimals(2));
                 ui.end_row();
             });
         }

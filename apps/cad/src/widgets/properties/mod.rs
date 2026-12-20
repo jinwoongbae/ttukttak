@@ -9,7 +9,7 @@ use eframe::egui::{self};
 use crate::entities::drawing::ui::color::*;
 use crate::entities::drawing::ui::linetype::*;
 use crate::shared::lib::format::*;
-use ttukttak_ui::widgets::{Combo, check, choice, choose};
+use ttukttak_ui::widgets::{Combo, check, choice, choose, number};
 
 /// What is selected and its properties, or the drawing's when nothing is.
 /// `view_height` sets how fast values change when dragged.
@@ -61,7 +61,7 @@ fn drawing_rows(ui: &mut egui::Ui, s: &mut Session) {
     ui.end_row();
     ui.label("선 종류 축척");
     let mut lts = s.doc.ltscale;
-    let r = ui.add(egui::DragValue::new(&mut lts).speed(0.05).range(1e-6..=1e9).max_decimals(4));
+    let r = ui.add(number(&mut lts).speed(0.05).range(1e-6..=1e9).decimals(4));
     if r.on_hover_text("도면 전체의 점선 간격 배율 (LTSCALE)").changed() && lts > 0.0 {
         s.edit_doc(Some(0x17_5CA1E), |d| d.ltscale = lts);
     }
@@ -185,7 +185,7 @@ fn linetype_rows(ui: &mut egui::Ui, s: &mut Session, sel: &[usize]) {
     ui.end_row();
     ui.label("선 종류 축척");
     let mut s0 = s.doc.entities[sel[0]].ltscale;
-    let r = ui.add(egui::DragValue::new(&mut s0).speed(0.05).range(1e-6..=1e9).max_decimals(4));
+    let r = ui.add(number(&mut s0).speed(0.05).range(1e-6..=1e9).decimals(4));
     if r.on_hover_text("이 객체의 점선 간격 배율 (도면 전체 배율에 곱해짐)").changed() && s0 > 0.0 {
         s.edit_doc(Some(0x17_5CA1F), |d| sel.iter().for_each(|i| d.entities[*i].ltscale = s0));
     }

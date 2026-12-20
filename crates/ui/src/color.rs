@@ -267,7 +267,7 @@ fn values(ui: &mut egui::Ui, start: Color32, hsv: &mut Hsva, col: &mut Color32, 
                 for (k, label) in ["R", "G", "B"].iter().enumerate() {
                     ui.label(egui::RichText::new(*label).size(11.0).color(theme::TEXT_DIM));
                     // Fixed width: the popup mustn't grow when 9 becomes 10 or 100.
-                    edited |= ui.add_sized([36.0, 22.0], egui::DragValue::new(&mut rgb[k]).range(0..=255).speed(1.0)).changed();
+                    edited |= ui.add(crate::widgets::number(&mut rgb[k]).range(0..=255).speed(1.0).width(36.0)).changed();
                 }
                 if edited {
                     *col = Color32::from_rgb(rgb[0], rgb[1], rgb[2]);

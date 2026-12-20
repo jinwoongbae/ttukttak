@@ -1,6 +1,6 @@
 # egui's own widgets draw their words by the line, not the ink: they sit up
 # to a pixel low. Programs use ttukttak_ui::widgets (button, choice, choose,
-# check, menu, Combo), which draw the words themselves.
+# check, menu, Combo, number), which draw the words themselves.
 disallowed-methods = [
     { path = "egui::Ui::button", reason = "use ttukttak_ui::widgets::button" },
     { path = "egui::Ui::small_button", reason = "use ttukttak_ui::widgets::button(..).small()" },
@@ -17,4 +17,5 @@ disallowed-methods = [
     { path = "egui::ComboBox::from_label", reason = "use ttukttak_ui::widgets::Combo" },
     { path = "egui::ComboBox::new", reason = "use ttukttak_ui::widgets::Combo" },
     { path = "egui::containers::menu::MenuButton::new", reason = "use ttukttak_ui::widgets::menu" },
+    { path = "egui::DragValue::new", reason = "use ttukttak_ui::widgets::number" },
 ]

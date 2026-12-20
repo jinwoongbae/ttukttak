@@ -6,7 +6,7 @@ use crate::shared::lib::text::trim_num;
 use crate::shared::ui::theme;
 
 use super::model::*;
-use ttukttak_ui::widgets::{Combo, choice, radio_value};
+use ttukttak_ui::widgets::{Combo, choice, number, radio_value};
 
 /// A small picture of the page: the paper, its margins, lines of text.
 pub fn page_preview(ui: &mut egui::Ui, d: &PageDlg) {
@@ -74,7 +74,7 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
                 egui::Grid::new("margins").num_columns(4).spacing(egui::vec2(8.0, 6.0)).show(ui, |ui| {
                     let field = |ui: &mut egui::Ui, label: &str, v: &mut f32, max: f32| {
                         ui.label(egui::RichText::new(label).color(theme::TEXT_DIM));
-                        ui.add_sized([64.0, 22.0], egui::DragValue::new(v).range(0.0..=max).speed(0.5).max_decimals(1));
+                        ui.add(number(v).range(0.0..=max).speed(0.5).decimals(1).width(64.0));
                     };
                     field(ui, "위", &mut dlg.top, dlg.h * 0.4);
                     field(ui, "아래", &mut dlg.bottom, dlg.h * 0.4);

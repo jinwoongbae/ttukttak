@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 
 use crate::entities::editor::Editor;
 use crate::shared::ui::theme;
-use ttukttak_ui::widgets::button;
+use ttukttak_ui::widgets::{button, number};
 
 /// The menu's state: the size typed for a table bigger than the grid.
 pub struct TableMenu {
@@ -58,9 +58,9 @@ impl TableMenu {
         let mut made = false;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
-            ui.add_sized([58.0, 26.0], egui::DragValue::new(&mut self.size.0).range(1..=200).suffix(" 줄"));
+            ui.add(number(&mut self.size.0).range(1..=200).unit(" 줄").width(58.0));
             ui.label(egui::RichText::new("×").color(theme::TEXT_DIM));
-            ui.add_sized([58.0, 26.0], egui::DragValue::new(&mut self.size.1).range(1..=60).suffix(" 칸"));
+            ui.add(number(&mut self.size.1).range(1..=60).unit(" 칸").width(58.0));
             let w = ui.available_width();
             if ui.add_sized([w, 26.0], button(egui::RichText::new("만들기").color(Color32::WHITE)).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT))).clicked() {
                 ed.insert_table(self.size.0, self.size.1);

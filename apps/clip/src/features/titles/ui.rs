@@ -7,7 +7,7 @@ use crate::entities::project::model::{Align, Source, TextFont, TextStyle};
 use crate::shared::lib::fonts;
 use crate::shared::ui::controls::{color_button, section};
 use crate::shared::ui::theme;
-use ttukttak_ui::widgets::{button, check, choice};
+use ttukttak_ui::widgets::{button, check, choice, number};
 
 pub enum Pick {
     Title(TextStyle),
@@ -70,7 +70,7 @@ fn text_style(ui: &mut egui::Ui, st: &mut TextStyle) {
         ui.vertical(|ui| font_picker(ui, &mut st.font));
         ui.end_row();
         ui.label("크기");
-        ui.add(egui::DragValue::new(&mut st.size).range(8.0..=600.0).speed(0.5).suffix(" px"));
+        ui.add(number(&mut st.size).range(8.0..=600.0).speed(0.5).unit(" px"));
         ui.end_row();
         ui.label("색");
         color_button(ui, &mut st.color);
@@ -82,7 +82,7 @@ fn text_style(ui: &mut egui::Ui, st: &mut TextStyle) {
         ui.end_row();
         ui.label("테두리");
         ui.horizontal(|ui| {
-            ui.add(egui::DragValue::new(&mut st.outline).range(0.0..=40.0).speed(0.2).suffix(" px"));
+            ui.add(number(&mut st.outline).range(0.0..=40.0).speed(0.2).unit(" px"));
             color_button(ui, &mut st.outline_color);
         });
         ui.end_row();

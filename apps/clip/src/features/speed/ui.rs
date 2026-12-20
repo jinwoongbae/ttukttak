@@ -3,6 +3,7 @@
 use eframe::egui;
 
 use crate::shared::ui::controls::section;
+use ttukttak_ui::widgets::number;
 
 /// Returns the speed asked for (the project applies it: the clip's length follows).
 pub fn section_ui(ui: &mut egui::Ui, speed: f64) -> Option<f64> {
@@ -10,7 +11,7 @@ pub fn section_ui(ui: &mut egui::Ui, speed: f64) -> Option<f64> {
     section(ui, "속도", false, |ui| {
         ui.horizontal(|ui| {
             let mut s = speed;
-            if ui.add(egui::DragValue::new(&mut s).range(0.1..=16.0).speed(0.01).prefix("×").max_decimals(2)).changed() {
+            if ui.add(number(&mut s).range(0.1..=16.0).speed(0.01).prefix("×").decimals(2)).changed() {
                 new = Some(s);
             }
             const PRESETS: [(f64, &str, &str); 5] = [(0.5, "×0.5", ""), (1.0, "×1", ""), (1.5, "×1.5", ""), (2.0, "×2", ""), (4.0, "×4", "")];

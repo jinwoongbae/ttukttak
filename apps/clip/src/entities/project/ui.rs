@@ -4,6 +4,7 @@ use eframe::egui::{self, Color32, Sense, Stroke, pos2, vec2};
 
 use super::anim::{Anim, Ease};
 use crate::shared::ui::theme;
+use ttukttak_ui::widgets::number;
 
 /// One row of a two-column grid (name, value). A value that moves (has
 /// keyframes) is shown at `local` seconds into the clip but changed in the
@@ -13,15 +14,11 @@ pub fn anim_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, local: f64, factor
     ui.label(label);
     if a.animated() {
         let mut v = a.at(local) * factor;
-        ui.add_enabled(false, egui::DragValue::new(&mut v).suffix(suffix).max_decimals(1)).on_disabled_hover_text("움직임으로 바뀌는 값입니다. 위 '움직임' 칸에서 시작·끝 모습을 고칩니다");
+        ui.add_enabled(false, number(&mut v).unit(suffix).decimals(1)).on_disabled_hover_text("움직임으로 바뀌는 값입니다. 위 '움직임' 칸에서 시작·끝 모습을 고칩니다");
     } else {
         let mut v = a.value * factor;
-        let r = ui.add(egui::DragValue::new(&mut v).range(range).speed(speed).suffix(suffix).max_decimals(1)).on_hover_text("끌어서 바꾸기 · 두 번 눌러 처음 값으로");
-        if r.changed() {
+        if ui.add(number(&mut v).range(range).speed(speed).unit(suffix).decimals(1).reset(default * factor)).changed() {
             a.value = v / factor;
-        }
-        if r.double_clicked() {
-            a.value = default;
         }
     }
     ui.end_row();
@@ -32,7 +29,7 @@ pub fn anim_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, local: f64, factor
 pub fn key_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, t: f64, factor: f32, range: std::ops::RangeInclusive<f32>, suffix: &str, speed: f64) {
     ui.label(label);
     let mut v = a.at(t) * factor;
-    if ui.add(egui::DragValue::new(&mut v).range(range).speed(speed).suffix(suffix).max_decimals(1)).changed() {
+    if ui.add(number(&mut v).range(range).speed(speed).unit(suffix).decimals(1)).changed() {
         a.set_key(t, v / factor);
     }
     ui.end_row();
