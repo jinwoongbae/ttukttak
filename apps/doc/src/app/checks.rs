@@ -8,6 +8,10 @@ impl App {
         if self.frames == 3 && self.capture.is_some() {
             // Screenshots for checking are not about recovery copies.
             self.recovery.leftovers.clear();
+        }
+        // TTDOC_SHOW opens that window at start, in a screenshot run or a
+        // normal one (to look at it by hand).
+        if self.frames == 3 && (self.capture.is_some() || std::env::var("TTDOC_SHOW").is_ok()) {
             self.show_at_start(ctx);
         }
         if self.frames == 3 {
