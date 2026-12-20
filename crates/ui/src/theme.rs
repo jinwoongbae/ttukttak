@@ -172,6 +172,7 @@ fn install_fonts(ctx: &egui::Context, korean: Option<egui::FontData>) {
 /// Hangul (and Latin with it), say from `system_korean_font`.
 pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>) {
     install_fonts(ctx, korean);
+    pointer_on_clickables(ctx);
     let mut v = Visuals::dark();
     v.panel_fill = PANEL;
     v.window_fill = SURFACE;
@@ -219,6 +220,35 @@ pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>
         // it shows there is more.
         s.spacing.scroll = egui::style::ScrollStyle { bar_width: 6.0, bar_inner_margin: 4.0, dormant_handle_opacity: 0.45, ..egui::style::ScrollStyle::solid() };
     });
+}
+
+/// Anything you click (a button, a card, a row, a tab, a swatch), hand-made
+/// or not, shows the pointing hand when the pointer is on it, in every
+/// program. Things you drag (sliders, the canvas, the timeline) and things
+/// that pick their own cursor (text fields, resize edges) are left alone.
+fn pointer_on_clickables(ctx: &egui::Context) {
+    let flag = egui::Id::unique("ttukttak-pointer-on-clickables");
+    if ctx.data(|d| d.get_temp::<bool>(flag)).is_some() {
+        return;
+    }
+    ctx.data_mut(|d| d.insert_temp(flag, true));
+    ctx.on_end_pass(
+        "ttukttak-pointer",
+        std::sync::Arc::new(|ui: &mut egui::Ui| {
+            let ctx = ui.ctx();
+            if ctx.output(|o| o.cursor_icon) != egui::CursorIcon::Default {
+                return;
+            }
+            let click = ctx.viewport(|v| {
+                v.interact_widgets.hovered.iter().any(|id| {
+                    v.this_pass.widgets.get(*id).is_some_and(|w| w.enabled && w.sense.senses_click() && !w.sense.senses_drag())
+                })
+            });
+            if click {
+                ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+        }),
+    );
 }
 
 /// Every widget state gets a 1px border (clear where none shows) and no

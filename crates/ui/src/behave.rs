@@ -37,14 +37,16 @@ impl Sim {
         Self { ctx, events: Vec::new() }
     }
 
-    /// One frame with the events queued so far.
-    fn frame<T>(&mut self, st: &mut T, add: fn(&mut egui::Ui, &mut T)) {
+    /// One frame with the events queued so far; the cursor it asked for.
+    fn frame<T>(&mut self, st: &mut T, add: fn(&mut egui::Ui, &mut T)) -> egui::CursorIcon {
         let input = egui::RawInput {
             screen_rect: Some(R::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0))),
             events: std::mem::take(&mut self.events),
             ..Default::default()
         };
-        self.ctx.run_ui(input, |ui| add(ui, st)).textures_delta.clear();
+        let mut out = self.ctx.run_ui(input, |ui| add(ui, st));
+        out.textures_delta.clear();
+        out.platform_output.cursor_icon
     }
 
     fn hover(&mut self, at: Pos2) {
@@ -200,4 +202,40 @@ fn long_words_are_cut_to_fit_when_asked() {
         *w = ui.add(button("아주 긴 글꼴 이름이 들어가는 버튼입니다").truncate()).rect.width();
     });
     assert!(width <= 121.0, "button kept to its room: {width}");
+}
+
+#[derive(Default)]
+struct Spots {
+    rects: Vec<Rect>,
+    text: String,
+}
+
+/// Pointing at anything you click shows the hand, whoever drew it; things
+/// you drag and text fields keep their own cursor; nothing under the pointer
+/// keeps the arrow.
+#[test]
+fn clickable_things_show_the_pointing_hand() {
+    use egui::CursorIcon::*;
+    let mut s = Sim::new();
+    let mut st = Spots::default();
+    let f: fn(&mut egui::Ui, &mut Spots) = |ui, st| {
+        st.rects.clear();
+        st.rects.push(ui.add(button("저장")).rect.into());
+        st.rects.push(crate::controls::list_row(ui, 200.0, 28.0, false).1.rect.into());
+        st.rects.push(ui.allocate_exact_size(egui::vec2(60.0, 20.0), egui::Sense::click()).1.rect.into());
+        st.rects.push(ui.allocate_exact_size(egui::vec2(60.0, 20.0), egui::Sense::click_and_drag()).1.rect.into());
+        st.rects.push(ui.text_edit_singleline(&mut st.text).rect.into());
+        st.rects.push(ui.add_enabled(false, button("못 누름")).rect.into());
+        st.rects.push(ui.allocate_exact_size(egui::vec2(60.0, 20.0), egui::Sense::hover()).1.rect.into());
+    };
+    s.frame(&mut st, f);
+    let spots: Vec<Pos2> = st.rects.iter().map(|r| r.center()).collect();
+    let want = [PointingHand, PointingHand, PointingHand, Default, Text, Default, Default];
+    let names = ["button", "list row", "hand-made click area", "drag area", "text field", "disabled button", "hover only"];
+    for ((at, want), name) in spots.into_iter().zip(want).zip(names) {
+        s.hover(at);
+        s.frame(&mut st, f);
+        let got = s.frame(&mut st, f);
+        assert_eq!(got, want, "{name}");
+    }
 }
