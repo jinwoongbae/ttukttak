@@ -92,15 +92,25 @@ pub fn close_mark(p: &egui::Painter, centre: egui::Pos2, arm: f32, width: f32, c
     p.line_segment([centre + egui::vec2(-arm, arm), centre + egui::vec2(arm, -arm)], k);
 }
 
+/// The fill of a part under the hand: `hover` when pointed at, a little
+/// deeper while held down, else `rest`.
+pub fn hand_fill(resp: &egui::Response, rest: Color32, hover: Color32) -> Color32 {
+    if resp.is_pointer_button_down_on() {
+        theme::pressed(hover)
+    } else if resp.hovered() {
+        hover
+    } else {
+        rest
+    }
+}
+
 /// The close button of a window, panel or popup: an ✕ in a control-sized
 /// square that lights under the pointer.
 pub fn close_button(ui: &mut egui::Ui, tip: &str) -> egui::Response {
     let size = theme::height::CONTROL;
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::click());
     let p = ui.painter();
-    if resp.hovered() {
-        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
-    }
+    p.rect_filled(rect, theme::radius::BUTTON, hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
     close_mark(p, rect.center(), (size * 0.21).round(), 1.5, if resp.hovered() { Color32::WHITE } else { theme::TEXT_DIM });
     resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
 }
@@ -163,10 +173,8 @@ pub fn tool_toggle(ui: &mut egui::Ui, icon: impl Paint, label: &str, on: bool, t
     if on {
         p.rect_filled(rect, 6.0, a.dim);
         p.rect_stroke(rect, 6.0, Stroke::new(1.0, a.main), StrokeKind::Inside);
-    } else if resp.is_pointer_button_down_on() {
-        p.rect_filled(rect, 6.0, a.dim);
-    } else if resp.hovered() {
-        p.rect_filled(rect, 6.0, theme::HOVER);
+    } else {
+        p.rect_filled(rect, 6.0, hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
     }
     let col = if on { Color32::WHITE } else if resp.hovered() { Color32::from_rgb(240, 244, 250) } else { theme::TEXT };
     let ir = Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 19.0), egui::vec2(24.0, 24.0));
@@ -184,10 +192,10 @@ pub fn small_frame(ui: &egui::Ui, rect: Rect, resp: &egui::Response, on: bool) {
     let a = accent(ui);
     let p = ui.painter();
     if on {
-        p.rect_filled(rect, theme::radius::BUTTON, a.dim);
+        p.rect_filled(rect, theme::radius::BUTTON, hand_fill(resp, a.dim, a.dim));
         p.rect_stroke(rect, theme::radius::BUTTON, Stroke::new(1.0, a.main), StrokeKind::Inside);
-    } else if resp.hovered() {
-        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
+    } else {
+        p.rect_filled(rect, theme::radius::BUTTON, hand_fill(resp, Color32::TRANSPARENT, theme::HOVER));
     }
 }
 
@@ -331,7 +339,7 @@ pub fn icon_text_button(ui: &mut egui::Ui, icon: impl Paint, label: &str, tip: &
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let hot = resp.hovered();
     let p = ui.painter();
-    p.rect(rect, theme::radius::BUTTON, if hot { theme::HOVER_STRONG } else { theme::WIDGET }, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
+    p.rect(rect, theme::radius::BUTTON, hand_fill(&resp, theme::WIDGET, theme::HOVER_STRONG), Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
     let col = if hot { Color32::WHITE } else { theme::TEXT };
     let ir = Rect::from_center_size(egui::pos2(rect.left() + pad + ICON / 2.0, rect.center().y), egui::vec2(ICON, ICON));
     icon.paint(p, ir, col, accent(ui).main);
@@ -352,9 +360,9 @@ pub fn toggle_chip(ui: &mut egui::Ui, on: &mut bool, label: &str, tip: &str) -> 
     let a = accent(ui);
     let hot = resp.hovered();
     let (fill, edge, col) = if *on {
-        (a.dim, a.main, Color32::WHITE)
+        (hand_fill(&resp, a.dim, a.dim), a.main, Color32::WHITE)
     } else {
-        (if hot { theme::HOVER } else { Color32::TRANSPARENT }, if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { theme::TEXT } else { theme::TEXT_DIM })
+        (hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER), if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { theme::TEXT } else { theme::TEXT_DIM })
     };
     let p = ui.painter();
     p.rect(rect, rect.height() / 2.0, fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
@@ -383,9 +391,7 @@ pub fn fold(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, title
     }
     let hot = resp.hovered();
     let p = ui.painter();
-    if hot {
-        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
-    }
+    p.rect_filled(rect, theme::radius::BUTTON, hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
     let col = if hot { Color32::WHITE } else { theme::TEXT };
     let c = egui::pos2(rect.left() + 8.0, rect.center().y);
     let pts = if is_open { vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(4.0, -2.0), c + egui::vec2(0.0, 3.0)] } else { vec![c + egui::vec2(-2.0, -4.0), c + egui::vec2(3.0, 0.0), c + egui::vec2(-2.0, 4.0)] };
@@ -488,10 +494,9 @@ pub const ROW_INSET: f32 = 10.0;
 /// response.
 pub fn list_row(ui: &mut egui::Ui, width: f32, height: f32, selected: bool) -> (Rect, egui::Response) {
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
-    let fill = if selected { Some(accent(ui).dim) } else if resp.hovered() { Some(theme::HOVER) } else { None };
-    if let Some(f) = fill {
-        ui.painter().rect_filled(rect, theme::radius::CARD, f);
-    }
+    let a = accent(ui).dim;
+    let fill = if selected { hand_fill(&resp, a, a) } else { hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER) };
+    ui.painter().rect_filled(rect, theme::radius::CARD, fill);
     (rect, resp)
 }
 
@@ -507,7 +512,11 @@ pub fn row_text(p: &egui::Painter, rect: Rect, left: f32, text: &str, color: Col
 pub fn card(ui: &mut egui::Ui, size: egui::Vec2, selected: bool) -> (Rect, egui::Response) {
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let a = accent(ui);
-    let (fill, line) = if selected { (a.dim, a.main) } else if resp.hovered() { (theme::HOVER, theme::BORDER_STRONG) } else { (theme::SURFACE, theme::BORDER) };
+    let (fill, line) = if selected {
+        (hand_fill(&resp, a.dim, a.dim), a.main)
+    } else {
+        (hand_fill(&resp, theme::SURFACE, theme::HOVER), if resp.hovered() { theme::BORDER_STRONG } else { theme::BORDER })
+    };
     ui.painter().rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
     (rect, resp.on_hover_cursor(egui::CursorIcon::PointingHand))
 }
@@ -561,7 +570,7 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
         let words = Rect::from_x_y_ranges(r.x_range(), words_top..=r.bottom() - 1.0);
         if resp.hovered() && !on {
             let half = r.bottom() - 3.0 - words.center().y;
-            p.rect_filled(Rect::from_x_y_ranges(r.x_range().shrink(2.0), words.center().y - half..=words.center().y + half), theme::radius::BUTTON, theme::HOVER);
+            p.rect_filled(Rect::from_x_y_ranges(r.x_range().shrink(2.0), words.center().y - half..=words.center().y + half), theme::radius::BUTTON, hand_fill(&resp, theme::HOVER, theme::HOVER));
         }
         let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
         text_centered(&p, words, label, egui::FontId::proportional(theme::size::BODY), col);
@@ -622,12 +631,12 @@ fn joined<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: &[(T, &
         let mut resp = ui.interact(r, id.with(("segment", i)), sense);
         let inner = r.shrink(2.0);
         if on {
-            p.rect_filled(inner, theme::radius::BUTTON, if disabled.is_some() { theme::HOVER } else { a.dim });
+            p.rect_filled(inner, theme::radius::BUTTON, if disabled.is_some() { theme::HOVER } else { hand_fill(&resp, a.dim, a.dim) });
             if disabled.is_none() {
                 p.rect_stroke(inner, theme::radius::BUTTON, Stroke::new(1.0, a.main), StrokeKind::Inside);
             }
         } else if resp.hovered() && disabled.is_none() {
-            p.rect_filled(inner, theme::radius::BUTTON, theme::HOVER);
+            p.rect_filled(inner, theme::radius::BUTTON, hand_fill(&resp, theme::HOVER, theme::HOVER));
         } else if i > 0 && cur != Some(items[i - 1].0) {
             p.vline(r.left(), r.shrink2(egui::vec2(0.0, 7.0)).y_range(), Stroke::new(1.0, theme::BORDER));
         }

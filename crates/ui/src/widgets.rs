@@ -323,7 +323,7 @@ impl<N: egui::emath::Numeric> egui::Widget for Number<'_, N> {
         }
         let hot = on && r.hovered();
         let p = ui.painter();
-        let fill = if !on { theme::SUNKEN } else if hot { theme::HOVER_STRONG } else { theme::WIDGET };
+        let fill = if !on { theme::SUNKEN } else { crate::controls::hand_fill(&r, theme::WIDGET, theme::HOVER_STRONG) };
         p.rect(rect, theme::radius::BUTTON, fill, Stroke::new(1.0, if hot { theme::BORDER_STRONG } else { theme::BORDER }), egui::StrokeKind::Inside);
         crate::controls::text_centered(p, rect, &label, font, if on { theme::TEXT } else { theme::TEXT_OFF });
         if hot {

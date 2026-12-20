@@ -50,6 +50,9 @@ pub fn swatch_tile(ui: &mut egui::Ui, c: (u8, u8, u8), size: egui::Vec2, selecte
     let p = ui.painter();
     p.rect_filled(r, 3.0, Color32::from_rgb(c.0, c.1, c.2));
     p.rect_stroke(r, 3.0, Stroke::new(1.0, Color32::from_white_alpha(28)), egui::StrokeKind::Inside);
+    if resp.is_pointer_button_down_on() {
+        p.rect_filled(r, 3.0, theme::PRESS_SHADE);
+    }
     if selected || resp.hovered() {
         swatch_ring(p, r, if selected { accent(ui).main } else { Color32::WHITE });
     }
@@ -111,9 +114,7 @@ pub fn theme_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> O
 /// The "다른 색…" row: a small colour wheel and its words; true when clicked.
 pub fn more_row(ui: &mut egui::Ui, open: bool) -> bool {
     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(r, 4.0, theme::HOVER);
-    }
+    ui.painter().rect_filled(r, 4.0, crate::controls::hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
     let wc = egui::pos2(r.left() + 14.0, r.center().y);
     for k in 0..12 {
         let a0 = k as f32 / 12.0 * std::f32::consts::TAU;
@@ -315,6 +316,9 @@ pub fn color_well(ui: &mut egui::Ui, rgba: &mut [u8; 4], alpha: bool) -> egui::R
             checkers(p, rect.shrink(3.0));
         }
         p.rect_filled(rect.shrink(3.0), 3.0, Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]));
+        if resp.is_pointer_button_down_on() {
+            p.rect_filled(rect.shrink(3.0), 3.0, theme::PRESS_SHADE);
+        }
         let edge = if open { accent(ui).main } else if resp.hovered() { Color32::from_rgb(110, 118, 130) } else { Color32::from_rgb(72, 78, 88) };
         p.rect_stroke(rect, 5.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
     }

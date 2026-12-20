@@ -26,6 +26,15 @@ pub const HOVER: Color32 = Color32::from_rgb(52, 57, 65);
 pub const RAISED: Color32 = Color32::from_rgb(50, 55, 63);
 /// Under the pointer, stronger (egui widgets).
 pub const HOVER_STRONG: Color32 = Color32::from_rgb(56, 61, 70);
+
+/// What a part looks like while held down: its pointed-at colour, a
+/// little deeper. Every part that can be pressed uses this.
+pub fn pressed(hover: Color32) -> Color32 {
+    hover.lerp_to_gamma(Color32::BLACK, 0.22)
+}
+
+/// Over a picture-like part (a colour tile) while held down.
+pub const PRESS_SHADE: Color32 = Color32::from_black_alpha(60);
 /// A border that has to show: around the open tab, a hovered field.
 pub const BORDER_STRONG: Color32 = Color32::from_rgb(72, 78, 88);
 
@@ -196,8 +205,9 @@ pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>
     v.widgets.hovered.bg_fill = HOVER_STRONG;
     v.widgets.hovered.weak_bg_fill = HOVER_STRONG;
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, BORDER_STRONG);
-    v.widgets.active.bg_fill = accent.dim;
-    v.widgets.active.weak_bg_fill = accent.dim;
+    v.widgets.active.bg_fill = pressed(HOVER_STRONG);
+    v.widgets.active.weak_bg_fill = pressed(HOVER_STRONG);
+    v.widgets.active.bg_stroke = Stroke::new(1.0, BORDER_STRONG);
     v.widgets.open.weak_bg_fill = HOVER_STRONG;
     steady_widgets(&mut v);
     ctx.set_theme(egui::Theme::Dark);

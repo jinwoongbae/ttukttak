@@ -98,7 +98,8 @@ fn tab(ui: &mut egui::Ui, i: usize, t: &Tab, active: bool) -> (Rect, bool, Optio
         p.rect_filled(rect, radius::WINDOW, theme::RAISED);
         p.rect_stroke(rect, radius::WINDOW, Stroke::new(1.0, theme::BORDER_STRONG), egui::StrokeKind::Inside);
     } else if hovered {
-        p.rect_filled(rect, radius::WINDOW, theme::SURFACE);
+        let fill = if resp.is_pointer_button_down_on() { theme::pressed(theme::SURFACE) } else { theme::SURFACE };
+        p.rect_filled(rect, radius::WINDOW, fill);
     }
     let faded = if active || hovered { 1.0 } else { 0.7 };
     let badge = paint_badge(p, rect, &t.badge, faded);
@@ -116,7 +117,7 @@ fn tab(ui: &mut egui::Ui, i: usize, t: &Tab, active: bool) -> (Rect, bool, Optio
         p.circle_filled(x_rect.center(), 3.5, a.main);
     } else if active || hovered || x_resp.hovered() {
         if x_resp.hovered() {
-            p.circle_filled(x_rect.center(), 9.0, theme::BORDER_STRONG);
+            p.circle_filled(x_rect.center(), 9.0, crate::controls::hand_fill(&x_resp, theme::BORDER_STRONG, theme::BORDER_STRONG));
         }
         crate::controls::close_mark(p, x_rect.center(), 3.5, 1.3, if x_resp.hovered() { Color32::WHITE } else { theme::TEXT_DIM });
     }
@@ -172,12 +173,11 @@ fn dividers(ui: &egui::Ui, rects: &[Rect], active: usize, hov: Option<usize>) {
 
 /// The new-tab button, as tall as the tabs; true when clicked.
 fn new_button(ui: &mut egui::Ui, tip: &str) -> bool {
-    let a = accent(ui);
     let (outer, resp) = ui.allocate_exact_size(egui::vec2(TAB_H, TAB_H), Sense::click());
     let r = outer.shrink2(egui::vec2(3.0, 4.0));
     let p = ui.painter();
     let (fill, line, plus) = if resp.is_pointer_button_down_on() {
-        (a.dim, a.main, Color32::WHITE)
+        (theme::pressed(theme::RAISED), theme::BORDER_STRONG, Color32::WHITE)
     } else if resp.hovered() {
         (theme::RAISED, theme::BORDER_STRONG, Color32::WHITE)
     } else {

@@ -1,6 +1,6 @@
 //! Every shared part that can be pressed answers the hand the same way:
 //! pointed at, it looks different and shows the pointing hand; held down,
-//! it reports nothing yet; let go, it reports the press; switched off, it
+//! it turns a little deeper and reports nothing yet; let go, it reports the press; switched off, it
 //! does none of that. One table, the same four checks for each.
 
 #![allow(clippy::disallowed_methods)]
@@ -172,7 +172,6 @@ fn every_shared_part_answers_the_hand_the_same_way() {
     let held = vec![vec![moved()], vec![moved()], vec![button(true)], vec![]];
     let click = vec![vec![moved()], vec![moved()], vec![button(true)], vec![button(false)], vec![]];
     let mut wrong = Vec::new();
-    let mut no_press_look = Vec::new();
     for (name, part) in parts() {
         let (r0, _) = run(part, true, &rest);
         let (h, _) = run(part, true, &hover);
@@ -188,7 +187,7 @@ fn every_shared_part_answers_the_hand_the_same_way() {
             wrong.push(format!("{name}: reports a press while still held"));
         }
         if d.look == h.look {
-            no_press_look.push(name);
+            wrong.push(format!("{name}: looks the same while held down as when pointed at"));
         }
         if !c.acted {
             wrong.push(format!("{name}: a press was not reported"));
@@ -206,6 +205,5 @@ fn every_shared_part_answers_the_hand_the_same_way() {
             wrong.push(format!("{name}: switched off, a press still went through"));
         }
     }
-    eprintln!("no look of its own while held down: {no_press_look:?}");
     assert!(wrong.is_empty(), "\n{}", wrong.join("\n"));
 }

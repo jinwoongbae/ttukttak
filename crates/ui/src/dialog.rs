@@ -81,8 +81,8 @@ impl egui::Widget for DialogButton {
         let down = on && resp.is_pointer_button_down_on();
         let (fill, line, text) = match (self.primary, on) {
             (_, false) => (theme::WIDGET, theme::BORDER, theme::TEXT_OFF),
-            (true, _) => (if down { a.dim.gamma_multiply(0.85) } else if hot { a.dim.lerp_to_gamma(a.main, 0.18) } else { a.dim }, a.main, Color32::WHITE),
-            (false, _) => (if down { theme::HOVER } else if hot { theme::HOVER_STRONG } else { theme::WIDGET }, if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { Color32::WHITE } else { theme::TEXT }),
+            (true, _) => (if down { theme::pressed(a.dim.lerp_to_gamma(a.main, 0.18)) } else if hot { a.dim.lerp_to_gamma(a.main, 0.18) } else { a.dim }, a.main, Color32::WHITE),
+            (false, _) => (if down { theme::pressed(theme::HOVER_STRONG) } else if hot { theme::HOVER_STRONG } else { theme::WIDGET }, if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { Color32::WHITE } else { theme::TEXT }),
         };
         let p = ui.painter();
         p.rect(rect, radius::BUTTON, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
