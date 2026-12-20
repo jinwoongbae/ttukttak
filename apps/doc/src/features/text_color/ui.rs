@@ -49,7 +49,7 @@ pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recen
     }
     let mut chosen: Option<Option<Color>> = None;
     let cur = current.map(|c| (c.0, c.1, c.2));
-    egui::Popup::from_toggle_button_response(&arrow_resp).id(id.with("pop")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    ttukttak_ui::widgets::drop_down(&arrow_resp).id(id.with("pop")).show(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(4.0, 4.0);
         let sz = 18.0;
         ui.set_width(10.0 * sz + 9.0 * 4.0);

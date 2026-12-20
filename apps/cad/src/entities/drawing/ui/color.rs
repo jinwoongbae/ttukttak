@@ -17,7 +17,7 @@ pub fn swatch(ui: &mut egui::Ui, c: Color) -> egui::Response {
 pub fn color_button(ui: &mut egui::Ui, c: Color, _small: bool) -> Option<Color> {
     let resp = swatch(ui, c).on_hover_text("색상 바꾸기");
     let mut picked = None;
-    egui::Popup::from_toggle_button_response(&resp).show(|ui| {
+    ttukttak_ui::widgets::drop_down(&resp).show(|ui| {
         ttukttak_ui::text::hint(ui, "표준 색상");
         ui.horizontal(|ui| {
             for (i, name) in STD_COLORS {

@@ -339,3 +339,35 @@ fn a_zoom_bar_reports_its_ends() {
     assert_eq!(st.got, vec![Zoom::Out, Zoom::In]);
     assert_eq!(st.v, 100.0, "the buttons leave the value to the program");
 }
+
+#[derive(Default)]
+struct DropSt {
+    button: Rect,
+    list: Option<Rect>,
+}
+
+/// A drop-down list: a press opens it under the button, a click inside
+/// leaves it open, a click outside shuts it.
+#[test]
+fn a_drop_down_list_opens_and_shuts_on_outside_clicks() {
+    let mut s = Sim::new();
+    let mut st = DropSt::default();
+    let f: fn(&mut egui::Ui, &mut DropSt) = |ui, st| {
+        let b = ui.add(crate::widgets::button("목록"));
+        st.button = b.rect.into();
+        st.list = crate::widgets::drop_down(&b).show(|ui| {
+            ui.label("안쪽");
+            ui.allocate_space(egui::vec2(120.0, 60.0));
+            Rect(ui.min_rect())
+        });
+    };
+    s.frame(&mut st, f);
+    assert!(st.list.is_none(), "shut to begin with");
+    s.click(st.button.center(), &mut st, f);
+    let list = st.list.expect("open after a press").0;
+    assert!(list.top() >= st.button.0.bottom() - 1.0 && (list.left() - st.button.0.left()).abs() < 12.0, "under the button's left edge: {list:?} vs {:?}", st.button.0);
+    s.click(list.center(), &mut st, f);
+    assert!(st.list.is_some(), "a click inside leaves it open");
+    s.click(egui::pos2(700.0, 500.0), &mut st, f);
+    assert!(st.list.is_none(), "a click outside shuts it");
+}

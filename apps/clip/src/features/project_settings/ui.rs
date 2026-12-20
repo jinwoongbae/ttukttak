@@ -96,8 +96,7 @@ fn info_tiles(ui: &mut egui::Ui, items: &[(&str, String)]) {
                 let (rect, _) = ui.allocate_exact_size(vec2(w, 48.0), Sense::hover());
                 let pt = ui.painter();
                 ttukttak_ui::controls::card_ground(pt, rect, false);
-                pt.text(egui::pos2(rect.left() + 10.0, rect.top() + 17.0), egui::Align2::LEFT_CENTER, v, egui::FontId::proportional(14.5), theme::TEXT);
-                pt.text(egui::pos2(rect.left() + 10.0, rect.bottom() - 12.0), egui::Align2::LEFT_CENTER, *k, egui::FontId::proportional(11.0), theme::TEXT_DIM);
+                ttukttak_ui::controls::title_and_hint(pt, rect, rect.left() + 10.0, (v, 14.5, theme::TEXT), (k, 11.0, theme::TEXT_DIM));
             }
         });
         ui.add_space(gap - ui.spacing().item_spacing.y);
@@ -147,8 +146,7 @@ fn shape_cards(ui: &mut egui::Ui, p: &mut Project) {
             let icon = Rect::from_center_size(egui::pos2(rect.left() + 26.0, rect.center().y), vec2(a as f32 * k, b as f32 * k));
             pt.rect_stroke(icon, 2.0, Stroke::new(1.5, if on { Color32::WHITE } else { theme::TEXT }), egui::StrokeKind::Middle);
             let tx = rect.left() + 50.0;
-            pt.text(egui::pos2(tx, rect.center().y - 9.0), egui::Align2::LEFT_CENTER, s.label(), egui::FontId::proportional(13.0), if on { Color32::WHITE } else { theme::TEXT });
-            pt.text(egui::pos2(tx, rect.center().y + 10.0), egui::Align2::LEFT_CENTER, s.hint(), egui::FontId::proportional(10.5), theme::TEXT_DIM);
+            ttukttak_ui::controls::title_and_hint(pt, rect, tx, (s.label(), 13.0, if on { Color32::WHITE } else { theme::TEXT }), (s.hint(), 10.5, theme::TEXT_DIM));
             let (sw, sh) = s.size(short);
             if r.on_hover_text(format!("{sw}×{sh}")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                 (p.width, p.height) = (sw, sh);

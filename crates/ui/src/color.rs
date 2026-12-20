@@ -321,7 +321,7 @@ pub fn color_well(ui: &mut egui::Ui, rgba: &mut [u8; 4], alpha: bool) -> egui::R
     resp = resp.on_hover_text(format!("#{:02X}{:02X}{:02X}{}\n눌러서 색 고르기", rgba[0], rgba[1], rgba[2], if alpha && rgba[3] < 255 { format!(" · 불투명도 {}%", (rgba[3] as u32 * 100 + 127) / 255) } else { String::new() }));
     let cur = (rgba[0], rgba[1], rgba[2]);
     let mut changed = false;
-    egui::Popup::from_toggle_button_response(&resp).id(pop).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    crate::widgets::drop_down(&resp).id(pop).show(|ui| {
         ui.spacing_mut().item_spacing = egui::vec2(GAP, GAP);
         ui.set_width(PALETTE_W);
         ui.set_max_width(PALETTE_W);

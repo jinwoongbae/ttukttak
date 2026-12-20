@@ -109,7 +109,7 @@ fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
     let label = format!("{}  ▾", font.label());
     let resp = ui.add(button(label).truncate().min_size(vec2(170.0, 0.0))).on_hover_text("이 글자 클립의 글꼴 (컴퓨터에 설치된 글꼴도 고를 수 있습니다)");
     let search_id = ui.make_persistent_id("font-search");
-    egui::Popup::from_toggle_button_response(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+    ttukttak_ui::widgets::drop_down(&resp).show(|ui| {
         ui.set_width(280.0);
         let mut q: String = ui.data(|d| d.get_temp(search_id)).unwrap_or_default();
         let r = ttukttak_ui::controls::search_field(ui, &mut q, "글꼴 찾기", f32::INFINITY);

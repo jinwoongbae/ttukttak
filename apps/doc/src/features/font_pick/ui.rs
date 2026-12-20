@@ -159,7 +159,7 @@ impl FontPicker {
         let c = pos2(rect.right() - 11.0, rect.center().y);
         ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)], theme::TEXT_DIM, Stroke::NONE));
         let resp = resp.on_hover_text("글꼴");
-        egui::Popup::from_toggle_button_response(&resp).id(egui::Id::new("font-menu")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("font-menu")).show(|ui| {
             ui.set_width(260.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             let w = ui.available_width();

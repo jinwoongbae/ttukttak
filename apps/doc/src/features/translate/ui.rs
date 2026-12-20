@@ -556,7 +556,7 @@ fn working(ui: &mut egui::Ui, job: &api::Job, close: &mut bool) {
         let part = if job.total > 1 { format!(" ({n}/{} 묶음)", job.total) } else { String::new() };
         ui.label(egui::RichText::new(format!("번역하는 중…{part}")).color(theme::TEXT));
     });
-    ui.add(egui::ProgressBar::new(n as f32 / job.total.max(1) as f32));
+    ttukttak_ui::controls::progress(ui, n as f32 / job.total.max(1) as f32, None);
     ui.add_space(10.0);
     ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 30.0), egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui.add(ttukttak_ui::dialog::button("그만두기")).clicked() {

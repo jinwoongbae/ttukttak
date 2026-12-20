@@ -94,7 +94,7 @@ pub fn linetype_button(ui: &mut egui::Ui, doc: &crate::entities::drawing::model:
     let name = if crate::entities::drawing::linetype::is_continuous(current) { "Continuous" } else { current };
     let resp = resp.on_hover_text(format!("선 종류: {} (눌러서 바꾸기)", linetype_label(name)));
     let mut picked = None;
-    egui::Popup::from_toggle_button_response(&resp).show(|ui| {
+    ttukttak_ui::widgets::drop_down(&resp).show(|ui| {
         ui.set_min_width(200.0);
         picked = linetype_list(ui, doc, Some(name), false);
         if picked.is_some() {

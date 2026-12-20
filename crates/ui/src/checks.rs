@@ -185,10 +185,11 @@ fn shared_widgets_centre_their_words() {
         ui.add(button("열기").shortcut_text("Ctrl+O").fill(theme::WIDGET));
         let mut v = 1080.0;
         ui.add(crate::widgets::number(&mut v).unit(" px"));
+        crate::controls::progress(ui, 0.4, None);
     });
     let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
     let all = texts(&shapes);
-    assert_eq!(all.len(), 12, "every widget drew its words: {all:?}");
+    assert_eq!(all.len(), 13, "every widget drew its words: {all:?}");
     for (t, top, bottom) in all {
         if t == "파일" {
             continue; // a menu title has no frame until hovered
@@ -220,4 +221,20 @@ fn scroll_bars_keep_clear_of_what_scrolls() {
     assert!(row.right() <= room + 0.5, "row ends at {} past the scrolled room {room}", row.right());
     let bar_left = shapes.iter().filter_map(|s| if let Shape::Rect(r) = s { (r.rect.width() <= 10.0 && r.rect.height() > 10.0).then_some(r.rect.left()) } else { None }).fold(f32::INFINITY, f32::min);
     assert!(bar_left >= row.right(), "bar at {bar_left} lies over the row ending at {}", row.right());
+}
+
+/// A card's title and hint sit as a pair in the middle of their room, at
+/// every card height, the title above.
+#[test]
+fn a_cards_title_and_hint_sit_in_the_middle() {
+    for h in [40.0, 48.0, 62.0, 80.0] {
+        let room = Rect::from_min_size(egui::pos2(10.0, 10.0), egui::vec2(200.0, h));
+        let shapes = draw(|ui| {
+            crate::controls::title_and_hint(ui.painter(), room, 20.0, ("1080p 가로", 13.0, theme::TEXT), ("유튜브 · 16:9", 10.5, theme::TEXT_DIM));
+        });
+        let t = texts(&shapes);
+        assert_eq!(t.len(), 2, "two lines: {t:?}");
+        assert!(t[0].2 < t[1].1, "title above the hint: {t:?}");
+        centred(&format!("pair at {h}"), (t[0].1, t[1].2), room.top(), room.bottom(), 0.6);
+    }
 }

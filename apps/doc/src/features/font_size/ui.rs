@@ -59,7 +59,7 @@ impl SizeBox {
             }
         }
         let arrow_resp = arrow_resp.on_hover_text("글자 크기 목록");
-        egui::Popup::from_toggle_button_response(&arrow_resp).id(egui::Id::new("size-list")).align(egui::RectAlign::BOTTOM_START).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&arrow_resp).id(egui::Id::new("size-list")).show(|ui| {
             ui.set_width(w - 8.0);
             ui.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {

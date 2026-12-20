@@ -62,10 +62,10 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
                 let badge = Rect::from_min_size(r.min + egui::vec2(16.0, 16.0), egui::vec2(40.0, 40.0));
                 p.rect_filled(badge, 9.0, col);
                 ttukttak_ui::controls::text_centered(p, badge, letter, egui::FontId::proportional(22.0), Color32::WHITE);
-                p.text(egui::pos2(badge.right() + 12.0, badge.top() + 3.0), egui::Align2::LEFT_TOP, title, egui::FontId::proportional(16.0), Color32::WHITE);
-                p.text(egui::pos2(badge.right() + 12.0, badge.bottom() - 2.0), egui::Align2::LEFT_BOTTOM, ext, egui::FontId::proportional(13.0), theme::TEXT_DIM);
-                p.text(egui::pos2(r.left() + 16.0, r.bottom() - 40.0), egui::Align2::LEFT_CENTER, "여는 프로그램", egui::FontId::proportional(11.0), theme::TEXT_DIM);
-                p.text(egui::pos2(r.left() + 16.0, r.bottom() - 22.0), egui::Align2::LEFT_CENTER, note, egui::FontId::proportional(12.0), theme::TEXT);
+                use ttukttak_ui::controls::title_and_hint;
+                title_and_hint(p, badge, badge.right() + 12.0, (title, 16.0, Color32::WHITE), (ext, 13.0, theme::TEXT_DIM));
+                let below = Rect::from_x_y_ranges(r.x_range(), badge.bottom()..=r.bottom());
+                title_and_hint(p, below, r.left() + 16.0, ("여는 프로그램", 11.0, theme::TEXT_DIM), (note, 12.0, theme::TEXT));
                 if chosen {
                     p.text(egui::pos2(r.right() - 14.0, r.top() + 14.0), egui::Align2::RIGHT_TOP, tag, egui::FontId::proportional(10.5), theme::ACCENT);
                 }

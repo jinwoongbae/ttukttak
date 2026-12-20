@@ -27,7 +27,7 @@ impl App {
                         self.open_dialog();
                     }
                     let resp = tool_button(ui, Icon::Recent, "최근", "최근에 연 문서");
-                    egui::Popup::from_toggle_button_response(&resp).id(egui::Id::new("recent-files")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                    ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("recent-files")).show(|ui| {
                         ui.set_min_width(320.0);
                         if let Some(p) = crate::features::recent_files::ui::list(ui, &self.recent) {
                             self.open(p);
@@ -247,7 +247,7 @@ impl App {
 
     pub(super) fn insert_group(&mut self, ui: &mut egui::Ui) {
         let resp = tool_button(ui, Icon::Table, "표", "표 만들기와 고치기");
-        egui::Popup::from_toggle_button_response(&resp).id(egui::Id::new("table-menu")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("table-menu")).show(|ui| {
             match self.table.menu(ui, &mut self.ed) {
                 Some(crate::features::table::ui::Done::Made) => self.after_edit(),
                 Some(crate::features::table::ui::Done::Changed) => self.scroll_to_caret = true,
@@ -264,7 +264,7 @@ impl App {
             self.page_break();
         }
         let resp = tool_button(ui, Icon::Symbol, "기호", "특수 문자: 기호, 원 숫자, 단위 넣기");
-        egui::Popup::from_toggle_button_response(&resp).id(egui::Id::new("symbols")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("symbols")).show(|ui| {
             if let Some(t) = self.symbols.panel(ui) {
                 self.ed.insert(&t);
                 self.after_edit();
@@ -272,7 +272,7 @@ impl App {
             }
         });
         let resp = tool_button(ui, Icon::Date, "날짜", "오늘 날짜·지금 시각 넣기");
-        egui::Popup::from_toggle_button_response(&resp).id(egui::Id::new("dates")).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("dates")).show(|ui| {
             if let Some(t) = date_panel(ui) {
                 self.ed.insert(&t);
                 self.after_edit();

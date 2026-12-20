@@ -101,7 +101,7 @@ impl Dialog {
                     let f = job.fraction();
                     let el = job.started.elapsed().as_secs_f64();
                     let left = if f > 0.02 { format!(" · 남은 시간 약 {}", timecode::short(el / f as f64 - el)) } else { String::new() };
-                    ui.add(egui::ProgressBar::new(f).show_percentage().desired_width(ui.available_width()));
+                    ttukttak_ui::controls::progress(ui, f, None);
                     ui.label(RichText::new(format!("{} / {} 프레임{left}", job.done.load(std::sync::atomic::Ordering::Relaxed), job.total)).small());
                     match job.finished() {
                         Some(Ok(())) => {

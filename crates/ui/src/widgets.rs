@@ -332,3 +332,31 @@ impl<N: egui::emath::Numeric> egui::Widget for Number<'_, N> {
         r
     }
 }
+
+/// The list that drops down under a button: `drop_down(&resp).show(|ui| ..)`.
+/// It opens and shuts as the button is pressed, sits under its left edge,
+/// and stays open until a click outside it (call `ui.close()` after a pick).
+pub fn drop_down(button: &Response) -> DropDown<'_> {
+    DropDown { button, id: None }
+}
+
+pub struct DropDown<'a> {
+    button: &'a Response,
+    id: Option<egui::Id>,
+}
+
+impl DropDown<'_> {
+    /// A fixed name, for opening it from elsewhere.
+    pub fn id(mut self, id: egui::Id) -> Self {
+        self.id = Some(id);
+        self
+    }
+
+    pub fn show<R>(self, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+        let mut pop = egui::Popup::from_toggle_button_response(self.button).align(egui::RectAlign::BOTTOM_START).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+        if let Some(id) = self.id {
+            pop = pop.id(id);
+        }
+        pop.show(add).map(|r| r.inner)
+    }
+}

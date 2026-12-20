@@ -31,6 +31,22 @@ pub fn text_left(p: &egui::Painter, rect: Rect, left: f32, text: &str, font: egu
     p.galley(snap(p, egui::pos2(left, rect.center().y - (top + bottom) / 2.0)), g, color);
 }
 
+/// One line of a [`title_and_hint`]: its words, size and colour.
+pub type Line<'a> = (&'a str, f32, Color32);
+
+/// A card's two lines: a title over a quieter hint, left at `left`, the
+/// pair (by their ink, `space::S` apart) in the middle of `rect`'s height.
+pub fn title_and_hint(p: &egui::Painter, rect: Rect, left: f32, title: Line, hint: Line) {
+    let lay = |(t, size, col): Line| p.layout_no_wrap(t.to_string(), egui::FontId::proportional(size), col);
+    let (gt, gh) = (lay(title), lay(hint));
+    let ((tt, tb), (ht, hb)) = (ink_span(&gt), ink_span(&gh));
+    let gap = theme::space::S + 1.0;
+    let total = (tb - tt) + gap + (hb - ht);
+    let top = rect.center().y - total / 2.0;
+    p.galley(snap(p, egui::pos2(left, top - tt)), gt, title.2);
+    p.galley(snap(p, egui::pos2(left, top + (tb - tt) + gap - ht)), gh, hint.2);
+}
+
 /// Letters whose tails hang below the line; their tails are left out when
 /// centring, so "1080p" sits like "1080".
 const TAILS: &str = "gjpqy,;()[]{}|/_";
@@ -270,6 +286,30 @@ pub fn zoom_bar(ui: &mut egui::Ui, value: &mut f32, range: std::ops::RangeInclus
         asked
     })
     .inner
+}
+
+/// How far a long job has got, `fraction` 0..=1, across the room there is:
+/// a rounded track filled in the program's accent, with the percent (or
+/// `words`, when given) in the middle.
+pub fn progress(ui: &mut egui::Ui, fraction: f32, words: Option<&str>) -> egui::Response {
+    let f = fraction.clamp(0.0, 1.0);
+    let size = egui::vec2(ui.available_width(), 20.0);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::hover());
+    let p = ui.painter();
+    let r = theme::radius::BUTTON;
+    p.rect_filled(rect, r, theme::SUNKEN);
+    if f > 0.0 {
+        let mut fill = rect;
+        fill.set_width((rect.width() * f).max(r as f32 * 2.0));
+        p.rect_filled(fill, r, accent(ui).dim);
+    }
+    p.rect_stroke(rect, r, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
+    let text = words.map(str::to_string).unwrap_or_else(|| format!("{:.0}%", f * 100.0));
+    text_centered(p, rect, &text, egui::FontId::proportional(theme::size::BUTTON), theme::TEXT);
+    if f < 1.0 {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    resp
 }
 
 /// The frame of the menu bar at the very top.
