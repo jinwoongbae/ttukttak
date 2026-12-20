@@ -58,6 +58,9 @@ pub struct Session {
     pub cursor: Option<DVec3>,
     /// Entity under the cursor (set by the viewport).
     pub hover: Option<usize>,
+    /// The drawing's bounds and the version they were found at: finding
+    /// them lays out every text, too slow to do on each frame.
+    bounds: std::cell::Cell<Option<(u64, Option<(DVec3, DVec3)>)>>,
     coalesce: Option<u64>,
     /// Set while a block is open in the block editor.
     pub block_edit: Option<BlockEdit>,
@@ -72,6 +75,18 @@ pub struct Session {
 pub type Commands = fn(&str) -> Option<Box<dyn Command>>;
 
 impl Session {
+    /// [`Document::bounds`], found again only after the drawing changed.
+    pub fn bounds(&self) -> Option<(DVec3, DVec3)> {
+        match self.bounds.get() {
+            Some((v, b)) if v == self.version => b,
+            _ => {
+                let b = self.doc.bounds();
+                self.bounds.set(Some((self.version, b)));
+                b
+            }
+        }
+    }
+
     pub fn new(commands: Commands) -> Self {
         let doc = Document::default();
         Session {
@@ -91,6 +106,7 @@ impl Session {
             normal: DVec3::Z,
             cursor: None,
             hover: None,
+            bounds: std::cell::Cell::new(None),
             coalesce: None,
             block_edit: None,
             model_cache: None,

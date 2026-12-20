@@ -21,6 +21,9 @@ pub struct GeomCache {
     pub drawn: Vec<Option<Vec<Vec<DVec3>>>>,
     /// Wipeouts and images: painted over everything drawn before them.
     pub covers: Vec<Option<Cover>>,
+    /// A box round each entity's lines, areas and faces, so picking can pass
+    /// over the ones nowhere near the pointer without looking at every line.
+    pub boxes: Vec<Option<(DVec3, DVec3)>>,
 }
 
 /// An area painted over what was drawn before it.
@@ -70,6 +73,29 @@ pub struct Part {
     pub layer: usize,
     pub color: crate::entities::drawing::model::EntColor,
     pub cover: Option<Cover>,
+}
+
+/// What an entity's box says about picking it at a point.
+pub enum Near {
+    /// Too far.
+    No,
+    /// So small on screen that the distance to its middle is near enough.
+    Roughly(f64),
+    /// Look at its lines.
+    Look,
+}
+
+/// The box round what picking looks at for one entity (see
+/// [`entity_distance`]): its lines and areas, a point, a solid's corners.
+fn around(g: &Geom, strips: &[Vec<DVec3>], regions: &[Vec<DVec3>]) -> Option<(DVec3, DVec3)> {
+    let extra: &[DVec3] = match g {
+        Geom::Point(p) => std::slice::from_ref(p),
+        Geom::Solid(sol) => &sol.mesh.pos,
+        _ => &[],
+    };
+    let mut pts = strips.iter().flatten().chain(regions.iter().flatten()).chain(extra).copied();
+    let first = pts.next()?;
+    Some(pts.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
 
 /// Lines, filled triangles and pick areas of one geometry.
@@ -132,6 +158,50 @@ fn dashed(strips: &[Vec<DVec3>], pattern: Option<&[f64]>, scale: f64) -> (Vec<Ve
 impl GeomCache {
     pub fn build(doc: &Document) -> Self {
         Self::build_for(doc, &doc.entities)
+    }
+
+    /// Entity `i`'s box as seen on screen: its middle and half-size.
+    /// `None` when part of it is behind the eye.
+    fn screen_box(&self, proj: &Projector, i: usize) -> Option<Option<(DVec2, DVec2)>> {
+        let Some(Some((lo, hi))) = self.boxes.get(i) else { return Some(None) };
+        // Seen straight on (no perspective) the box's shadow comes out of
+        // its middle and half-size directly, without the eight corners.
+        let m = proj.vp;
+        if m.x_axis.w == 0.0 && m.y_axis.w == 0.0 && m.z_axis.w == 0.0 && m.w_axis.w == 1.0 {
+            let (c, e) = ((*lo + *hi) * 0.5, (*hi - *lo) * 0.5);
+            let (rx, ry) = (m.row(0), m.row(1));
+            let mid = DVec2::new(rx.truncate().dot(c) + rx.w, ry.truncate().dot(c) + ry.w);
+            let half = DVec2::new(rx.truncate().abs().dot(e), ry.truncate().abs().dot(e));
+            let at = DVec2::new(proj.min.x + (mid.x + 1.0) * 0.5 * proj.size.x, proj.min.y + (1.0 - mid.y) * 0.5 * proj.size.y);
+            return Some(Some((at, half * 0.5 * proj.size)));
+        }
+        let (mut a, mut b) = (DVec2::splat(f64::INFINITY), DVec2::splat(f64::NEG_INFINITY));
+        for k in 0..8 {
+            let c = DVec3::new(if k & 1 == 0 { lo.x } else { hi.x }, if k & 2 == 0 { lo.y } else { hi.y }, if k & 4 == 0 { lo.z } else { hi.z });
+            let q = proj.to_screen(c)?;
+            a = a.min(q);
+            b = b.max(q);
+        }
+        Some(Some(((a + b) * 0.5, (b - a) * 0.5)))
+    }
+
+    /// How entity `i` stands to screen point `s` for picking within
+    /// `aperture`, judged by its box.
+    pub fn near(&self, proj: &Projector, i: usize, s: DVec2, aperture: f64) -> Near {
+        match self.screen_box(proj, i) {
+            Some(Some((at, half))) => {
+                let d = (s - at).abs() - half;
+                if d.x > aperture || d.y > aperture {
+                    Near::No
+                } else if half.max_element() < 1.0 {
+                    // Under a couple of pixels across (far out): its middle will do.
+                    Near::Roughly(s.distance(at))
+                } else {
+                    Near::Look
+                }
+            }
+            _ => Near::Look,
+        }
     }
 
     /// The cache for `ents`, drawn with `doc`'s layers and linetypes (the
@@ -202,6 +272,7 @@ impl GeomCache {
                     (s, Vec::new(), Vec::new(), geom::prims(g))
                 }
             };
+            c.boxes.push(around(&e.geom, &strips, &regions));
             c.drawn.push(any_dash.then_some(drawn));
             c.covers.push(cover(&e.geom));
             c.strips.push(strips);
@@ -371,7 +442,12 @@ pub fn pick(doc: &Document, cache: &GeomCache, proj: &Projector, s: DVec2, apert
         if !doc.is_visible(i) {
             continue;
         }
-        if let Some((d, _)) = entity_distance(doc, cache, proj, i, s)
+        let d = match cache.near(proj, i, s, aperture) {
+            Near::No => continue,
+            Near::Roughly(d) => Some(d),
+            Near::Look => entity_distance(doc, cache, proj, i, s).map(|(d, _)| d),
+        };
+        if let Some(d) = d
             && d <= aperture
             && best.is_none_or(|b| d <= b.0)
         {
@@ -503,7 +579,13 @@ pub struct Snap {
 pub fn snap(doc: &Document, cache: &GeomCache, proj: &Projector, s: DVec2, aperture: f64, base: Option<DVec3>) -> Option<Snap> {
     let mut cands: Vec<(f64, usize)> = (0..doc.entities.len())
         .filter(|&i| doc.is_visible(i))
-        .filter_map(|i| entity_distance(doc, cache, proj, i, s).filter(|(d, _)| *d <= aperture).map(|(d, _)| (d, i)))
+        .filter_map(|i| match cache.near(proj, i, s, aperture) {
+            Near::No => None,
+            Near::Roughly(d) => Some(d),
+            Near::Look => entity_distance(doc, cache, proj, i, s).map(|(d, _)| d),
+        }
+        .filter(|d| *d <= aperture)
+        .map(|d| (d, i)))
         .collect();
     cands.sort_by(|a, b| a.0.total_cmp(&b.0));
     cands.truncate(24);
@@ -645,5 +727,47 @@ fn endpoints(g: &Geom) -> Vec<DVec3> {
             v
         }
         _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entities::drawing::model::{EntColor, Entity, Text, TextStyle};
+    use crate::shared::lib::camera::{Camera, Projection, StdView};
+
+    /// Passing over entities by their boxes picks just what looking at every
+    /// entity does, seen from above and in perspective.
+    #[test]
+    fn boxes_pick_what_looking_at_everything_picks() {
+        let mut seed = 7u32;
+        let mut r = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as f64 / u32::MAX as f64
+        };
+        let mut doc = Document::default();
+        let st = TextStyle::default();
+        for k in 0..600 {
+            let p = DVec3::new(r() * 400.0, r() * 400.0, 0.0);
+            let g = match k % 3 {
+                0 => Geom::Line(p, p + DVec3::new(r() * 40.0 - 20.0, r() * 40.0 - 20.0, 0.0)),
+                1 => Geom::Circle { center: p, radius: 2.0 + r() * 10.0, normal: DVec3::Z },
+                _ => Geom::Text(Box::new(Text::new(format!("방{k}"), p, 4.0, &st))),
+            };
+            doc.entities.push(Entity::new(0, EntColor::ByLayer, g));
+        }
+        let cache = GeomCache::build(&doc);
+        for (projection, view) in [(Projection::Ortho, StdView::Top), (Projection::Perspective, StdView::Iso)] {
+            let mut cam = Camera { projection, target: DVec3::new(200.0, 200.0, 0.0), view_height: 300.0, ..Camera::default() };
+            cam.set_view(view);
+            let proj = Projector::new(cam.view_proj(1.5, 2000.0), DVec2::ZERO, DVec2::new(900.0, 600.0));
+            for _ in 0..300 {
+                let s = DVec2::new(r() * 900.0, r() * 600.0);
+                let every = (0..doc.entities.len()).filter_map(|i| entity_distance(&doc, &cache, &proj, i, s).filter(|(d, _)| *d <= 6.0).map(|(d, _)| (d, i))).fold(None, |b: Option<(f64, usize)>, c| if b.is_none_or(|b| c.0 <= b.0) { Some(c) } else { b });
+                assert_eq!(pick(&doc, &cache, &proj, s, 6.0), every.map(|b| b.1), "{projection:?} at {s}");
+            }
+        }
     }
 }

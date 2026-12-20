@@ -72,10 +72,49 @@ enum Seg {
 /// Uploaded geometry of one space, relative to `origin`.
 #[derive(Default)]
 struct Scene {
-    imgs: Option<(wgpu::Buffer, u32)>,
+    imgs: Chunks,
     segs: Vec<Seg>,
-    lines: Option<(wgpu::Buffer, u32)>,
-    tris: Option<(wgpu::Buffer, u32)>,
+    lines: Chunks,
+    tris: Chunks,
+}
+
+/// Geometry over as many buffers as it takes: a graphics card takes a
+/// buffer only up to a size (256 MB on many), and a big drawing's lettering
+/// alone can be more than that.
+#[derive(Default)]
+struct Chunks(Vec<(wgpu::Buffer, Range<u32>)>);
+
+/// Biggest buffer made, even where the card takes larger.
+const CHUNK_BYTES: u64 = 64 << 20;
+
+impl Chunks {
+    /// `v` in pieces that hold a whole number of `group`s each (3 for
+    /// triangle corners), so no shape is split between two.
+    fn upload<T: Pod>(device: &wgpu::Device, v: &[T], label: &str, group: usize) -> Chunks {
+        let bytes = device.limits().max_buffer_size.min(CHUNK_BYTES) as usize;
+        let per = (bytes / size_of::<T>() / group * group).max(group);
+        Chunks(
+            v.chunks(per)
+                .enumerate()
+                .map(|(k, part)| {
+                    let first = (k * per) as u32;
+                    let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytemuck::cast_slice(part), usage: wgpu::BufferUsages::VERTEX });
+                    (buf, first..first + part.len() as u32)
+                })
+                .collect(),
+        )
+    }
+
+    /// Each buffer that holds some of `range`, with that part counted from
+    /// the buffer's start.
+    fn each(&self, range: &Range<u32>, mut f: impl FnMut(&wgpu::Buffer, Range<u32>)) {
+        for (buf, held) in &self.0 {
+            let (a, b) = (range.start.max(held.start), range.end.min(held.end));
+            if a < b {
+                f(buf, a - held.start..b - held.start);
+            }
+        }
+    }
 }
 
 /// A sheet's window onto the model: which model scene it shows, how,
@@ -640,7 +679,7 @@ impl Viewport {
         if l > run.0 || t > run.1 {
             segs.push(Seg::Scene { lines: run.0..l, tris: run.1..t });
         }
-        Scene { segs, lines: upload_buf(device, &lines, "scene lines"), tris: upload_buf(device, &tris, "scene faces"), imgs: upload_buf(device, &imgs, "pictures") }
+        Scene { segs, lines: Chunks::upload(device, &lines, "scene lines", 1), tris: Chunks::upload(device, &tris, "scene faces", 3), imgs: Chunks::upload(device, &imgs, "pictures", 3) }
     }
 
     /// The picture a drawing links as `path`, loaded on first use. Looked
@@ -853,34 +892,36 @@ impl Viewport {
     for seg in &sc.segs {
             match seg {
                 Seg::Scene { lines, tris } => {
-                    if let Some((buf, _)) = &sc.tris
-                        && !tris.is_empty()
-                    {
+                    if !tris.is_empty() {
                         pass.set_pipeline(&self.tri_pipe);
-                        pass.set_vertex_buffer(0, buf.slice(..));
-                        pass.draw(tris.clone(), 0..1);
+                        sc.tris.each(tris, |buf, r| {
+                            pass.set_vertex_buffer(0, buf.slice(..));
+                            pass.draw(r, 0..1);
+                        });
                     }
-                    if let Some((buf, _)) = &sc.lines
-                        && !lines.is_empty()
-                    {
+                    if !lines.is_empty() {
                         pass.set_pipeline(&self.line_pipe);
-                        pass.set_vertex_buffer(0, buf.slice(..));
-                        pass.draw(0..6, lines.clone());
+                        sc.lines.each(lines, |buf, r| {
+                            pass.set_vertex_buffer(0, buf.slice(..));
+                            pass.draw(0..6, r);
+                        });
                     }
                 }
                 Seg::Wipe(tris) => {
-                    if let Some((buf, _)) = &sc.tris {
-                        pass.set_pipeline(&self.cover_pipe);
+                    pass.set_pipeline(&self.cover_pipe);
+                    sc.tris.each(tris, |buf, r| {
                         pass.set_vertex_buffer(0, buf.slice(..));
-                        pass.draw(tris.clone(), 0..1);
-                    }
+                        pass.draw(r, 0..1);
+                    });
                 }
                 Seg::Picture { verts, tex } => {
-                    if let (Some((buf, _)), Some(Some(t))) = (&sc.imgs, self.textures.get(tex)) {
+                    if let Some(Some(t)) = self.textures.get(tex) {
                         pass.set_pipeline(&self.img_pipe);
                         pass.set_bind_group(1, &t.bind, &[]);
-                        pass.set_vertex_buffer(0, buf.slice(..));
-                        pass.draw(verts.clone(), 0..1);
+                        sc.imgs.each(verts, |buf, r| {
+                            pass.set_vertex_buffer(0, buf.slice(..));
+                            pass.draw(r, 0..1);
+                        });
                     }
                 }
             }

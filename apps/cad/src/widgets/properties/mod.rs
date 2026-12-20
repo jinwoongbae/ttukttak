@@ -83,7 +83,7 @@ fn drawing_rows(ui: &mut egui::Ui, s: &mut Session) {
     ui.label("레이어 수");
     ui.label(s.doc.layers.len().to_string());
     ui.end_row();
-    if let Some((lo, hi)) = s.doc.bounds() {
+    if let Some((lo, hi)) = s.bounds() {
         let d = hi - lo;
         ui.label("크기");
         ui.label(format!("{} × {} × {}", fmt(d.x), fmt(d.y), fmt(d.z)));
