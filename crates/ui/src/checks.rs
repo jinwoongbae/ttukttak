@@ -196,3 +196,26 @@ fn shared_widgets_centre_their_words() {
         centred(&format!("widget '{t}'"), (top, bottom), b.top(), b.bottom(), 0.6);
     }
 }
+
+/// A scroll bar never lies over what scrolls: the words of a long list end
+/// before the bar's strip begins.
+#[test]
+fn scroll_bars_keep_clear_of_what_scrolls() {
+    let (mut room, mut bar) = (0.0, 0.0);
+    let shapes = draw(|ui| {
+        bar = ui.spacing().scroll.allocated_width();
+        ui.set_width(200.0);
+        let out = egui::ScrollArea::vertical().max_height(100.0).show(ui, |ui| {
+            for i in 0..30 {
+                let (r, _) = crate::controls::list_row(ui, ui.available_width(), theme::height::ROW, i == 0);
+                crate::controls::row_text(ui.painter(), r, crate::controls::ROW_INSET, "가나다", Color32::WHITE);
+            }
+        });
+        room = out.inner_rect.right();
+    });
+    assert!(bar >= 8.0, "the bar has its own strip ({bar})");
+    let row = rects(&shapes, |r| r.fill == ACCENT.dim)[0];
+    assert!(row.right() <= room + 0.5, "row ends at {} past the scrolled room {room}", row.right());
+    let bar_left = shapes.iter().filter_map(|s| if let Shape::Rect(r) = s { (r.rect.width() <= 10.0 && r.rect.height() > 10.0).then_some(r.rect.left()) } else { None }).fold(f32::INFINITY, f32::min);
+    assert!(bar_left >= row.right(), "bar at {bar_left} lies over the row ending at {}", row.right());
+}

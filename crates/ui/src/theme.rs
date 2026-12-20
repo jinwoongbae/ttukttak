@@ -204,6 +204,10 @@ pub fn apply(ctx: &egui::Context, accent: Accent, korean: Option<egui::FontData>
         s.spacing.button_padding = egui::vec2(8.0, 4.0);
         s.spacing.interact_size.y = 24.0;
         s.spacing.menu_margin = egui::Margin::same(6);
+        // Scroll bars keep their own strip at the side instead of floating
+        // over the words and buttons at the edge; faintly there at rest so
+        // it shows there is more.
+        s.spacing.scroll = egui::style::ScrollStyle { bar_width: 6.0, bar_inner_margin: 4.0, dormant_handle_opacity: 0.45, ..egui::style::ScrollStyle::solid() };
     });
 }
 
