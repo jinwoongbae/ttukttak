@@ -2,7 +2,7 @@
 
 use crate::shared::ui::theme;
 use eframe::egui::{self, Color32, Sense, Stroke, pos2, vec2};
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::choice;
 
 /// Display name of a linetype choice.
 pub fn linetype_label(name: &str) -> String {
@@ -76,7 +76,7 @@ pub fn linetype_list(ui: &mut egui::Ui, doc: &crate::entities::drawing::model::D
             if !(name.is_empty() || name.eq_ignore_ascii_case("BYBLOCK")) {
                 linetype_sample(ui, rect, dashes.as_deref(), theme::TEXT);
             }
-            ui.selectable_label(on, words(ui, label))
+            choice(ui, on, label)
         });
         let resp = if desc.is_empty() { r.inner } else { r.inner.on_hover_text(desc) };
         if resp.clicked() {

@@ -9,7 +9,7 @@ use crate::entities::project::model::Project;
 use crate::entities::render::mix::AudioMap;
 use crate::shared::lib::timecode;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::{Combo, button, choose};
 
 pub struct Dialog {
     pub out: PathBuf,
@@ -49,7 +49,7 @@ impl Dialog {
                             if ui.add(egui::TextEdit::singleline(&mut s).desired_width(300.0)).changed() {
                                 self.out = PathBuf::from(s);
                             }
-                            if ui.button(words(ui, "찾아보기…")).clicked()
+                            if ui.add(button("찾아보기…")).clicked()
                                 && let Some(f) = rfd::FileDialog::new().add_filter("MP4 영상", &["mp4"]).set_file_name(self.out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).save_file()
                             {
                                 self.out = f.with_extension("mp4");
@@ -59,11 +59,11 @@ impl Dialog {
                         ui.label("크기");
                         let aspect = p.width as f64 / p.height.max(1) as f64;
                         let size = |h: u32| (((h as f64 * aspect).round() as u32) & !1, h);
-                        egui::ComboBox::from_id_salt("res")
-                            .selected_text(words(ui, {
+                        Combo::from_id_salt("res")
+                            .selected_text({
                                 let (w, h) = size(self.height);
                                 format!("{w} × {h}")
-                            }))
+                            })
                             .show_ui(ui, |ui| {
                                 let mut options = vec![p.height];
                                 for h in [2160, 1440, 1080, 720, 480] {
@@ -74,22 +74,22 @@ impl Dialog {
                                 for h in options {
                                     let (w, hh) = size(h);
                                     let tag = if h == p.height { " (프로젝트 크기)" } else { "" };
-                                    ui.selectable_value(&mut self.height, h, words(ui, format!("{w} × {hh}{tag}")));
+                                    choose(ui, &mut self.height, h, format!("{w} × {hh}{tag}"));
                                 }
                             });
                         ui.end_row();
                         ui.label("화질");
                         ui.horizontal(|ui| {
-                            ui.selectable_value(&mut self.quality, 16, words(ui, "아주 좋게"));
-                            ui.selectable_value(&mut self.quality, 20, words(ui, "좋게"));
-                            ui.selectable_value(&mut self.quality, 24, words(ui, "보통"));
-                            ui.selectable_value(&mut self.quality, 28, words(ui, "작은 파일"));
+                            choose(ui, &mut self.quality, 16, "아주 좋게");
+                            choose(ui, &mut self.quality, 20, "좋게");
+                            choose(ui, &mut self.quality, 24, "보통");
+                            choose(ui, &mut self.quality, 28, "작은 파일");
                         });
                         ui.end_row();
                         ui.label("만드는 장치");
-                        egui::ComboBox::from_id_salt("enc").selected_text(words(ui, self.encoder.label())).show_ui(ui, |ui| {
+                        Combo::from_id_salt("enc").selected_text(self.encoder.label()).show_ui(ui, |ui| {
                             for e in Encoder::ALL {
-                                ui.selectable_value(&mut self.encoder, e, words(ui, e.label()));
+                                choose(ui, &mut self.encoder, e, e.label());
                             }
                         });
                         ui.end_row();
@@ -118,7 +118,7 @@ impl Dialog {
                 match &self.message {
                     Some(Ok(m)) => {
                         ui.label(RichText::new(m).color(theme::ACCENT));
-                        if ui.button(words(ui, "폴더 열기")).clicked()
+                        if ui.add(button("폴더 열기")).clicked()
                             && let Some(dir) = self.out.parent()
                         {
                             let _ = std::process::Command::new("explorer").arg(dir).spawn();
@@ -132,14 +132,14 @@ impl Dialog {
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     if running {
-                        if ui.button(words(ui, "취소")).clicked()
+                        if ui.add(button("취소")).clicked()
                             && let Some(j) = &self.job
                         {
                             j.cancel.store(true, std::sync::atomic::Ordering::Relaxed);
                         }
                     } else {
                         let ready = p.duration() > 0.0 && !self.out.as_os_str().is_empty();
-                        if ui.add_enabled(ready, egui::Button::new(words(ui, RichText::new("  내보내기  ").strong())).fill(theme::ACCENT_DIM)).clicked() {
+                        if ui.add_enabled(ready, button(RichText::new("  내보내기  ").strong()).fill(theme::ACCENT_DIM)).clicked() {
                             if self.out.extension().is_none() {
                                 self.out.set_extension("mp4");
                             }

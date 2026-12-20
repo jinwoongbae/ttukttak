@@ -1,7 +1,7 @@
 //! The toolbar: its groups and what their buttons do.
 
 use super::*;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::{Combo, choice};
 
 impl App {
     pub(super) fn step_size(&mut self, up: bool, by_point: bool) {
@@ -253,9 +253,9 @@ impl App {
                     LineSpacing::AtLeast(v) => format!("최소 {}pt", trim_num(v)),
                 };
                 let mut pick = None;
-                egui::ComboBox::from_id_salt("linesp").width(84.0).selected_text(words(ui, format!("줄 {cur}"))).show_ui(ui, |ui| {
+                Combo::from_id_salt("linesp").width(84.0).selected_text(format!("줄 {cur}")).show_ui(ui, |ui| {
                     for p in [100.0, 130.0, 160.0, 180.0, 200.0, 250.0, 300.0] {
-                        if ui.selectable_label(matches!(ps.line, LineSpacing::Percent(x) if (x - p).abs() < 0.5), words(ui, format!("{p}%"))).clicked() {
+                        if choice(ui, matches!(ps.line, LineSpacing::Percent(x) if (x - p).abs() < 0.5), format!("{p}%")).clicked() {
                             pick = Some(p);
                         }
                     }
@@ -267,9 +267,9 @@ impl App {
                 }
                 let kind = self.ed.para_kind_here();
                 let mut pick_kind = None;
-                egui::ComboBox::from_id_salt("parakind").width(64.0).selected_text(words(ui, kind.map(|k| crate::entities::editor::PARA_KINDS[k].0).unwrap_or("모양"))).show_ui(ui, |ui| {
+                Combo::from_id_salt("parakind").width(64.0).selected_text(kind.map(|k| crate::entities::editor::PARA_KINDS[k].0).unwrap_or("모양")).show_ui(ui, |ui| {
                     for (i, k) in crate::entities::editor::PARA_KINDS.iter().enumerate() {
-                        if ui.selectable_label(kind == Some(i), words(ui, egui::RichText::new(k.0).size(11.0 + k.1 * 0.25).strong())).clicked() {
+                        if choice(ui, kind == Some(i), egui::RichText::new(k.0).size(11.0 + k.1 * 0.25).strong()).clicked() {
                             pick_kind = Some(i);
                         }
                     }

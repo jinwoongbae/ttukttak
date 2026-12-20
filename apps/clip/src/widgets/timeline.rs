@@ -11,7 +11,7 @@ use crate::entities::render::window;
 use crate::shared::ui::strip::{MediaDrag, Strip};
 use crate::shared::ui::icons::{self, Icon};
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::button;
 
 const HEADER_W: f32 = 140.0;
 const RULER_H: f32 = 26.0;
@@ -680,16 +680,16 @@ impl Timeline {
                 hresp.context_menu(|ui| {
                     ui.set_min_width(200.0);
                     let label = format!("{} 트랙 지우기{}", t.name, if t.clips.is_empty() { "" } else { " (클립도 함께)" });
-                    if ui.add_enabled(kinds > 1, egui::Button::new(words(ui, label))).on_disabled_hover_text("같은 종류의 트랙이 하나뿐이라 지울 수 없습니다").clicked() {
+                    if ui.add_enabled(kinds > 1, button(label)).on_disabled_hover_text("같은 종류의 트랙이 하나뿐이라 지울 수 없습니다").clicked() {
                         remove = Some(ti);
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button(words(ui, "비디오 트랙 추가")).clicked() {
+                    if ui.add(button("비디오 트랙 추가")).clicked() {
                         add = Some(TrackKind::Video);
                         ui.close();
                     }
-                    if ui.button(words(ui, "오디오 트랙 추가")).clicked() {
+                    if ui.add(button("오디오 트랙 추가")).clicked() {
                         add = Some(TrackKind::Audio);
                         ui.close();
                     }
@@ -794,33 +794,33 @@ impl Timeline {
         resp.context_menu(|ui| {
             ui.set_min_width(190.0);
             if let Some(id) = on {
-                if ui.button(words(ui, "✂  재생 위치에서 자르기  (S)")).clicked() {
+                if ui.add(button("✂  재생 위치에서 자르기  (S)")).clicked() {
                     p.split_at(*playhead, selected);
                     ui.close();
                 }
-                if ui.button(words(ui, "지우기  (Delete)")).clicked() {
+                if ui.add(button("지우기  (Delete)")).clicked() {
                     p.delete(selected);
                     selected.clear();
                     ui.close();
                 }
-                if ui.button(words(ui, "지우고 뒤 클립 당기기  (Shift+Delete)")).clicked() {
+                if ui.add(button("지우고 뒤 클립 당기기  (Shift+Delete)")).clicked() {
                     p.ripple_delete(selected);
                     selected.clear();
                     ui.close();
                 }
                 ui.separator();
                 let can_detach = p.clip(id).is_some_and(|c| !c.audio_detached && p.tracks[ti].kind == TrackKind::Video && p.clip_media(c).is_some_and(|m| m.has_audio));
-                if ui.add_enabled(can_detach, egui::Button::new(words(ui, "소리 분리"))).clicked() {
+                if ui.add_enabled(can_detach, button("소리 분리")).clicked() {
                     p.detach_audio(id);
                     ui.close();
                 }
-                if p.clip(id).is_some_and(|c| c.transition.is_some()) && ui.button(words(ui, "전환 없애기")).clicked() {
+                if p.clip(id).is_some_and(|c| c.transition.is_some()) && ui.add(button("전환 없애기")).clicked() {
                     if let Some(c) = p.clip_mut(id) {
                         c.transition = None;
                     }
                     ui.close();
                 }
-                if ui.button(words(ui, "클립 처음으로 재생 위치 옮기기")).clicked() {
+                if ui.add(button("클립 처음으로 재생 위치 옮기기")).clicked() {
                     if let Some(c) = p.clip(id) {
                         *playhead = c.start;
                     }
@@ -828,22 +828,22 @@ impl Timeline {
                 }
             } else {
                 let _ = at;
-                if ui.button(words(ui, "비디오 트랙 추가")).clicked() {
+                if ui.add(button("비디오 트랙 추가")).clicked() {
                     p.add_track(TrackKind::Video);
                     ui.close();
                 }
-                if ui.button(words(ui, "오디오 트랙 추가")).clicked() {
+                if ui.add(button("오디오 트랙 추가")).clicked() {
                     p.add_track(TrackKind::Audio);
                     ui.close();
                 }
                 ui.separator();
                 let empty = p.tracks.get(ti).is_some_and(|t| t.clips.is_empty());
                 let label = format!("{} 트랙 지우기{}", p.tracks.get(ti).map(|t| t.name.as_str()).unwrap_or(""), if empty { "" } else { " (클립도 함께)" });
-                if ui.button(words(ui, label)).clicked() {
+                if ui.add(button(label)).clicked() {
                     p.remove_track(ti);
                     ui.close();
                 }
-                if ui.button(words(ui, "빈 트랙 모두 지우기")).clicked() {
+                if ui.add(button("빈 트랙 모두 지우기")).clicked() {
                     p.remove_empty_tracks();
                     ui.close();
                 }

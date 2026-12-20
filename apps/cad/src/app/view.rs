@@ -1,7 +1,7 @@
 //! The view: standard views, zoom, the working plane, model and sheets.
 
 use super::*;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::choice;
 
 impl App {
     pub(super) fn animate_to(&mut self, to: Camera, now: f64) {
@@ -96,7 +96,7 @@ impl App {
                             }
                             ui.separator();
                             let persp = self.camera.projection == Projection::Perspective;
-                            if ui.selectable_label(persp, words(ui, egui::RichText::new("원근").size(12.0))).on_hover_text("원근 / 평행 투영").clicked() {
+                            if choice(ui, persp, egui::RichText::new("원근").size(12.0)).on_hover_text("원근 / 평행 투영").clicked() {
                                 toggle_proj = true;
                             }
                         });

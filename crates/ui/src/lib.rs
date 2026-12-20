@@ -14,3 +14,4 @@ pub mod icons;
 pub mod tabs;
 pub mod text;
 pub mod theme;
+pub mod widgets;

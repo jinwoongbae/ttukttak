@@ -9,7 +9,7 @@ use crate::entities::editor::Editor;
 use crate::shared::ui::theme;
 
 use super::{api, model};
-use ttukttak_ui::controls::{small_words, words};
+use ttukttak_ui::widgets::{Combo, button, choose, radio_value};
 
 /// What the window did, for the app to follow up.
 pub enum Outcome {
@@ -136,7 +136,7 @@ impl Translate {
         ui.add_space(8.0);
         ui.horizontal(|ui| {
             let edit = ui.add(egui::TextEdit::singleline(&mut t.key_input).password(true).desired_width(ui.available_width() - 70.0).hint_text("받은 키를 붙여 넣기 (복사만 해도 자동으로 들어가요)"));
-            let go = ui.add_enabled(!t.key_input.trim().is_empty(), egui::Button::new(words(ui, "연결")).min_size(egui::vec2(62.0, 24.0))).clicked() || (edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
+            let go = ui.add_enabled(!t.key_input.trim().is_empty(), button("연결").min_size(egui::vec2(62.0, 24.0))).clicked() || (edit.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
             if go && !t.key_input.trim().is_empty() {
                 self.setup().key = t.key_input.trim().to_string();
                 t.key_input.clear();
@@ -344,9 +344,9 @@ impl Translate {
         egui::Grid::new("tr-set-1").num_columns(2).spacing(egui::vec2(10.0, 8.0)).show(ui, |ui| {
             row_label(ui, "서비스");
             let before = self.service;
-            egui::ComboBox::from_id_salt("tr-service").width(300.0).selected_text(words(ui, format!("{}  ·  {}", self.service.name(), self.service.price()))).show_ui(ui, |ui| {
+            Combo::from_id_salt("tr-service").width(300.0).selected_text(format!("{}  ·  {}", self.service.name(), self.service.price())).show_ui(ui, |ui| {
                 for sv in api::SERVICES {
-                    ui.selectable_value(&mut self.service, sv, words(ui, format!("{}  ·  {}", sv.name(), sv.price())));
+                    choose(ui, &mut self.service, sv, format!("{}  ·  {}", sv.name(), sv.price()));
                 }
             });
             if self.service != before {
@@ -384,7 +384,7 @@ impl Translate {
                 ui.horizontal(|ui| {
                     let hint = if sv.needs_key() { "또는 여기에 붙여 넣기" } else { "있으면 붙여 넣기" };
                     ui.add(egui::TextEdit::singleline(&mut t.key_input).password(true).desired_width(236.0).hint_text(hint));
-                    if ui.add_enabled(!t.key_input.trim().is_empty(), egui::Button::new(words(ui, "저장")).min_size(egui::vec2(56.0, 24.0))).clicked() {
+                    if ui.add_enabled(!t.key_input.trim().is_empty(), button("저장").min_size(egui::vec2(56.0, 24.0))).clicked() {
                         self.setup().key = t.key_input.trim().to_string();
                         t.key_input.clear();
                         t.editing_key = false;
@@ -394,10 +394,10 @@ impl Translate {
                 ui.horizontal(|ui| {
                     let has = !self.setup().key.is_empty();
                     ui.label(egui::RichText::new(if has { "저장됨" } else { "없음" }).color(theme::TEXT));
-                    if ui.small_button(small_words(ui, if has { "바꾸기" } else { "넣기" })).clicked() {
+                    if ui.add(button(if has { "바꾸기" } else { "넣기" }).small()).clicked() {
                         t.editing_key = true;
                     }
-                    if has && ui.small_button(small_words(ui, "지우기")).clicked() {
+                    if has && ui.add(button("지우기").small()).clicked() {
                         self.setup().key.clear();
                         t.editing_key = sv.needs_key();
                     }
@@ -416,7 +416,7 @@ impl Translate {
                     models.iter().find(|(_, id)| *id == cur).copied().unwrap_or(models[0]).0.to_string()
                 };
                 row_label(ui, "품질");
-                egui::ComboBox::from_id_salt(("tr-model", sv.id())).width(300.0).selected_text(words(ui, shown)).show_ui(ui, |ui| {
+                Combo::from_id_salt(("tr-model", sv.id())).width(300.0).selected_text(shown).show_ui(ui, |ui| {
                     for (n, (name, id)) in models.iter().enumerate() {
                         let on = if cur.is_empty() { n == 0 } else { *id == cur };
                         if ui.add(egui::Button::selectable(on, *name).right_text(egui::RichText::new(*id).size(11.0).color(theme::TEXT_DIM))).clicked() {
@@ -474,16 +474,16 @@ impl Translate {
         }
         ui.label(egui::RichText::new("어느 언어로 번역할까요?").size(15.0).strong().color(theme::TEXT));
         ui.add_space(6.0);
-        egui::ComboBox::from_id_salt("tr-lang").width(ui.available_width()).height(400.0).selected_text(words(ui, egui::RichText::new(api::LANGUAGES[self.lang].0).size(14.0))).show_ui(ui, |ui| {
+        Combo::from_id_salt("tr-lang").width(ui.available_width()).height(400.0).selected_text(egui::RichText::new(api::LANGUAGES[self.lang].0).size(14.0)).show_ui(ui, |ui| {
             for (i, (name, en, _)) in api::LANGUAGES.iter().enumerate() {
-                ui.selectable_value(&mut self.lang, i, words(ui, format!("{name}  ({en})")));
+                choose(ui, &mut self.lang, i, format!("{name}  ({en})"));
             }
         });
         ui.add_space(8.0);
         if t.has_sel {
             ui.horizontal(|ui| {
-                ui.radio_value(&mut t.whole, false, "고른 부분만");
-                ui.radio_value(&mut t.whole, true, "문서 전체");
+                radio_value(ui, &mut t.whole, false, "고른 부분만");
+                radio_value(ui, &mut t.whole, true, "문서 전체");
             });
         } else {
             ui.label(egui::RichText::new("문서 전체를 번역합니다 (일부만 하려면 먼저 그 부분을 고르세요)").size(12.0).color(theme::TEXT_DIM));
@@ -582,7 +582,7 @@ fn key_steps(ui: &mut egui::Ui, sv: api::Service) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             if let Some(page) = sv.key_page()
-                && ui.add(egui::Button::new(words(ui, egui::RichText::new("키 받는 페이지 열기").color(Color32::WHITE).strong())).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT))).clicked()
+                && ui.add(button(egui::RichText::new("키 받는 페이지 열기").color(Color32::WHITE).strong()).fill(theme::ACCENT_DIM).stroke(Stroke::new(1.0, theme::ACCENT))).clicked()
             {
                 ui.ctx().open_url(egui::OpenUrl::new_tab(page));
             }

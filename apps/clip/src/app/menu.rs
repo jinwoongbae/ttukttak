@@ -7,7 +7,7 @@ use crate::entities::project::model::TrackKind;
 use crate::features::export::ui::Dialog as ExportDialog;
 use crate::shared::ui::theme;
 use ttukttak_ui::controls::menu_entry;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::menu;
 
 impl App {
     pub(super) fn open_export(&mut self) {
@@ -24,7 +24,7 @@ impl App {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui) {
         {
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.menu_button(words(ui, "파일"), |ui| {
+                menu(ui, "파일", |ui| {
                     ui.set_min_width(220.0);
                     if menu_entry(ui, true, "새 프로젝트", "Ctrl+N").clicked() {
                         self.new_tab();
@@ -67,7 +67,7 @@ impl App {
                         ui.close();
                     }
                 });
-                ui.menu_button(words(ui, "편집"), |ui| {
+                menu(ui, "편집", |ui| {
                     ui.set_min_width(220.0);
                     if menu_entry(ui, self.history.can_undo(&self.project), "되돌리기", "Ctrl+Z").clicked() {
                         self.history.undo(&mut self.project);
@@ -114,7 +114,7 @@ impl App {
                         ui.close();
                     }
                 });
-                ui.menu_button(words(ui, "도움말"), |ui| {
+                menu(ui, "도움말", |ui| {
                     ui.set_min_width(300.0);
                     for (k, what) in [
                         ("Space", "재생 / 멈춤"),

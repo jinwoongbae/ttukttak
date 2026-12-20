@@ -166,41 +166,33 @@ fn dialog_buttons_centre_their_words() {
     }
 }
 
-/// egui's own buttons (menus, small panel buttons) place words by their line,
-/// not their ink: up to a pixel low. Held to that pixel so it cannot grow.
+/// The shared buttons, choices, check boxes, drop-down fields and menu titles
+/// centre their words' ink like every other label.
 #[test]
-fn egui_buttons_stay_within_a_pixel() {
-    let shapes = draw(|ui| {
-        let _ = ui.button("되돌리기");
-        let _ = ui.button("1080p");
-    });
-    let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
-    for (t, top, bottom) in texts(&shapes) {
-        let b = boxes.iter().find(|b| b.top() <= top && b.bottom() >= bottom).unwrap_or_else(|| panic!("no button around '{t}'"));
-        centred(&format!("egui button '{t}'"), (top, bottom), b.top(), b.bottom(), 1.0);
-    }
-}
-
-/// egui's own widgets, given `words`, centre the ink like ours (half a pixel
-/// left over goes above the words).
-#[test]
-fn egui_widgets_given_words_centre_their_ink() {
+fn shared_widgets_centre_their_words() {
+    use crate::widgets::{Combo, button, check, choice, menu};
     let mut on = true;
-    let mut pick = 0;
     let shapes = draw(|ui| {
-        use crate::controls::{small_words, words};
-        let _ = ui.button(words(ui, "1080p"));
-        let _ = ui.button(words(ui, "되돌리기"));
-        let _ = ui.button(words(ui, egui::RichText::new("크게 30").size(16.0).strong()));
-        let _ = ui.small_button(small_words(ui, "작게 4K"));
-        ui.checkbox(&mut on, words(ui, "격자 맞춤"));
-        egui::ComboBox::from_id_salt("c").selected_text(words(ui, "A4 (210×297)")).show_ui(ui, |_| {});
-        ui.selectable_value(&mut pick, 0, words(ui, "고른 24"));
+        ui.add(button("1080p"));
+        ui.add(button("되돌리기"));
+        ui.add(button(egui::RichText::new("크게 30").size(16.0).strong()));
+        ui.add(button("작게 4K").small());
+        ui.add(button("채운 버튼").fill(ACCENT.dim));
+        check(ui, &mut on, "격자 맞춤");
+        Combo::from_id_salt("c").selected_text("A4 (210×297)").show_ui(ui, |_| {});
+        choice(ui, true, "고른 24");
+        menu(ui, "파일", |_| {});
+        ui.add(button("열기").shortcut_text("Ctrl+O").fill(theme::WIDGET));
     });
     let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
-    for (t, top, bottom) in texts(&shapes) {
+    let all = texts(&shapes);
+    assert_eq!(all.len(), 11, "every widget drew its words: {all:?}");
+    for (t, top, bottom) in all {
+        if t == "파일" {
+            continue; // a menu title has no frame until hovered
+        }
         let b = boxes.iter().filter(|b| b.top() <= top && b.bottom() >= bottom).min_by(|a, b| a.height().total_cmp(&b.height()));
         let b = b.unwrap_or_else(|| panic!("no box around '{t}'"));
-        centred(&format!("egui widget '{t}'"), (top, bottom), b.top(), b.bottom(), 0.6);
+        centred(&format!("widget '{t}'"), (top, bottom), b.top(), b.bottom(), 0.6);
     }
 }

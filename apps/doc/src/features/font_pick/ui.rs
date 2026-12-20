@@ -11,7 +11,7 @@ use crate::entities::document::layout::Layouter;
 use crate::entities::document::model::*;
 use crate::entities::document::render::Renderer;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::{button, check};
 
 
 #[derive(Default)]
@@ -196,7 +196,7 @@ impl FontPicker {
             }
             ui.add_space(6.0);
             ui.separator();
-            if ui.add(egui::Button::new(words(ui, format!("모든 글꼴 보기… ({}개)", self.all.len()))).frame(false)).clicked() {
+            if ui.add(button(format!("모든 글꼴 보기… ({}개)", self.all.len())).frame(false)).clicked() {
                 self.open_window();
                 ui.close();
             }
@@ -286,7 +286,7 @@ impl FontPicker {
                 }
             }
             ui.add_space(10.0);
-            ui.checkbox(&mut self.hangul_only, words(ui, "한글이 되는 글꼴만"));
+            check(ui, &mut self.hangul_only, "한글이 되는 글꼴만");
         });
     }
 

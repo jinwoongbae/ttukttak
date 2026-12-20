@@ -8,7 +8,7 @@ use crate::shared::ui::controls::section_title;
 use crate::shared::ui::theme;
 
 use super::model::RecentFiles;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::button;
 
 /// The files still there, newest first; the one clicked, to open.
 pub fn list(ui: &mut egui::Ui, recent: &RecentFiles) -> Option<PathBuf> {
@@ -21,7 +21,7 @@ pub fn list(ui: &mut egui::Ui, recent: &RecentFiles) -> Option<PathBuf> {
     for p in list {
         let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let dir = p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
-        if ui.add(egui::Button::new(words(ui, egui::RichText::new(name).color(theme::TEXT))).frame(false)).on_hover_text(&dir).clicked() {
+        if ui.add(button(egui::RichText::new(name).color(theme::TEXT)).frame(false)).on_hover_text(&dir).clicked() {
             pick = Some(p.clone());
         }
     }

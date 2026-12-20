@@ -7,7 +7,7 @@ use crate::shared::ui::theme;
 
 use super::lib as dict;
 use super::model::{self, HanjaJob};
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::button;
 
 /// The list while it is open, and its highlighted line.
 #[derive(Default)]
@@ -246,16 +246,16 @@ fn footer(ui: &mut egui::Ui, page: usize, pages: usize, (label, tip): (&str, &st
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
         if pages > 1 {
-            if ui.add_enabled(page > 0, egui::Button::new(words(ui, "◀")).frame(false)).on_hover_text("앞쪽 (←)").clicked() {
+            if ui.add_enabled(page > 0, button("◀").frame(false)).on_hover_text("앞쪽 (←)").clicked() {
                 *sel = (page - 1) * PER;
             }
             ui.label(egui::RichText::new(format!("{}/{}", page + 1, pages)).size(12.0).color(theme::TEXT_DIM));
-            if ui.add_enabled(page + 1 < pages, egui::Button::new(words(ui, "▶")).frame(false)).on_hover_text("뒤쪽 (→)").clicked() {
+            if ui.add_enabled(page + 1 < pages, button("▶").frame(false)).on_hover_text("뒤쪽 (→)").clicked() {
                 *sel = (page + 1) * PER;
             }
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui.add(egui::Button::new(words(ui, egui::RichText::new(label).size(12.0)))).on_hover_text(tip).clicked() {
+            if ui.add(button(egui::RichText::new(label).size(12.0))).on_hover_text(tip).clicked() {
                 *skip = true;
             }
         });

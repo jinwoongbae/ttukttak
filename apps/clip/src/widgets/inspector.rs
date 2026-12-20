@@ -7,7 +7,7 @@ use crate::entities::project::model::*;
 use crate::features::{clip_audio, color_grade, motion, movement, speed, titles, transform, transition};
 use crate::shared::lib::timecode;
 use crate::shared::ui::{controls, theme};
-use ttukttak_ui::controls::small_words;
+use ttukttak_ui::widgets::button;
 
 /// The pages of a clip's settings.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -69,7 +69,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project, id: Id, playhead: f64, making: b
     if playhead < c.start || playhead >= c.end() {
         ui.horizontal(|ui| {
             ttukttak_ui::text::hint(ui, "재생 위치가 이 클립 밖입니다");
-            to_clip = ui.small_button(small_words(ui, "클립으로 이동")).on_hover_text("재생 위치를 클립의 시작으로 옮깁니다 (미리보기에서 보며 고칠 수 있게)").clicked();
+            to_clip = ui.add(button("클립으로 이동").small()).on_hover_text("재생 위치를 클립의 시작으로 옮깁니다 (미리보기에서 보며 고칠 수 있게)").clicked();
         });
     }
     ui.add_space(4.0);

@@ -1,0 +1,20 @@
+# egui's own widgets draw their words by the line, not the ink: they sit up
+# to a pixel low. Programs use ttukttak_ui::widgets (button, choice, choose,
+# check, menu, Combo), which draw the words themselves.
+disallowed-methods = [
+    { path = "egui::Ui::button", reason = "use ttukttak_ui::widgets::button" },
+    { path = "egui::Ui::small_button", reason = "use ttukttak_ui::widgets::button(..).small()" },
+    { path = "egui::Ui::menu_button", reason = "use ttukttak_ui::widgets::menu" },
+    { path = "egui::Ui::selectable_label", reason = "use ttukttak_ui::widgets::choice" },
+    { path = "egui::Ui::selectable_value", reason = "use ttukttak_ui::widgets::choose" },
+    { path = "egui::Ui::checkbox", reason = "use ttukttak_ui::widgets::check" },
+    { path = "egui::Ui::radio", reason = "use ttukttak_ui::widgets::choice" },
+    { path = "egui::Ui::radio_value", reason = "use ttukttak_ui::widgets::choose" },
+    { path = "egui::Ui::toggle_value", reason = "use ttukttak_ui::widgets::choice" },
+    { path = "egui::Button::new", reason = "use ttukttak_ui::widgets::button" },
+    { path = "egui::Checkbox::new", reason = "use ttukttak_ui::widgets::check" },
+    { path = "egui::ComboBox::from_id_salt", reason = "use ttukttak_ui::widgets::Combo" },
+    { path = "egui::ComboBox::from_label", reason = "use ttukttak_ui::widgets::Combo" },
+    { path = "egui::ComboBox::new", reason = "use ttukttak_ui::widgets::Combo" },
+    { path = "egui::containers::menu::MenuButton::new", reason = "use ttukttak_ui::widgets::menu" },
+]

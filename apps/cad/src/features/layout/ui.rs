@@ -6,7 +6,7 @@ use eframe::egui;
 use crate::entities::session::Session;
 
 use super::model;
-use ttukttak_ui::controls::{small_words, words};
+use ttukttak_ui::widgets::{button, choice};
 
 #[derive(Default)]
 pub struct SheetTabs {
@@ -28,7 +28,7 @@ impl SheetTabs {
         let mut to = None;
         let (mut rename, mut delete) = (None, None);
         let space = s.doc.space;
-        if ui.selectable_label(space.is_none(), words(ui, "모형")).on_hover_text("모형 공간").clicked() {
+        if choice(ui, space.is_none(), "모형").on_hover_text("모형 공간").clicked() {
             to = Some(None);
         }
         for (k, l) in s.doc.layouts.iter().enumerate() {
@@ -42,7 +42,7 @@ impl SheetTabs {
                 }
                 continue;
             }
-            let r = ui.selectable_label(space == Some(k), words(ui, &l.name)).on_hover_text("배치 (도면 공간) · 두 번 클릭해 이름 바꾸기, 오른쪽 클릭으로 메뉴");
+            let r = choice(ui, space == Some(k), &l.name).on_hover_text("배치 (도면 공간) · 두 번 클릭해 이름 바꾸기, 오른쪽 클릭으로 메뉴");
             if r.clicked() {
                 to = Some(Some(k));
             }
@@ -50,21 +50,21 @@ impl SheetTabs {
                 self.renaming = Some((k, l.name.clone()));
             }
             r.context_menu(|ui| {
-                if ui.button(words(ui, "이름 바꾸기")).clicked() {
+                if ui.add(button("이름 바꾸기")).clicked() {
                     self.renaming = Some((k, l.name.clone()));
                     ui.close();
                 }
-                if ui.button(words(ui, "배치 지우기")).clicked() {
+                if ui.add(button("배치 지우기")).clicked() {
                     delete = Some(k);
                     ui.close();
                 }
             });
         }
-        if ui.small_button(small_words(ui, "+")).on_hover_text("새 배치").clicked() {
+        if ui.add(button("+").small()).on_hover_text("새 배치").clicked() {
             let k = model::add(s);
             to = Some(Some(k));
         }
-        if space.is_some() && ui.small_button(small_words(ui, "뷰포트")).on_hover_text("뷰포트 만들기 (MVIEW): 두 구석점을 지정하면 모형 전체가 들어갑니다").clicked() {
+        if space.is_some() && ui.add(button("뷰포트").small()).on_hover_text("뷰포트 만들기 (MVIEW): 두 구석점을 지정하면 모형 전체가 들어갑니다").clicked() {
             s.start("MVIEW");
         }
         if let Some((k, name)) = rename {

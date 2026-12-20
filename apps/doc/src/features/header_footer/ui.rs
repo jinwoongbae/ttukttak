@@ -4,7 +4,7 @@ use eframe::egui::{self, Key};
 
 use crate::entities::document::model::PageNumPos;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::{Combo, choose};
 
 /// What is being edited: header, footer and where the page number goes.
 pub struct Dialog {
@@ -39,9 +39,9 @@ pub fn show(ctx: &egui::Context, dlg: &mut Dialog, many_sections: bool) -> Optio
                 (PageNumPos::TopLeft, "위 왼쪽"),
             ];
             let cur = places.iter().find(|p| p.0 == dlg.num).map(|p| p.1).unwrap_or("넣지 않음");
-            egui::ComboBox::from_id_salt("pagenum").selected_text(words(ui, cur)).show_ui(ui, |ui| {
+            Combo::from_id_salt("pagenum").selected_text(cur).show_ui(ui, |ui| {
                 for (pos, name) in places {
-                    ui.selectable_value(&mut dlg.num, pos, words(ui, name));
+                    choose(ui, &mut dlg.num, pos, name);
                 }
             });
         });

@@ -142,11 +142,11 @@ pub fn custom_color(ui: &mut egui::Ui, id: egui::Id, start: Color32, keep: bool)
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 6.0;
         let keep_w = if keep { 104.0 } else { 0.0 };
-        if keep && ui.add_sized([keep_w, 30.0], egui::Button::new("내 색에 넣기")).on_hover_text("이 색을 '내 색'에 넣어 두기").clicked() {
+        if keep && ui.add_sized([keep_w, 30.0], crate::widgets::button("내 색에 넣기")).on_hover_text("이 색을 '내 색'에 넣어 두기").clicked() {
             out = Some((col, true));
         }
         let apply_w = if keep { w - keep_w - 6.0 } else { w };
-        let apply = ui.add_sized([apply_w, 30.0], egui::Button::new(egui::RichText::new("이 색 적용").color(Color32::WHITE).strong()).fill(a.dim).stroke(Stroke::new(1.0, a.main)));
+        let apply = ui.add_sized([apply_w, 30.0], crate::widgets::button(egui::RichText::new("이 색 적용").color(Color32::WHITE).strong()).fill(a.dim).stroke(Stroke::new(1.0, a.main)));
         if apply.clicked() {
             ui.data_mut(|d| d.remove::<Hsva>(hsv_id));
             out = Some((col, false));

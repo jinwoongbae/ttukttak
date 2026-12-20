@@ -8,7 +8,7 @@ use crate::entities::project::ui::{ease_picker, key_row};
 use crate::shared::lib::timecode;
 use crate::shared::ui::controls::section;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::{small_words, words};
+use ttukttak_ui::widgets::button;
 
 /// Which of the clip's values a movement can change.
 pub struct Parts {
@@ -37,11 +37,11 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
             egui::Frame::new().fill(theme::ACCENT_DIM).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.label(RichText::new("타임라인의 이 클립 위에서, 움직임을 시작할 곳부터 끝낼 곳까지 끌어 주세요").color(egui::Color32::WHITE));
-                if ui.button(words(ui, "취소 (Esc)")).clicked() {
+                if ui.add(button("취소 (Esc)")).clicked() {
                     out.making = Some(false);
                 }
             });
-        } else if ui.add(egui::Button::new(words(ui, "＋ 움직임 만들기")).min_size(egui::vec2(ui.available_width(), 30.0))).on_hover_text("타임라인에서 구간을 끌어 정한 뒤, 시작과 끝 모습을 정합니다").clicked() {
+        } else if ui.add(button("＋ 움직임 만들기").min_size(egui::vec2(ui.available_width(), 30.0))).on_hover_text("타임라인에서 구간을 끌어 정한 뒤, 시작과 끝 모습을 정합니다").clicked() {
             out.making = Some(true);
         }
         let moves = c.moves();
@@ -68,7 +68,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("움직임 {n}")).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if ui.small_button(small_words(ui, "지우기")).on_hover_text("이 움직임을 없앱니다 (끝 모습은 남습니다)").clicked() {
+                    if ui.add(button("지우기").small()).on_hover_text("이 움직임을 없앱니다 (끝 모습은 남습니다)").clicked() {
                         c.remove_move(m.start);
                     }
                 });

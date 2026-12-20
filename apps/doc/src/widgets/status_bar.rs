@@ -7,7 +7,7 @@ use crate::entities::editor::{Editor, Pos};
 use crate::shared::ui::controls::small_icon;
 use crate::shared::ui::icons::Icon;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::button;
 
 pub struct StatusBar {
     /// Letter count, kept until the text or selection changes.
@@ -49,7 +49,7 @@ impl StatusBar {
                 if small_icon(ui, Icon::Minus, false, "축소 (Ctrl+-)").clicked() {
                     *zoom = (*zoom / 1.1).max(0.25);
                 }
-                if ui.add(egui::Button::new(words(ui, format!("{:.0}%", *zoom * 100.0))).frame(false).min_size(egui::vec2(44.0, 0.0))).on_hover_text("100%로").clicked() {
+                if ui.add(button(format!("{:.0}%", *zoom * 100.0)).frame(false).min_size(egui::vec2(44.0, 0.0))).on_hover_text("100%로").clicked() {
                     *zoom = 1.0;
                 }
             });

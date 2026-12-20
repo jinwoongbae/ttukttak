@@ -5,7 +5,7 @@ use eframe::egui::{self, RichText, vec2};
 use crate::entities::project::model::{Clip, Transition, TransitionKind};
 use crate::shared::ui::controls::section;
 use crate::shared::ui::theme;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::{Combo, button, check, choose};
 
 /// The kinds to choose from; disabled until a clip is selected.
 pub fn list(ui: &mut egui::Ui, enabled: bool) -> Option<TransitionKind> {
@@ -15,7 +15,7 @@ pub fn list(ui: &mut egui::Ui, enabled: bool) -> Option<TransitionKind> {
     ui.columns(2, |cols| {
         for (i, k) in TransitionKind::ALL.iter().enumerate() {
             let ui = &mut cols[i % 2];
-            if ui.add_enabled(enabled, egui::Button::new(words(ui, k.label())).min_size(vec2(ui.available_width(), 34.0))).clicked() {
+            if ui.add_enabled(enabled, button(k.label()).min_size(vec2(ui.available_width(), 34.0))).clicked() {
                 pick = Some(*k);
             }
         }
@@ -27,15 +27,15 @@ pub fn list(ui: &mut egui::Ui, enabled: bool) -> Option<TransitionKind> {
 pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip) {
     section(ui, "전환 (이 클립으로 들어올 때)", false, |ui| {
         let mut on = c.transition.is_some();
-        if ui.checkbox(&mut on, words(ui, "전환 쓰기")).changed() {
+        if check(ui, &mut on, "전환 쓰기").changed() {
             c.transition = on.then_some(Transition { kind: TransitionKind::Dissolve, dur: super::model::DEFAULT_DUR });
         }
         if let Some(tr) = &mut c.transition {
             egui::Grid::new("tr").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                 ui.label("종류");
-                egui::ComboBox::from_id_salt("trkind").selected_text(words(ui, tr.kind.label())).show_ui(ui, |ui| {
+                Combo::from_id_salt("trkind").selected_text(tr.kind.label()).show_ui(ui, |ui| {
                     for k in TransitionKind::ALL {
-                        ui.selectable_value(&mut tr.kind, k, words(ui, k.label()));
+                        choose(ui, &mut tr.kind, k, k.label());
                     }
                 });
                 ui.end_row();

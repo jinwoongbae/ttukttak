@@ -221,6 +221,7 @@ fn steady_widgets(v: &mut Visuals) {
 }
 
 #[cfg(test)]
+#[allow(clippy::disallowed_methods)] // egui's own widgets, to check the theme keeps their size
 mod tests {
     use egui::{self, Color32, Stroke};
 

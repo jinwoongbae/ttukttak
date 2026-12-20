@@ -10,7 +10,7 @@ use crate::shared::ui::strip::{MediaDrag, Strip};
 use crate::shared::ui::controls::tabs;
 use crate::shared::ui::theme;
 use crate::shared::lib::timecode;
-use ttukttak_ui::controls::words;
+use ttukttak_ui::widgets::button;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub enum Tab {
@@ -36,7 +36,7 @@ pub fn show(ui: &mut egui::Ui, tab: &mut Tab, p: &Project, strips: &HashMap<Id, 
     tabs(ui, tab, &[(Tab::Media, "미디어"), (Tab::Text, "글자"), (Tab::Transitions, "전환")]);
     match tab {
         Tab::Media => {
-            if ui.add_sized([ui.available_width(), 30.0], egui::Button::new(words(ui, "＋ 파일 가져오기"))).clicked() {
+            if ui.add_sized([ui.available_width(), 30.0], button("＋ 파일 가져오기")).clicked() {
                 act = Some(Action::Import);
             }
             ui.add_space(4.0);
@@ -52,11 +52,11 @@ pub fn show(ui: &mut egui::Ui, tab: &mut Tab, p: &Project, strips: &HashMap<Id, 
                         act = Some(Action::Place(m.id));
                     }
                     r.context_menu(|ui| {
-                        if ui.button(words(ui, "재생 위치에 넣기")).clicked() {
+                        if ui.add(button("재생 위치에 넣기")).clicked() {
                             act = Some(Action::Place(m.id));
                             ui.close();
                         }
-                        if ui.button(words(ui, "프로젝트에서 빼기 (쓰인 클립도 지움)")).clicked() {
+                        if ui.add(button("프로젝트에서 빼기 (쓰인 클립도 지움)")).clicked() {
                             act = Some(Action::Remove(m.id));
                             ui.close();
                         }
