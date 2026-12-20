@@ -11,10 +11,19 @@ use crate::theme::{self, Accent};
 const ACCENT: Accent = Accent { main: Color32::from_rgb(234, 88, 74), dim: Color32::from_rgb(112, 46, 42) };
 
 /// What `add` drew, flattened, after a first frame that installs the fonts.
-fn draw(mut add: impl FnMut(&mut egui::Ui)) -> Vec<Shape> {
+fn draw(add: impl FnMut(&mut egui::Ui)) -> Vec<Shape> {
+    draw_pointing(None, add)
+}
+
+/// Like `draw`, with the pointer resting at `at`.
+fn draw_pointing(at: Option<egui::Pos2>, mut add: impl FnMut(&mut egui::Ui)) -> Vec<Shape> {
     let ctx = egui::Context::default();
     theme::apply(&ctx, ACCENT, theme::system_korean_font());
-    let input = || egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))), ..Default::default() };
+    let input = || egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0))),
+        events: at.map(|p| vec![egui::Event::PointerMoved(p)]).unwrap_or_default(),
+        ..Default::default()
+    };
     ctx.run_ui(input(), |ui| add(ui)).textures_delta.clear();
     let mut out = ctx.run_ui(input(), |ui| add(ui));
     out.textures_delta.clear();
@@ -117,6 +126,32 @@ fn panel_tabs_at_a_panels_top_centre_their_words_between_the_edge_and_the_line()
     });
     let line = rects(&shapes, |r| r.fill == ACCENT.main)[0];
     centred("미디어 between edge and line", ink(&shapes, "미디어"), 0.0, line.top(), 1.0);
+    // Pointed at, a tab's hover box sits round its words, at the top of a
+    // panel and lower down.
+    for top in [7.0, 60.0] {
+        let f = |ui: &mut egui::Ui| {
+            let mut page = 0;
+            ui.add_space(top - 7.0);
+            egui::Frame::new().inner_margin(7).show(ui, |ui| crate::controls::panel_tabs(ui, &mut page, &[(0, "미디어"), (1, "글자"), (2, "전환")]));
+        };
+        let plain = draw(f);
+        let x = ink_x(&plain, "글자");
+        let shapes = draw_pointing(Some(egui::pos2(x, top + 13.0)), f);
+        let hover = rects(&shapes, |r| r.fill == theme::HOVER);
+        assert_eq!(hover.len(), 1, "one hover box at {top}");
+        centred(&format!("글자 in its hover box at {top}"), ink(&shapes, "글자"), hover[0].top(), hover[0].bottom(), 0.6);
+    }
+}
+
+/// Where a word's ink is across: the middle of it.
+fn ink_x(shapes: &[Shape], word: &str) -> f32 {
+    shapes
+        .iter()
+        .find_map(|s| match s {
+            Shape::Text(t) if t.galley.job.text == word => Some(t.pos.x + t.galley.size().x / 2.0),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no '{word}'"))
 }
 
 #[test]

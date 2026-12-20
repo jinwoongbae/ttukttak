@@ -550,14 +550,17 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
         let r = Rect::from_min_size(egui::pos2(row.left() + i as f32 * w, row.top()), egui::vec2(w, h));
         let resp = ui.interact(r, back.id.with(("tab", i)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
         let on = *cur == *v;
+        // The words' room; the hover box sits around them, its middle theirs.
+        let words = Rect::from_x_y_ranges(r.x_range(), words_top..=r.bottom() - 1.0);
         if resp.hovered() && !on {
-            p.rect_filled(r.shrink2(egui::vec2(2.0, 3.0)), theme::radius::BUTTON, theme::HOVER);
+            let half = r.bottom() - 3.0 - words.center().y;
+            p.rect_filled(Rect::from_x_y_ranges(r.x_range().shrink(2.0), words.center().y - half..=words.center().y + half), theme::radius::BUTTON, theme::HOVER);
         }
         if on {
             p.rect_filled(Rect::from_min_max(egui::pos2(r.left() + 6.0, r.bottom() - 2.0), egui::pos2(r.right() - 6.0, r.bottom())), 0.0, a.main);
         }
         let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        text_centered(p, Rect::from_x_y_ranges(r.x_range(), words_top..=r.bottom() - 1.0), label, egui::FontId::proportional(theme::size::BODY), col);
+        text_centered(p, words, label, egui::FontId::proportional(theme::size::BODY), col);
         if resp.clicked() {
             *cur = *v;
         }

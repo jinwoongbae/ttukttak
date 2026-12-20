@@ -90,6 +90,8 @@ fn tab(ui: &mut egui::Ui, i: usize, t: &Tab, active: bool) -> (Rect, bool, Optio
     let hovered = resp.hovered();
     let x_rect = Rect::from_center_size(egui::pos2(rect.right() - 15.0, rect.center().y), egui::vec2(18.0, 18.0));
     let x_resp = ui.interact(x_rect, ui.scope_id().with(("tab-x", i)), Sense::click());
+    // Pointing at its ✕ is pointing at the tab too.
+    let hovered = hovered || x_resp.hovered();
     let p = ui.painter();
     if active {
         p.rect_filled(rect.translate(egui::vec2(0.0, 1.0)), radius::WINDOW, Color32::from_black_alpha(60));
@@ -107,8 +109,8 @@ fn tab(ui: &mut egui::Ui, i: usize, t: &Tab, active: bool) -> (Rect, bool, Optio
     let mut job = egui::text::LayoutJob::single_section(t.name.clone(), egui::TextFormat { font_id: font.clone(), color: text_col, ..Default::default() });
     job.wrap = egui::text::TextWrapping { max_width: max_w, max_rows: 1, break_anywhere: true, overflow_character: Some('…') };
     let galley = ui.fonts_mut(|f| f.layout_job(job));
-    let lift = theme::text_lift(ui.ctx(), font.size);
-    p.galley(egui::pos2(badge.right() + 8.0, (rect.center().y - galley.size().y / 2.0 - lift).round()), galley, text_col);
+    let (ink_top, ink_bottom) = crate::controls::ink_span(&galley);
+    p.galley(crate::controls::snap(p, egui::pos2(badge.right() + 8.0, rect.center().y - (ink_top + ink_bottom) / 2.0)), galley, text_col);
     // The close button; a dot instead while unsaved and not pointed at.
     if t.dirty && !hovered && !x_resp.hovered() {
         p.circle_filled(x_rect.center(), 3.5, a.main);
