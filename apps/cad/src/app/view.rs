@@ -81,11 +81,7 @@ impl App {
             .fixed_pos(rect.right_top() + vec2(-8.0, 8.0))
             .pivot(Align2::RIGHT_TOP)
             .show(ui.ctx(), |ui| {
-                egui::Frame::new()
-                    .fill(Color32::from_rgba_unmultiplied(30, 34, 40, 225))
-                    .stroke(Stroke::new(1.0, theme::BORDER))
-                    .corner_radius(6)
-                    .inner_margin(egui::Margin::same(3))
+                ttukttak_ui::controls::floating_frame()
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = 1.0;

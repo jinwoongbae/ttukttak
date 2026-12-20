@@ -22,7 +22,7 @@ pub fn edit_bar(ui: &mut egui::Ui, s: &mut Session, rect: Rect) -> bool {
             egui::Frame::new()
                 .fill(Color32::from_rgba_unmultiplied(48, 38, 24, 240))
                 .stroke(Stroke::new(1.0, theme::WARN))
-                .corner_radius(6)
+                .corner_radius(ttukttak_ui::theme::radius::CARD as u8)
                 .inner_margin(egui::Margin::symmetric(10, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {

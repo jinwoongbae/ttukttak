@@ -4,18 +4,12 @@
 
 use crate::shared::ui::icons::Icon;
 use crate::shared::ui::theme;
-use eframe::egui::{self, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, Color32, Stroke};
 
-pub use ttukttak_ui::controls::{group_body, tool_button, tool_toggle};
+pub use ttukttak_ui::controls::{group_body, tool_button, tool_toggle, tooltip_box};
 
 pub fn menu_item(ui: &mut egui::Ui, label: &str, shortcut: &str) -> bool {
-    let r = ui.add(egui::Button::new(label).shortcut_text(shortcut).min_size(vec2(200.0, 0.0)));
-    if r.clicked() {
-        ui.close();
-        true
-    } else {
-        false
-    }
+    ttukttak_ui::controls::menu_entry(ui, true, label, shortcut).clicked()
 }
 
 pub fn icon_button(ui: &mut egui::Ui, icon: Icon, tip: &str) -> egui::Response {
@@ -35,10 +29,3 @@ pub fn chip(ui: &mut egui::Ui, on: &mut bool, label: &str, key: &str) {
     }
 }
 
-pub fn tooltip_box(p: &egui::Painter, at: Pos2, text: &str, color: Color32) {
-    let galley = p.layout_no_wrap(text.to_string(), FontId::proportional(12.0), color);
-    let r = Rect::from_min_size(at, galley.size() + vec2(10.0, 6.0));
-    p.rect_filled(r, 4.0, Color32::from_rgba_unmultiplied(22, 25, 30, 235));
-    p.rect_stroke(r, 4.0, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
-    p.galley(at + vec2(5.0, 3.0), galley, color);
-}

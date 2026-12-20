@@ -1,6 +1,6 @@
 //! 한자 변환 on screen: the list by the caret, and reading the 한자 key.
 
-use eframe::egui::{self, Color32, Key, Pos2, Rect, Sense, Stroke, Vec2};
+use eframe::egui::{self, Color32, Key, Pos2, Rect, Sense, Vec2};
 
 use crate::entities::editor::{Editor, Pos};
 use crate::shared::ui::theme;
@@ -76,7 +76,7 @@ impl Picker {
         let size = Vec2::new(if wide { 300.0 } else { 216.0 }, 64.0 + PER as f32 * 34.0);
         let pos = Pos2::new(below.x.min(screen.right() - size.x - 8.0).max(8.0), if below.y + size.y > screen.bottom() - 8.0 { below.y - size.y - 30.0 } else { below.y });
         let area = egui::Area::new(egui::Id::new("hanja")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
-            egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).corner_radius(10).inner_margin(egui::Margin::same(8)).shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(90) }).show(ui, |ui| {
+            ttukttak_ui::controls::popup_frame().show(ui, |ui| {
                 ui.set_width(size.x - 16.0);
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {

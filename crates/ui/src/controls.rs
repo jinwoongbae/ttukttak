@@ -138,6 +138,80 @@ pub fn small_icon(ui: &mut egui::Ui, icon: impl Paint, on: bool, tip: &str) -> e
     resp.on_hover_text(tip)
 }
 
+/// One entry of a menu: its words, its shortcut at the right (empty for
+/// none), greyed when not `enabled`. Clicking it closes the menu.
+pub fn menu_entry(ui: &mut egui::Ui, enabled: bool, label: &str, shortcut: &str) -> egui::Response {
+    let r = ui.add_enabled(enabled, egui::Button::new(label).shortcut_text(shortcut).min_size(egui::vec2(MENU_W, 0.0)));
+    if r.clicked() {
+        ui.close();
+    }
+    r
+}
+
+/// How wide menu entries are at least, so the shortcuts line up.
+pub const MENU_W: f32 = 200.0;
+
+/// The small ▾ of a button that opens a list, centred on `c`.
+pub fn drop_arrow(p: &egui::Painter, c: egui::Pos2, color: Color32) {
+    p.add(egui::Shape::convex_polygon(vec![c + egui::vec2(-3.5, -1.75), c + egui::vec2(3.5, -1.75), c + egui::vec2(0.0, 2.25)], color, Stroke::NONE));
+}
+
+/// A field to type a search into, `width` wide (`f32::INFINITY` for all
+/// the room), with the grey words `hint` while empty.
+pub fn search_field(ui: &mut egui::Ui, text: &mut String, hint: &str, width: f32) -> egui::Response {
+    ui.add(egui::TextEdit::singleline(text).hint_text(format!("🔍 {hint}")).desired_width(width))
+}
+
+/// A small pill of words (사용 중, 무료) with its left edge at `left`,
+/// centred on its line; the room it took.
+pub fn badge(p: &egui::Painter, left: egui::Pos2, text: &str, fill: Color32, color: Color32) -> Rect {
+    let r = Rect::from_min_size(egui::pos2(left.x, left.y - 9.0), badge_size(p, text));
+    p.rect_filled(r, 9.0, fill);
+    text_centered(p, r, text, badge_font(), color);
+    r
+}
+
+/// How big `badge` makes a pill of `text`.
+pub fn badge_size(p: &egui::Painter, text: &str) -> egui::Vec2 {
+    let w = p.layout_no_wrap(text.to_string(), badge_font(), Color32::WHITE).size().x;
+    egui::vec2((w + 14.0).round(), 18.0)
+}
+
+fn badge_font() -> egui::FontId {
+    egui::FontId::proportional(theme::size::SMALL - 1.0)
+}
+
+/// The frame of a bar floating over the canvas (view buttons): see-through
+/// dark, so the work shows around it.
+pub fn floating_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(theme::PANEL_DARK.gamma_multiply(0.92))
+        .stroke(Stroke::new(1.0, theme::BORDER))
+        .corner_radius(theme::radius::CARD as u8)
+        .inner_margin(egui::Margin::same(3))
+}
+
+/// The frame of a small window that pops up by the work (한자 고르기): a
+/// shadow under it.
+pub fn popup_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(theme::PANEL)
+        .stroke(Stroke::new(1.0, theme::BORDER))
+        .corner_radius(theme::radius::WINDOW as u8)
+        .inner_margin(egui::Margin::same(8))
+        .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(90) })
+}
+
+/// A note drawn by the pointer on the canvas (a length, a snap), its top
+/// left at `at`.
+pub fn tooltip_box(p: &egui::Painter, at: egui::Pos2, text: &str, color: Color32) {
+    let galley = p.layout_no_wrap(text.to_string(), egui::FontId::proportional(theme::size::BUTTON - 0.5), color);
+    let r = Rect::from_min_size(at, galley.size() + egui::vec2(10.0, 6.0));
+    p.rect_filled(r, theme::radius::BUTTON, theme::PANEL_DARK.gamma_multiply(0.92));
+    p.rect_stroke(r, theme::radius::BUTTON, Stroke::new(1.0, theme::BORDER), StrokeKind::Inside);
+    p.galley(at + egui::vec2(5.0, 3.0), galley, color);
+}
+
 /// Room left of a list row's words.
 pub const ROW_INSET: f32 = 10.0;
 

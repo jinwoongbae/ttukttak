@@ -247,7 +247,7 @@ impl FontPicker {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("글꼴").size(18.0).strong().color(theme::TEXT));
             ui.add_space(12.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("🔍 글꼴 이름 (한글·영문)").desired_width(220.0));
+            let r = ttukttak_ui::controls::search_field(ui, &mut self.query, "글꼴 이름 (한글·영문)", 220.0);
             if self.focus_search {
                 r.request_focus();
                 self.focus_search = false;
@@ -371,10 +371,7 @@ impl FontPicker {
         p.with_clip_rect(Rect::from_min_size(pos2(x, rect.top()), vec2(nw, 30.0))).galley(pos2(x, rect.top() + 10.0), name_g, Color32::WHITE);
         x += nw + 6.0;
         if current {
-            let t = p.layout_no_wrap("사용 중".into(), egui::FontId::proportional(10.5), Color32::WHITE);
-            let tr = Rect::from_min_size(pos2(x, rect.top() + 9.0), t.size() + vec2(10.0, 2.0));
-            p.rect_filled(tr, 7.0, theme::ACCENT_DIM);
-            p.galley(tr.min + vec2(5.0, 1.0), t, Color32::WHITE);
+            ttukttak_ui::controls::badge(&p, pos2(x, rect.top() + 17.0), "사용 중", theme::ACCENT_DIM, Color32::WHITE);
         }
         let fav = self.is_fav(name);
         if star_resp.hovered() {

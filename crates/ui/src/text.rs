@@ -33,3 +33,19 @@ pub fn caption(ui: &mut egui::Ui, text: &str) {
 pub fn hint(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
     ui.label(RichText::new(text.into()).size(size::SMALL).color(theme::TEXT_DIM))
 }
+
+/// What a list or panel says while it has nothing: dim words, centred, with
+/// room above.
+pub fn empty(ui: &mut egui::Ui, text: &str) {
+    ui.add_space(space::XL);
+    ui.vertical_centered(|ui| {
+        ui.label(RichText::new(text).size(size::BODY).color(theme::TEXT_DIM));
+    });
+    ui.add_space(space::M);
+}
+
+/// The same, as a plain line at the left, for a short note in a panel
+/// (선택된 객체 없음).
+pub fn none(ui: &mut egui::Ui, text: &str) -> egui::Response {
+    ui.label(RichText::new(text).size(size::BODY).color(theme::TEXT_DIM))
+}

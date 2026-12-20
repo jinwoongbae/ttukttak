@@ -6,6 +6,7 @@ use super::App;
 use crate::entities::project::model::TrackKind;
 use crate::features::export::ui::Dialog as ExportDialog;
 use crate::shared::ui::theme;
+use ttukttak_ui::controls::menu_entry;
 
 impl App {
     pub(super) fn open_export(&mut self) {
@@ -24,89 +25,89 @@ impl App {
             egui::MenuBar::new().ui(ui, |ui| {
                 ui.menu_button("파일", |ui| {
                     ui.set_min_width(220.0);
-                    if ui.button("새 프로젝트   Ctrl+N").clicked() {
+                    if menu_entry(ui, true, "새 프로젝트", "Ctrl+N").clicked() {
                         self.new_tab();
                         ui.close();
                     }
-                    if ui.button("열기…   Ctrl+O").clicked() {
+                    if menu_entry(ui, true, "열기…", "Ctrl+O").clicked() {
                         self.open_dialog_or(None);
                         ui.close();
                     }
-                    if ui.button("이 탭 닫기   Ctrl+W").clicked() {
+                    if menu_entry(ui, true, "이 탭 닫기", "Ctrl+W").clicked() {
                         self.close_tab(self.cur);
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("저장   Ctrl+S").clicked() {
+                    if menu_entry(ui, true, "저장", "Ctrl+S").clicked() {
                         self.save(false);
                         ui.close();
                     }
-                    if ui.button("다른 이름으로 저장…   Ctrl+Shift+S").clicked() {
+                    if menu_entry(ui, true, "다른 이름으로 저장…", "Ctrl+Shift+S").clicked() {
                         self.save(true);
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("파일 가져오기…   Ctrl+I").clicked() {
+                    if menu_entry(ui, true, "파일 가져오기…", "Ctrl+I").clicked() {
                         self.import_dialog();
                         ui.close();
                     }
-                    if ui.button("내보내기 (MP4)…   Ctrl+E").clicked() {
+                    if menu_entry(ui, true, "내보내기 (MP4)…", "Ctrl+E").clicked() {
                         self.open_export();
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("프로젝트 화면 설정").clicked() {
+                    if menu_entry(ui, true, "프로젝트 화면 설정", "").clicked() {
                         self.selected.clear();
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("끝내기").clicked() {
+                    if menu_entry(ui, true, "끝내기", "").clicked() {
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                         ui.close();
                     }
                 });
                 ui.menu_button("편집", |ui| {
                     ui.set_min_width(220.0);
-                    if ui.add_enabled(self.history.can_undo(&self.project), egui::Button::new("되돌리기   Ctrl+Z")).clicked() {
+                    if menu_entry(ui, self.history.can_undo(&self.project), "되돌리기", "Ctrl+Z").clicked() {
                         self.history.undo(&mut self.project);
                         ui.close();
                     }
-                    if ui.add_enabled(self.history.can_redo(), egui::Button::new("다시 하기   Ctrl+Y")).clicked() {
+                    if menu_entry(ui, self.history.can_redo(), "다시 하기", "Ctrl+Y").clicked() {
                         self.history.redo(&mut self.project);
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("재생 위치에서 자르기   S").clicked() {
+                    if menu_entry(ui, true, "재생 위치에서 자르기", "S").clicked() {
                         self.split();
                         ui.close();
                     }
                     let none = self.selected.is_empty();
-                    if ui.add_enabled(!none, egui::Button::new("지우기   Delete")).clicked() {
+                    if menu_entry(ui, !none, "지우기", "Delete").clicked() {
                         self.project.delete(&self.selected);
                         self.selected.clear();
                         ui.close();
                     }
-                    if ui.add_enabled(!none, egui::Button::new("지우고 뒤 클립 당기기   Shift+Delete")).clicked() {
+                    if menu_entry(ui, !none, "지우고 뒤 클립 당기기", "Shift+Delete").clicked() {
                         self.project.ripple_delete(&self.selected);
                         self.selected.clear();
                         ui.close();
                     }
-                    if ui.add_enabled(self.selected.len() == 1, egui::Button::new("소리 분리")).clicked() {
+                    if menu_entry(ui, self.selected.len() == 1, "소리 분리", "").clicked() {
                         if self.project.detach_audio(self.selected[0]).is_none() {
                             self.status = "분리할 소리가 없습니다".into();
                         }
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button("비디오 트랙 추가").clicked() {
+                    if menu_entry(ui, true, "비디오 트랙 추가", "").clicked() {
                         self.project.add_track(TrackKind::Video);
                         ui.close();
                     }
-                    if ui.button("오디오 트랙 추가").clicked() {
+                    if menu_entry(ui, true, "오디오 트랙 추가", "").clicked() {
                         self.project.add_track(TrackKind::Audio);
                         ui.close();
                     }
-                    if ui.button("빈 트랙 모두 지우기").on_hover_text("클립이 없는 트랙을 지웁니다 (종류마다 하나는 남김)").clicked() {
+                    if menu_entry(ui, true, "빈 트랙 모두 지우기", "").on_hover_text("클립이 없는 트랙을 지웁니다 (종류마다 하나는 남김)").clicked() {
                         let n = self.project.remove_empty_tracks();
                         self.status = if n == 0 { "지울 빈 트랙이 없습니다".into() } else { format!("빈 트랙 {n}개를 지웠습니다") };
                         ui.close();

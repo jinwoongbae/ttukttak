@@ -116,7 +116,7 @@ fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
     egui::Popup::from_toggle_button_response(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_width(280.0);
         let mut q: String = ui.data(|d| d.get_temp(search_id)).unwrap_or_default();
-        let r = ui.add(egui::TextEdit::singleline(&mut q).hint_text("글꼴 찾기").desired_width(f32::INFINITY));
+        let r = ttukttak_ui::controls::search_field(ui, &mut q, "글꼴 찾기", f32::INFINITY);
         if q.is_empty() && !r.has_focus() {
             r.request_focus();
         }

@@ -32,7 +32,7 @@ impl SizeBox {
         }
         p.vline(arrow.left(), rect.y_range().shrink(5.0), Stroke::new(1.0, theme::BORDER_STRONG));
         let c = arrow.center();
-        p.add(egui::Shape::convex_polygon(vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(4.0, -2.0), c + egui::vec2(0.0, 3.0)], if arrow_resp.hovered() || open { Color32::WHITE } else { theme::TEXT_DIM }, Stroke::NONE));
+        ttukttak_ui::controls::drop_arrow(p, c, if arrow_resp.hovered() || open { Color32::WHITE } else { theme::TEXT_DIM });
         if !editing {
             self.text = trim_num(current);
         }

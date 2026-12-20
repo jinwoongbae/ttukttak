@@ -14,7 +14,7 @@ pub fn list(ui: &mut egui::Ui, recent: &RecentFiles) -> Option<PathBuf> {
     section_title(ui, "최근 문서");
     let list = recent.existing();
     if list.is_empty() {
-        ui.label(egui::RichText::new("아직 연 문서가 없습니다").color(theme::TEXT_DIM));
+        ttukttak_ui::text::none(ui, "아직 연 문서가 없습니다");
     }
     let mut pick = None;
     for p in list {

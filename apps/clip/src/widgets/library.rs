@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use eframe::egui::{self, Color32, RichText, Sense, vec2};
+use eframe::egui::{self, Color32, Sense, vec2};
 
 use crate::entities::project::model::*;
 use crate::features::{titles, transition};
@@ -40,10 +40,7 @@ pub fn show(ui: &mut egui::Ui, tab: &mut Tab, p: &Project, strips: &HashMap<Id, 
             }
             ui.add_space(4.0);
             if p.media.is_empty() {
-                ui.add_space(20.0);
-                ui.vertical_centered(|ui| {
-                    ui.label(RichText::new("영상, 소리, 그림 파일을\n여기나 타임라인에 끌어다 놓으세요").color(theme::TEXT_DIM));
-                });
+                ttukttak_ui::text::empty(ui, "영상, 소리, 그림 파일을\n여기나 타임라인에 끌어다 놓으세요");
             }
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 for m in &p.media {

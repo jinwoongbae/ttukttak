@@ -169,10 +169,9 @@ impl Translate {
                 p.text(r.left_top() + egui::vec2(14.0, 11.0), egui::Align2::LEFT_TOP, name, egui::FontId::proportional(15.0), theme::TEXT);
                 p.text(r.left_top() + egui::vec2(14.0, 34.0), egui::Align2::LEFT_TOP, blurb, egui::FontId::proportional(12.0), theme::TEXT_DIM);
                 // The tag, a pill at the top right.
-                let g = p.layout_no_wrap(tag.into(), egui::FontId::proportional(11.0), if tag.contains("무료") { Color32::WHITE } else { theme::TEXT });
-                let pill = Rect::from_min_size(egui::pos2(r.right() - 12.0 - g.size().x - 14.0, r.top() + 10.0), g.size() + egui::vec2(14.0, 6.0));
-                p.rect_filled(pill, 9.0, if tag.contains("무료") { theme::ACCENT_DIM } else { theme::HOVER_STRONG });
-                p.galley(pill.min + egui::vec2(7.0, 3.0), g, Color32::WHITE);
+                let free = tag.contains("무료");
+                let w = ttukttak_ui::controls::badge_size(p, tag).x;
+                ttukttak_ui::controls::badge(p, egui::pos2(r.right() - 12.0 - w, r.top() + 19.0), tag, if on { theme::PANEL_DARK } else if free { theme::ACCENT_DIM } else { theme::HOVER_STRONG }, if free || on { Color32::WHITE } else { theme::TEXT });
                 if on {
                     let c = egui::pos2(r.right() - 16.0, r.bottom() - 16.0);
                     p.circle_filled(c, 7.0, theme::ACCENT);

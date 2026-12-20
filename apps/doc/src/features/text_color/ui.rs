@@ -122,7 +122,7 @@ fn paint_face(ui: &egui::Ui, kind: Ink, rect: Rect, main: Rect, arrow: Rect, lit
         }
     }
     let c = arrow.center() + egui::vec2(0.0, 1.0);
-    p.add(egui::Shape::convex_polygon(vec![c + egui::vec2(-3.5, -2.0), c + egui::vec2(3.5, -2.0), c + egui::vec2(0.0, 2.0)], if arrow_lit { Color32::WHITE } else { theme::TEXT_DIM }, Stroke::NONE));
+    ttukttak_ui::controls::drop_arrow(p, c, if arrow_lit { Color32::WHITE } else { theme::TEXT_DIM });
 }
 
 /// 글자 색: 자동 (black), the theme colours with their tints, the standard ones.

@@ -20,7 +20,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
     ui.separator();
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
         if s.sel.is_empty() {
-            ui.label(egui::RichText::new("선택된 객체 없음").color(theme::TEXT_DIM));
+            ttukttak_ui::text::none(ui, "선택된 객체 없음");
             ui.add_space(8.0);
             section(ui, "도면");
             egui::Grid::new("doc_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| drawing_rows(ui, s));
