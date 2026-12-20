@@ -37,7 +37,7 @@ fn part(ui: &mut egui::Ui, title: &str, m: &mut Option<Motion>, out: bool, len: 
     if let Some(x) = m {
         ui.horizontal(|ui| {
             ui.label("길이");
-            ui.add(number(&mut x.dur).range(0.1..=len.max(0.1)).speed(0.02).unit(" 초").decimals(2));
+            ui.add(number(&mut x.dur).range(0.1..=len.max(0.1)).unit(" 초").decimals(2));
         });
     }
 }

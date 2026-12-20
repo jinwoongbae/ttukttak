@@ -40,7 +40,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip) {
                 });
                 ui.end_row();
                 ui.label("길이");
-                ui.add(number(&mut tr.dur).range(0.1..=5.0).speed(0.02).unit(" 초").decimals(2));
+                ui.add(number(&mut tr.dur).range(0.1..=5.0).unit(" 초").decimals(2));
                 ui.end_row();
             });
         }

@@ -89,24 +89,24 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
                 egui::Grid::new("move_vals").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                     if parts.picture {
                         let tr = &mut c.transform;
-                        key_row(ui, "가로 위치", &mut tr.x, t, 1.0, -pw * 2.0..=pw * 2.0, " px", 1.0);
-                        key_row(ui, "세로 위치", &mut tr.y, t, 1.0, -ph * 2.0..=ph * 2.0, " px", 1.0);
-                        key_row(ui, "크기", &mut tr.scale, t, 100.0, 1.0..=2000.0, " %", 0.5);
-                        key_row(ui, "회전", &mut tr.rotation, t, 1.0, -3600.0..=3600.0, "°", 0.5);
-                        key_row(ui, "불투명도", &mut tr.opacity, t, 100.0, 0.0..=100.0, " %", 0.5);
+                        key_row(ui, "가로 위치", &mut tr.x, t, 1.0, -pw * 2.0..=pw * 2.0, " px");
+                        key_row(ui, "세로 위치", &mut tr.y, t, 1.0, -ph * 2.0..=ph * 2.0, " px");
+                        key_row(ui, "크기", &mut tr.scale, t, 100.0, 1.0..=2000.0, " %");
+                        key_row(ui, "회전", &mut tr.rotation, t, 1.0, -3600.0..=3600.0, "°");
+                        key_row(ui, "불투명도", &mut tr.opacity, t, 100.0, 0.0..=100.0, " %");
                     }
                     if parts.sound {
-                        key_row(ui, "음량", &mut c.volume, t, 100.0, 0.0..=400.0, " %", 0.5);
+                        key_row(ui, "음량", &mut c.volume, t, 100.0, 0.0..=400.0, " %");
                     }
                 });
                 if parts.color {
                     egui::CollapsingHeader::new("색 보정").id_salt("move_color").show(ui, |ui| {
                         egui::Grid::new("move_color_vals").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                             let col = &mut c.color;
-                            key_row(ui, "밝기", &mut col.brightness, t, 100.0, -100.0..=100.0, "", 0.5);
-                            key_row(ui, "대비", &mut col.contrast, t, 100.0, -100.0..=100.0, "", 0.5);
-                            key_row(ui, "채도", &mut col.saturation, t, 100.0, -100.0..=100.0, "", 0.5);
-                            key_row(ui, "색온도", &mut col.temperature, t, 100.0, -100.0..=100.0, "", 0.5);
+                            key_row(ui, "밝기", &mut col.brightness, t, 100.0, -100.0..=100.0, "");
+                            key_row(ui, "대비", &mut col.contrast, t, 100.0, -100.0..=100.0, "");
+                            key_row(ui, "채도", &mut col.saturation, t, 100.0, -100.0..=100.0, "");
+                            key_row(ui, "색온도", &mut col.temperature, t, 100.0, -100.0..=100.0, "");
                         });
                     });
                 }

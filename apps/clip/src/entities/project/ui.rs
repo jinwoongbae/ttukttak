@@ -9,15 +9,14 @@ use ttukttak_ui::widgets::number;
 /// One row of a two-column grid (name, value). A value that moves (has
 /// keyframes) is shown at `local` seconds into the clip but changed in the
 /// 움직임 section, where its start and end looks are.
-#[allow(clippy::too_many_arguments)]
-pub fn anim_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, local: f64, factor: f32, range: std::ops::RangeInclusive<f32>, suffix: &str, default: f32, speed: f64) {
+pub fn anim_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, local: f64, factor: f32, range: std::ops::RangeInclusive<f32>, suffix: &str) {
     ui.label(label);
     if a.animated() {
         let mut v = a.at(local) * factor;
         ui.add_enabled(false, number(&mut v).unit(suffix).decimals(1)).on_disabled_hover_text("움직임으로 바뀌는 값입니다. 위 '움직임' 칸에서 시작·끝 모습을 고칩니다");
     } else {
         let mut v = a.value * factor;
-        if ui.add(number(&mut v).range(range).speed(speed).unit(suffix).decimals(1).reset(default * factor)).changed() {
+        if ui.add(number(&mut v).range(range).unit(suffix).decimals(1)).changed() {
             a.value = v / factor;
         }
     }
@@ -25,11 +24,10 @@ pub fn anim_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, local: f64, factor
 }
 
 /// A value row editing the key at `t` (a movement's start or end).
-#[allow(clippy::too_many_arguments)]
-pub fn key_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, t: f64, factor: f32, range: std::ops::RangeInclusive<f32>, suffix: &str, speed: f64) {
+pub fn key_row(ui: &mut egui::Ui, label: &str, a: &mut Anim, t: f64, factor: f32, range: std::ops::RangeInclusive<f32>, suffix: &str) {
     ui.label(label);
     let mut v = a.at(t) * factor;
-    if ui.add(number(&mut v).range(range).speed(speed).unit(suffix).decimals(1)).changed() {
+    if ui.add(number(&mut v).range(range).unit(suffix).decimals(1)).changed() {
         a.set_key(t, v / factor);
     }
     ui.end_row();

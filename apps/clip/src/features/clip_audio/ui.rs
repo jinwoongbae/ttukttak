@@ -12,7 +12,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
     if heard {
         section(ui, "소리", true, |ui| {
             egui::Grid::new("sound").num_columns(3).spacing([6.0, 5.0]).show(ui, |ui| {
-                anim_row(ui, "음량", &mut c.volume, local, 100.0, 0.0..=400.0, " %", 1.0, 0.5);
+                anim_row(ui, "음량", &mut c.volume, local, 100.0, 0.0..=400.0, " %");
             });
         });
     } else if c.audio_detached {
@@ -22,10 +22,10 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
         egui::Grid::new("fades").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
             let max = c.len;
             ui.label("페이드 인");
-            ui.add(number(&mut c.fade_in).range(0.0..=max).speed(0.02).unit(" 초").decimals(2));
+            ui.add(number(&mut c.fade_in).range(0.0..=max).unit(" 초").decimals(2));
             ui.end_row();
             ui.label("페이드 아웃");
-            ui.add(number(&mut c.fade_out).range(0.0..=max).speed(0.02).unit(" 초").decimals(2));
+            ui.add(number(&mut c.fade_out).range(0.0..=max).unit(" 초").decimals(2));
             ui.end_row();
         });
     });

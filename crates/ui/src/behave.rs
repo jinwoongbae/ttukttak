@@ -240,6 +240,8 @@ fn clickable_things_show_the_pointing_hand() {
     }
 }
 
+
+
 #[derive(Default)]
 struct Num {
     v: f64,
@@ -248,67 +250,64 @@ struct Num {
     int_rect: Rect,
 }
 
-/// The number field: dragging right raises it within its range, a click
-/// lets you type a value (with or without its unit), a double click goes
-/// back to its reset value.
+/// The number field only takes typing: dragging leaves it alone, a click
+/// lets you type (with or without its unit), Enter takes it within its
+/// range, Esc leaves it as it was.
 #[test]
-fn a_number_field_drags_takes_typing_and_resets() {
+fn a_number_field_takes_typing_only() {
     use crate::widgets::number;
     let mut s = Sim::new();
     let mut st = Num { v: 10.0, n: 5, ..Default::default() };
     let f: fn(&mut egui::Ui, &mut Num) = |ui, st| {
-        st.rect = ui.add(number(&mut st.v).range(0.0..=40.0).speed(0.5).unit(" px").reset(12.0)).rect.into();
+        st.rect = ui.add(number(&mut st.v).range(0.0..=40.0).unit(" px")).rect.into();
         st.int_rect = ui.add(number(&mut st.n).range(1..=60).unit(" 칸")).rect.into();
     };
+    let enter = || Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    let esc = || Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
     s.frame(&mut st, f);
     let c = st.rect.center();
-    // Drag 20 points right at 0.5 a point: +10.
+    // Dragging does nothing.
     s.hover(c);
     s.frame(&mut st, f);
     s.press(c, true);
     s.frame(&mut st, f);
-    for dx in [5.0, 10.0, 20.0] {
-        s.hover(c + egui::vec2(dx, 0.0));
-        s.frame(&mut st, f);
-    }
-    s.press(c + egui::vec2(20.0, 0.0), false);
+    s.hover(c + egui::vec2(60.0, 0.0));
     s.frame(&mut st, f);
-    assert_eq!(st.v, 20.0, "dragged up");
-    // Far past the end stays at the end.
-    s.press(c, true);
+    s.press(c + egui::vec2(60.0, 0.0), false);
     s.frame(&mut st, f);
-    s.hover(c + egui::vec2(400.0, 0.0));
+    s.events.push(esc());
     s.frame(&mut st, f);
-    s.press(c + egui::vec2(400.0, 0.0), false);
-    s.frame(&mut st, f);
-    assert_eq!(st.v, 40.0, "kept within the range");
-    // Click, type, Enter.
+    assert_eq!(st.v, 10.0, "dragging leaves it alone");
+    // Click, type over it, Enter.
     s.click(c, &mut st, f);
-    s.frame(&mut st, f);
     s.events.push(Event::Text("7.5 px".into()));
     s.frame(&mut st, f);
-    s.events.push(Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() });
+    s.events.push(enter());
     s.frame(&mut st, f);
     s.frame(&mut st, f);
     assert_eq!(st.v, 7.5, "typed value taken, unit ignored");
-    // Double click goes back to 12.
-    s.hover(c);
+    // Past the range: kept at its end.
+    s.click(c, &mut st, f);
+    s.events.push(Event::Text("99".into()));
     s.frame(&mut st, f);
-    for _ in 0..2 {
-        s.press(c, true);
-        s.frame(&mut st, f);
-        s.press(c, false);
-        s.frame(&mut st, f);
-    }
+    s.events.push(enter());
     s.frame(&mut st, f);
-    assert_eq!(st.v, 12.0, "double click reset");
-    // Whole numbers stay whole while dragging.
-    let ci = st.int_rect.center();
-    s.press(ci, true);
     s.frame(&mut st, f);
-    s.hover(ci + egui::vec2(7.0, 0.0));
+    assert_eq!(st.v, 40.0, "kept within the range");
+    // Esc leaves it.
+    s.click(c, &mut st, f);
+    s.events.push(Event::Text("3".into()));
     s.frame(&mut st, f);
-    s.press(ci + egui::vec2(7.0, 0.0), false);
+    s.events.push(esc());
     s.frame(&mut st, f);
-    assert!(st.n > 5, "whole number raised: {}", st.n);
+    s.frame(&mut st, f);
+    assert_eq!(st.v, 40.0, "Esc kept the old value");
+    // Whole numbers stay whole.
+    s.click(st.int_rect.center(), &mut st, f);
+    s.events.push(Event::Text("12.7".into()));
+    s.frame(&mut st, f);
+    s.events.push(enter());
+    s.frame(&mut st, f);
+    s.frame(&mut st, f);
+    assert_eq!(st.n, 13, "rounded to a whole number");
 }
