@@ -2,12 +2,14 @@
 #   dist\ttukttak-doc-<version>-windows-x64\  and a .zip of it, then the
 #   installer when Inno Setup is there.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-#   -SkipBuild      use the exe already in target\release (e.g. a signed one)
+#   -SkipBuild      use the exe already in the workspace's target\release (e.g. a signed one)
 #   -SkipInstaller  stop after the folder and zip
 param([switch]$SkipBuild, [switch]$SkipInstaller)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+# The workspace (two folders up) builds every app into one target folder.
+$target = Join-Path (Split-Path -Parent (Split-Path -Parent $root)) 'target'
 
 $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 $name = "ttukttak-doc-$version-windows-x64"
@@ -23,7 +25,7 @@ if (-not $SkipBuild) {
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
-Copy-Item target\release\ttukttak-doc.exe $out
+Copy-Item (Join-Path $target "release\ttukttak-doc.exe") $out
 Copy-Item LICENSE, README.md, THIRD_PARTY_NOTICES.md $out
 Copy-Item third_party\fonts (Join-Path $out 'fonts') -Recurse
 # 뚝딱체 (Bold, Bold Italic), the series' own typeface, from the repository.

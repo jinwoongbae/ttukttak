@@ -26,7 +26,7 @@ C 런타임을 exe 안에 넣어 빌드하므로(`.cargo/config.toml`) Visual C+
 - 시작 메뉴 바로가기, 바탕화면 바로가기(선택), "연결 프로그램" 목록 등록, DXF/DWG 기본 프로그램 지정(선택, 기본은 꺼짐), 설정 앱에서 제거.
 - 아이콘은 `scripts\make_icon.py`로 그립니다(`assets\icon.ico`, `build.rs`가 exe에 넣음).
 - 코드 서명: [Code signing policy](CODE_SIGNING_POLICY.md). SignPath Foundation의 무료 서명을 신청할 준비가 되어 있고, 승인 전까지는 서명이 없어 처음 실행할 때 Windows SmartScreen 경고가 뜰 수 있습니다.
-- GitHub에 `v0.1.0` 같은 태그를 올리면 `.github/workflows/release.yml`이 빌드·(승인 후) 서명·릴리스까지 합니다.
+- GitHub에 `cad-v0.1.0` 같은 태그를 올리면 저장소 맨 위의 `.github/workflows/release-cad.yml`이 빌드·(승인 후) 서명·릴리스까지 합니다.
 
 ## 기능
 

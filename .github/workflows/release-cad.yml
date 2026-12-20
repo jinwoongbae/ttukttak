@@ -1,17 +1,18 @@
 # Builds the Windows release from this repository's source and, once the
 # project is accepted by SignPath Foundation, has it signed.
 #
-# Runs on a "v*" tag (e.g. v0.1.0) or by hand from the Actions tab.
+# Runs on a "cad-v*" tag (e.g. cad-v0.1.0) or by hand from the Actions tab.
+# Steps run in apps/cad; paths given to actions are from the repository root.
 # Until the SignPath settings below exist, it still builds everything,
 # just unsigned. Settings (repository → Settings → Secrets and variables):
 #   secret   SIGNPATH_API_TOKEN
 #   variable SIGNPATH_ORGANIZATION_ID
 # Signing needs an approver to OK each request on signpath.io.
-name: release
+name: release-cad
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["cad-v*"]
   workflow_dispatch:
 
 permissions:
@@ -20,6 +21,9 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/cad
     env:
       SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
     steps:
@@ -27,10 +31,19 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      # The fonts that ship with the program, checked by hash (the tests use them too).
-      - name: Fetch fonts
+      # The DWG converter: LibreDWG's own Windows release, checked by hash.
+      - name: Fetch LibreDWG 0.15
         shell: pwsh
-        run: ./scripts/fetch_fonts.ps1
+        run: |
+          $zip = "$env:RUNNER_TEMP\libredwg.zip"
+          Invoke-WebRequest https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15-win64.zip -OutFile $zip
+          $h = (Get-FileHash $zip -Algorithm SHA256).Hash
+          if ($h -ne 'D1470A554DF855D6ADC6423E6E6DC564FF1AC64506D552C34816CE6B454E23DA') { throw "LibreDWG hash $h" }
+          Expand-Archive $zip "$env:RUNNER_TEMP\libredwg"
+          foreach ($f in 'dwg2dxf.exe', 'dwgread.exe', 'dxf2dwg.exe', 'libredwg-0.dll', 'libiconv-2.dll') {
+            $src = Get-ChildItem "$env:RUNNER_TEMP\libredwg" -Recurse -Filter $f | Select-Object -First 1
+            Copy-Item $src.FullName third_party\libredwg\ -Force
+          }
 
       - name: Test
         run: cargo test --locked
@@ -55,21 +68,21 @@ jobs:
           $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
           "version=$v" >> $env:GITHUB_OUTPUT
 
-      # --- 1st signing: our own program inside the folder (not the fonts)
+      # --- 1st signing: our own program inside the folder (not LibreDWG's files)
       - name: Upload unsigned program
         if: env.SIGN == 'true'
         id: unsigned-program
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-program
-          path: dist/ttukttak-doc-${{ steps.v.outputs.version }}-windows-x64/ttukttak-doc.exe
+          path: apps/cad/dist/ttukttak-cad-${{ steps.v.outputs.version }}-windows-x64/ttukttak-cad.exe
       - name: Sign program
         if: env.SIGN == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ttukttak-doc
+          project-slug: ttukttak-cad
           signing-policy-slug: release-signing
           artifact-configuration-slug: program
           github-artifact-id: ${{ steps.unsigned-program.outputs.artifact-id }}
@@ -79,7 +92,7 @@ jobs:
         if: env.SIGN == 'true'
         shell: pwsh
         run: |
-          Copy-Item signed-program\ttukttak-doc.exe target\release\ttukttak-doc.exe -Force
+          Copy-Item $env:GITHUB_WORKSPACE\signed-program\ttukttak-cad.exe $env:GITHUB_WORKSPACE\target\release\ttukttak-cad.exe -Force
           ./scripts/package.ps1 -SkipBuild -SkipInstaller
 
       # --- installer from the (signed) program
@@ -94,14 +107,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-setup
-          path: dist/ttukttak-doc-${{ steps.v.outputs.version }}-setup.exe
+          path: apps/cad/dist/ttukttak-cad-${{ steps.v.outputs.version }}-setup.exe
       - name: Sign installer
         if: env.SIGN == 'true'
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ttukttak-doc
+          project-slug: ttukttak-cad
           signing-policy-slug: release-signing
           artifact-configuration-slug: installer
           github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
@@ -110,21 +123,22 @@ jobs:
       - name: Use the signed installer
         if: env.SIGN == 'true'
         shell: pwsh
-        run: Copy-Item signed-setup\*.exe dist\ -Force
+        run: Copy-Item $env:GITHUB_WORKSPACE\signed-setup\*.exe dist\ -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ttukttak-doc-${{ steps.v.outputs.version }}-windows
+          name: ttukttak-cad-${{ steps.v.outputs.version }}-windows
           path: |
-            dist/*.zip
-            dist/*-setup.exe
+            apps/cad/dist/*.zip
+            apps/cad/dist/*-setup.exe
 
-      # A tag makes a GitHub release with the files.
+      # A tag makes a GitHub release with the files. GPL: LibreDWG's source
+      # is linked from the release notes (and libredwg/README.md in the zip).
       - name: Release
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $notes = "Windows 설치 파일과 압축 파일입니다.`n`n함께 들어 있는 글꼴은 모두 SIL Open Font License 1.1이며, 라이선스는 fonts\licenses에 있습니다."
-          gh release create $env:GITHUB_REF_NAME dist/*.zip dist/*-setup.exe --title "뚝딱문서 $env:GITHUB_REF_NAME" --notes $notes
+          $notes = "Windows 설치 파일과 압축 파일입니다.`n`nDWG 변환에 쓰는 LibreDWG 0.15 (GPL-3.0) 소스: https://github.com/LibreDWG/libredwg/releases/download/0.15/libredwg-0.15.tar.xz"
+          gh release create $env:GITHUB_REF_NAME dist/*.zip dist/*-setup.exe --title "뚝딱캐드 v${{ steps.v.outputs.version }}" --notes $notes

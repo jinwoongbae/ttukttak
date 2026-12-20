@@ -37,11 +37,8 @@ pub(super) fn find_tool(name: &str) -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let dir = exe.parent()?;
     let mut places = vec![dir.join("libredwg").join(name), dir.join(name)];
-    // Running from a build (target/debug, target/debug/deps): the
-    // repository root is a few folders up.
-    for up in dir.ancestors().skip(1).take(3) {
-        places.push(up.join("third_party").join("libredwg").join(name));
-    }
+    // Running from a build (the workspace's target/debug): next to the sources.
+    places.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("third_party").join("libredwg").join(name));
     places.into_iter().find(|p| p.is_file())
 }
 

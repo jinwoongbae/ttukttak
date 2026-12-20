@@ -8,7 +8,7 @@ SignPath의 무료 코드 서명을 사용하며, 인증서는 SignPath Foundati
 
 ## 무엇에 서명하나
 
-- 이 저장소의 소스에서 GitHub Actions(`.github/workflows/release.yml`)가 자동으로 빌드한 파일만 서명합니다.
+- 이 저장소의 소스에서 GitHub Actions(저장소 맨 위의 `.github/workflows/release-doc.yml`)가 자동으로 빌드한 파일만 서명합니다.
   - `ttukttak-doc.exe` (프로그램)
   - `ttukttak-doc-<버전>-setup.exe` (설치 프로그램)
 - 함께 배포하는 글꼴 파일(`fonts\` 폴더)은 서명 대상이 아닙니다.

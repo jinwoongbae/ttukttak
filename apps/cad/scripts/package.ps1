@@ -1,12 +1,14 @@
 ﻿# Builds the release exe and puts together the folder people get:
 #   dist\ttukttak-cad-<version>-windows-x64\  and a .zip of it.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File scripts\package.ps1
-#   -SkipBuild      use the exe already in target\release (e.g. a signed one)
+#   -SkipBuild      use the exe already in the workspace's target\release (e.g. a signed one)
 #   -SkipInstaller  stop after the folder and zip
 param([switch]$SkipBuild, [switch]$SkipInstaller)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+# The workspace (two folders up) builds every app into one target folder.
+$target = Join-Path (Split-Path -Parent (Split-Path -Parent $root)) 'target'
 
 $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 $name = "ttukttak-cad-$version-windows-x64"
@@ -21,7 +23,7 @@ if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force (Join-Path $out 'libredwg') | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $out 'samples') | Out-Null
 
-Copy-Item target\release\ttukttak-cad.exe $out
+Copy-Item (Join-Path $target "release\ttukttak-cad.exe") $out
 Copy-Item LICENSE, README.md $out
 foreach ($f in 'dwg2dxf.exe', 'dwgread.exe', 'dxf2dwg.exe', 'libredwg-0.dll', 'libiconv-2.dll', 'README.md') {
     Copy-Item (Join-Path 'third_party\libredwg' $f) (Join-Path $out 'libredwg')
