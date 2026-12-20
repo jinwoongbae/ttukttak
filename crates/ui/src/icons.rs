@@ -24,6 +24,19 @@ pub enum Common {
     DockIn,
 }
 
+/// Anything a button can show: a program's own icon set, or `Common`.
+/// The shared buttons in `controls` take any of them.
+pub trait Paint: Copy {
+    /// Paint inside `r` (designed on a 24x24 grid). `accent` colours details.
+    fn paint(self, p: &Painter, r: Rect, color: Color32, accent: Color32);
+}
+
+impl Paint for Common {
+    fn paint(self, p: &Painter, r: Rect, color: Color32, accent: Color32) {
+        paint(p, r, self, color, accent);
+    }
+}
+
 /// Paint `icon` inside `r`. `accent` colours details.
 #[allow(unused_variables)]
 pub fn paint(p: &Painter, r: Rect, icon: Common, color: Color32, accent: Color32) {

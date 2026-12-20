@@ -61,6 +61,12 @@ pub enum Icon {
     Plus,
 }
 
+impl ttukttak_ui::icons::Paint for Icon {
+    fn paint(self, p: &Painter, r: Rect, color: Color32, _accent: Color32) {
+        paint(p, r, self, color);
+    }
+}
+
 /// Paint `icon` inside `r` (designed on a 24x24 grid).
 pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32) {
     let s = r.width().min(r.height()) / 24.0;

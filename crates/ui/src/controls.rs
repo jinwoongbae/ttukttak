@@ -1,0 +1,126 @@
+//! Pieces every 뚝딱 program builds its screens from: ribbon groups with a
+//! caption and a divider, big tool buttons, small icon buttons. They draw in
+//! the program's accent, read from the look `theme::apply` set.
+
+use egui::{self, Color32, Rect, Sense, Stroke, StrokeKind};
+
+use crate::icons::Paint;
+use crate::theme::{self, Accent};
+
+/// The program's accent, as `theme::apply` set it.
+pub fn accent(ui: &egui::Ui) -> Accent {
+    let s = &ui.visuals().selection;
+    Accent { main: s.stroke.color, dim: s.bg_fill }
+}
+
+/// A ribbon group: its tools, a caption underneath, a divider after. In a
+/// wrapping row a group that will not fit goes whole to the next row.
+pub fn group(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
+    // Its width as last drawn decides.
+    let id = egui::Id::unique(("toolbar-group", title));
+    let room = ui.max_rect().right() - ui.cursor().left();
+    if let Some(w) = ui.data(|d| d.get_temp::<f32>(id))
+        && w > room
+        && ui.cursor().left() > ui.max_rect().left() + 10.0
+    {
+        ui.end_row();
+    }
+    let known = ui.data(|d| d.get_temp::<f32>(id)).is_some();
+    let w = group_body(ui, title, add);
+    ui.data_mut(|d| d.insert_temp(id, w));
+    if !known {
+        // Width not known yet: this frame's rows may be wrong, so draw it again
+        // before anything shows.
+        ui.ctx().request_discard("toolbar group measured");
+    }
+}
+
+/// Draws a group where it stands (no wrapping); how wide it came out, with
+/// its divider.
+pub fn group_body(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) -> f32 {
+    let body = ui.vertical(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let row = ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 1.0;
+            ui.set_min_height(56.0);
+            add(ui);
+        });
+        let (r, _) = ui.allocate_exact_size(egui::vec2(row.response.rect.width(), 16.0), Sense::hover());
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, title, egui::FontId::proportional(11.0), theme::TEXT_DIM);
+    });
+    ui.add_space(5.0);
+    let (r, _) = ui.allocate_exact_size(egui::vec2(1.0, 66.0), Sense::hover());
+    ui.painter().vline(r.center().x, r.y_range(), Stroke::new(1.0, theme::BORDER));
+    ui.add_space(5.0);
+    // The group and its divider (measured apart: the divider may have wrapped).
+    body.response.rect.width() + 11.0
+}
+
+/// A big ribbon button: the icon over its name.
+pub fn tool_button(ui: &mut egui::Ui, icon: impl Paint, label: &str, tip: &str) -> egui::Response {
+    tool_toggle(ui, icon, label, false, tip)
+}
+
+/// A big ribbon button that shows whether it is `on` (say the tool in use).
+pub fn tool_toggle(ui: &mut egui::Ui, icon: impl Paint, label: &str, on: bool, tip: &str) -> egui::Response {
+    let a = accent(ui);
+    // As wide as its name needs, never narrower than 42, so short names sit closer.
+    let text_w = ui.fonts_mut(|f| f.layout_no_wrap(label.to_string(), egui::FontId::proportional(11.5), Color32::WHITE).size().x);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2((text_w + 10.0).max(42.0).round(), 56.0), Sense::click());
+    let p = ui.painter();
+    if on {
+        p.rect_filled(rect, 6.0, a.dim);
+        p.rect_stroke(rect, 6.0, Stroke::new(1.0, a.main), StrokeKind::Inside);
+    } else if resp.is_pointer_button_down_on() {
+        p.rect_filled(rect, 6.0, a.dim);
+    } else if resp.hovered() {
+        p.rect_filled(rect, 6.0, theme::HOVER);
+    }
+    let col = if on { Color32::WHITE } else if resp.hovered() { Color32::from_rgb(240, 244, 250) } else { theme::TEXT };
+    let ir = Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 19.0), egui::vec2(24.0, 24.0));
+    icon.paint(p, ir, col, a.main);
+    let text = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
+    p.text(egui::pos2(rect.center().x, rect.bottom() - 10.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.5), text);
+    resp.on_hover_text(tip)
+}
+
+/// The size of the ribbon's small buttons; every row of them shares it.
+pub const BTN: egui::Vec2 = egui::vec2(26.0, 26.0);
+
+/// The background of a small button: accent when `on`, a tint under the pointer.
+pub fn small_frame(ui: &egui::Ui, rect: Rect, resp: &egui::Response, on: bool) {
+    let a = accent(ui);
+    let p = ui.painter();
+    if on {
+        p.rect_filled(rect, 4.0, a.dim);
+        p.rect_stroke(rect, 4.0, Stroke::new(1.0, a.main), StrokeKind::Inside);
+    } else if resp.hovered() {
+        p.rect_filled(rect, 4.0, theme::HOVER);
+    }
+}
+
+/// A small icon button, `BTN` big.
+pub fn small_icon(ui: &mut egui::Ui, icon: impl Paint, on: bool, tip: &str) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(BTN, Sense::click());
+    small_frame(ui, rect, &resp, on);
+    let col = if on || resp.hovered() { Color32::WHITE } else { theme::TEXT };
+    icon.paint(ui.painter(), rect.shrink2(egui::vec2(5.0, 3.5)), col, accent(ui).main);
+    resp.on_hover_text(tip)
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::Color32;
+
+    #[test]
+    fn buttons_draw_in_the_programs_accent() {
+        let ctx = egui::Context::default();
+        let want = crate::theme::Accent { main: Color32::from_rgb(1, 2, 3), dim: Color32::from_rgb(4, 5, 6) };
+        crate::theme::apply(&ctx, want, None);
+        let mut got = None;
+        let mut o = ctx.run_ui(egui::RawInput::default(), |ui| got = Some(super::accent(ui)));
+        o.textures_delta.clear();
+        let got = got.unwrap();
+        assert_eq!((got.main, got.dim), (want.main, want.dim));
+    }
+}

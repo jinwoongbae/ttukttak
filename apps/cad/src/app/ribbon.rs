@@ -89,65 +89,63 @@ impl App {
             ui.spacing_mut().item_spacing.x = 2.0;
             let mut clicked: Option<&'static str> = None;
             let mut file_action: Option<u8> = None;
-            ribbon_group(ui, "파일", |ui| {
+            group_body(ui, "파일", |ui| {
                 for (k, icon, label) in [(0u8, Icon::New, "새로"), (1, Icon::Open, "열기"), (2, Icon::Save, "저장")] {
-                    if tool_button(ui, icon, label, false, label).clicked() {
+                    if tool_button(ui, icon, label, label).clicked() {
                         file_action = Some(k);
                     }
                 }
+                if tool_button(ui, Icon::Undo, "되돌리기", "실행 취소 (Ctrl+Z)").clicked() {
+                    self.s.undo();
+                }
+                if tool_button(ui, Icon::Redo, "다시", "다시 실행 (Ctrl+Y)").clicked() {
+                    self.s.redo();
+                }
             });
-            ribbon_group(ui, "그리기", |ui| {
+            group_body(ui, "그리기", |ui| {
                 for tool in DRAW {
-                    if tool_button(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
+                    if tool_toggle(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
                         clicked = Some(tool.cmd);
                     }
                 }
             });
-            ribbon_group(ui, "주석", |ui| {
+            group_body(ui, "주석", |ui| {
                 for tool in ANNOTATE {
-                    if tool_button(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
+                    if tool_toggle(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
                         clicked = Some(tool.cmd);
                     }
                 }
             });
-            ribbon_group(ui, "블록", |ui| {
+            group_body(ui, "블록", |ui| {
                 for tool in BLOCKS {
-                    if tool_button(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("블록 {} ({})", tool.label, tool.key)).clicked() {
+                    if tool_toggle(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("블록 {} ({})", tool.label, tool.key)).clicked() {
                         clicked = Some(tool.cmd);
                     }
                 }
             });
-            ribbon_group(ui, "수정", |ui| {
+            group_body(ui, "수정", |ui| {
                 for tool in MODIFY {
-                    if tool_button(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
+                    if tool_toggle(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
                         clicked = Some(tool.cmd);
                     }
                 }
             });
-            ribbon_group(ui, "3D", |ui| {
+            group_body(ui, "3D", |ui| {
                 for tool in SOLID {
-                    if tool_button(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
+                    if tool_toggle(ui, tool.icon, tool.label, is_active(active, tool.label), &format!("{} ({})", tool.label, tool.key)).clicked() {
                         clicked = Some(tool.cmd);
                     }
                 }
             });
             let mut view: Option<Option<StdView>> = None;
-            ribbon_group(ui, "보기", |ui| {
+            group_body(ui, "보기", |ui| {
                 for (icon, label, v) in [(Icon::ViewTop, "위", StdView::Top), (Icon::ViewFront, "앞", StdView::Front), (Icon::ViewRight, "오른쪽", StdView::Right), (Icon::ViewIso, "등각", StdView::Iso)] {
-                    if tool_button(ui, icon, label, false, &format!("{label} 보기")).clicked() {
+                    if tool_button(ui, icon, label, &format!("{label} 보기")).clicked() {
                         view = Some(Some(v));
                     }
                 }
-                if tool_button(ui, Icon::Fit, "전체", false, "전체 보기 (Z)").clicked() {
+                if tool_button(ui, Icon::Fit, "전체", "전체 보기 (Z)").clicked() {
                     view = Some(None);
-                }
-            });
-            ribbon_group(ui, "기록", |ui| {
-                if tool_button(ui, Icon::Undo, "취소", false, "실행 취소 (Ctrl+Z)").clicked() {
-                    self.s.undo();
-                }
-                if tool_button(ui, Icon::Redo, "다시", false, "다시 실행 (Ctrl+Y)").clicked() {
-                    self.s.redo();
                 }
             });
             if let Some(c) = clicked {
