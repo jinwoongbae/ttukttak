@@ -82,12 +82,16 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: 
     if let Some(why) = disabled {
         back.on_hover_text(why);
     }
-    let w = row.width() / items.len().max(1) as f32;
     let p = ui.painter();
+    let px = |v: f32| (v * p.pixels_per_point()).round() / p.pixels_per_point();
+    // Every edge on a whole pixel, so the chosen box sits square in its slot.
+    let n = items.len().max(1);
+    let edge = |i: usize| px(row.left() + row.width() * i as f32 / n as f32);
     p.rect_filled(row, 5.0, Color32::from_rgb(38, 42, 48));
+    p.rect_stroke(row, 5.0, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
     let mut picked = None;
     for (i, (v, label, tip)) in items.iter().enumerate() {
-        let r = Rect::from_min_size(egui::pos2(row.left() + i as f32 * w, row.top()), egui::vec2(w, row.height()));
+        let r = Rect::from_x_y_ranges(edge(i)..=edge(i + 1), row.y_range());
         let on = cur == Some(*v);
         let sense = if disabled.is_some() { Sense::hover() } else { Sense::click() };
         let mut resp = ui.interact(r, id.with(("segment", i)), sense);
@@ -104,7 +108,9 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: 
             p.vline(r.left(), r.shrink2(egui::vec2(0.0, 7.0)).y_range(), Stroke::new(1.0, theme::BORDER));
         }
         let col = if disabled.is_some() { theme::TEXT_DIM.gamma_multiply(0.7) } else if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        p.text(r.center(), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), col);
+        // The UI font sits low in its line; lift it so the letters are
+        // centred in the box, not their line.
+        p.text(egui::pos2(r.center().x, px(r.center().y - 1.5)), egui::Align2::CENTER_CENTER, *label, egui::FontId::proportional(12.5), col);
         if disabled.is_none() {
             resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
             if !tip.is_empty() {
@@ -118,14 +124,9 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: 
     picked
 }
 
-/// A colour well for an RGBA colour (not premultiplied).
+/// A colour well for an RGBA colour (not premultiplied): the series' palette.
 pub fn color_button(ui: &mut egui::Ui, c: &mut [u8; 4]) -> egui::Response {
-    let mut col = Color32::from_rgba_unmultiplied(c[0], c[1], c[2], c[3]);
-    let r = ui.color_edit_button_srgba(&mut col);
-    if r.changed() {
-        *c = col.to_srgba_unmultiplied();
-    }
-    r
+    ttukttak_ui::color::color_well(ui, c, true)
 }
 
 /// A panel's tabs: one row across the panel, the open one in bright text over

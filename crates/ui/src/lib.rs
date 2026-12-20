@@ -1,8 +1,10 @@
 //! What every 뚝딱 program looks like: the dark chrome and its fonts
 //! (`theme`), the icons they all draw the same way (`icons`), and the
-//! toolbar groups and buttons their screens are built from (`controls`).
+//! toolbar groups and buttons their screens are built from (`controls`), and
+//! the colour palette and chooser (`color`).
 //! Each program brings its own accent colour and its own icons on top.
 
+pub mod color;
 pub mod controls;
 pub mod icons;
 pub mod theme;

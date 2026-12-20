@@ -56,9 +56,10 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
         }
     });
     setting_row(ui, "배경색", |ui| {
-        let mut c = Color32::from_rgb(p.background[0], p.background[1], p.background[2]);
-        if ui.color_edit_button_srgba(&mut c).changed() {
-            p.background = [c.r(), c.g(), c.b()];
+        let [r, g, b] = p.background;
+        let mut c = [r, g, b, 255];
+        if ttukttak_ui::color::color_well(ui, &mut c, false).changed() {
+            p.background = [c[0], c[1], c[2]];
         }
         ui.label(RichText::new("클립이 없는 곳에 보이는 색").small().color(theme::TEXT_DIM));
     });
