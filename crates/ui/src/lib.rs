@@ -6,6 +6,8 @@
 //! Each program brings its own accent colour and its own icons on top.
 
 #[cfg(test)]
+mod behave;
+#[cfg(test)]
 mod checks;
 pub mod color;
 pub mod controls;
