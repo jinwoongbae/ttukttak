@@ -8,6 +8,7 @@ use crate::entities::project::model::Project;
 use crate::shared::lib::timecode;
 use crate::shared::ui::controls::{panel_heading, segmented, setting_row};
 use crate::shared::ui::theme;
+use ttukttak_ui::controls::small_words;
 
 /// Behind the cards and tiles.
 
@@ -41,7 +42,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
         ui.add(egui::DragValue::new(&mut p.width).range(16..=7680).speed(2).suffix(" px"));
         ui.label(RichText::new("×").color(theme::TEXT_DIM));
         ui.add(egui::DragValue::new(&mut p.height).range(16..=7680).speed(2).suffix(" px"));
-        if ui.small_button("⇄").on_hover_text("가로·세로 바꾸기").clicked() {
+        if ui.small_button(small_words(ui, "⇄")).on_hover_text("가로·세로 바꾸기").clicked() {
             std::mem::swap(&mut p.width, &mut p.height);
         }
     });
@@ -120,7 +121,7 @@ fn frame_source(ui: &mut egui::Ui, p: &mut Project) -> bool {
         ttukttak_ui::text::hint(ui, note);
         if let Some(m) = video
             && ((m.width & !1, m.height & !1) != (p.width, p.height) || p.frame_set)
-            && ui.small_button("넣은 영상 크기에 맞추기").on_hover_text(format!("{} ({}×{}, {}fps)", m.name(), m.width, m.height, m.fps)).clicked()
+            && ui.small_button(small_words(ui, "넣은 영상 크기에 맞추기")).on_hover_text(format!("{} ({}×{}, {}fps)", m.name(), m.width, m.height, m.fps)).clicked()
         {
             model::match_video(p, &m);
             matched = true;

@@ -5,6 +5,7 @@ use eframe::egui::{self, Key, Sense};
 use crate::entities::editor::Editor;
 use crate::shared::ui::icons::{self, Icon};
 use crate::shared::ui::theme;
+use ttukttak_ui::controls::words;
 
 /// What is searched for and what it becomes; `focus` puts the keyboard in the bar.
 #[derive(Default)]
@@ -38,7 +39,7 @@ impl FindBar {
                 self.focus = false;
             }
             let enter = qe.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if ui.button("다음 찾기").clicked() || enter {
+            if ui.button(words(ui, "다음 찾기")).clicked() || enter {
                 if !ed.find_next(&q) {
                     done.status = Some(format!("'{q}'을(를) 찾지 못했습니다"));
                 } else {
@@ -49,7 +50,7 @@ impl FindBar {
                     qe.request_focus();
                 }
             }
-            if ui.button("이전 찾기").clicked() {
+            if ui.button(words(ui, "이전 찾기")).clicked() {
                 if !ed.find_prev(&q) {
                     done.status = Some(format!("'{q}'을(를) 찾지 못했습니다"));
                 } else {
@@ -60,19 +61,19 @@ impl FindBar {
             ui.separator();
             let re = ui.add(egui::TextEdit::singleline(&mut r).desired_width(200.0).hint_text("바꿀 말"));
             let enter_r = re.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if ui.button("바꾸기").clicked() || enter_r {
+            if ui.button(words(ui, "바꾸기")).clicked() || enter_r {
                 ed.replace_next(&q, &r);
                 done.scroll = true;
                 if enter_r {
                     re.request_focus();
                 }
             }
-            if ui.button("모두 바꾸기").clicked() {
+            if ui.button(words(ui, "모두 바꾸기")).clicked() {
                 let n = ed.replace_all(&q, &r);
                 done.status = Some(format!("{n}곳을 바꿨습니다"));
             }
             let esc = ui.input(|i| i.key_pressed(Key::Escape)) && esc_ok && !egui::Popup::is_any_open(ui.ctx());
-            if ui.button("닫기").clicked() || esc {
+            if ui.button(words(ui, "닫기")).clicked() || esc {
                 close = true;
             }
         });

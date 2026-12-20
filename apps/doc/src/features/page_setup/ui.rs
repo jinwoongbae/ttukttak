@@ -7,6 +7,7 @@ use crate::shared::ui::controls::*;
 use crate::shared::ui::theme;
 
 use super::model::*;
+use ttukttak_ui::controls::words;
 
 /// A small picture of the page: the paper, its margins, lines of text.
 pub fn page_preview(ui: &mut egui::Ui, d: &PageDlg) {
@@ -48,9 +49,9 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
                 section_title(ui, "용지");
                 ui.horizontal(|ui| {
                     let name = dlg.paper_name();
-                    egui::ComboBox::from_id_salt("paper").width(150.0).selected_text(name.clone()).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("paper").width(150.0).selected_text(words(ui, name.clone())).show_ui(ui, |ui| {
                         for (n, w, h) in PAPERS {
-                            if ui.selectable_label(name == n, format!("{n}  ({} × {} mm)", trim_num(w), trim_num(h))).clicked() {
+                            if ui.selectable_label(name == n, words(ui, format!("{n}  ({} × {} mm)", trim_num(w), trim_num(h)))).clicked() {
                                 let land = dlg.w > dlg.h;
                                 (dlg.w, dlg.h) = if land { (h, w) } else { (w, h) };
                             }

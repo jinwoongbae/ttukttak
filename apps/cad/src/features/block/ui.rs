@@ -4,6 +4,7 @@ use eframe::egui::{self, Align2, Color32, Rect, Stroke, vec2};
 
 use crate::entities::session::Session;
 use crate::shared::ui::theme;
+use ttukttak_ui::controls::words;
 
 /// The bar shown while a block is open: its name, save and cancel.
 /// The bar over the drawing while a block is open in the block editor:
@@ -32,13 +33,13 @@ pub fn edit_bar(ui: &mut egui::Ui, s: &mut Session, rect: Rect) -> bool {
                             ui.label(egui::RichText::new("· 변경됨").color(theme::TEXT_DIM));
                         }
                         ui.add_space(8.0);
-                        if ui.button("기준점").on_hover_text("블록의 기준점 바꾸기 (BASE). 기존 삽입은 제자리에 남습니다").clicked() {
+                        if ui.button(words(ui, "기준점")).on_hover_text("블록의 기준점 바꾸기 (BASE). 기존 삽입은 제자리에 남습니다").clicked() {
                             base = true;
                         }
-                        if ui.button("저장하고 닫기").on_hover_text("블록 정의를 바꾸고 모든 삽입에 반영 (BC)").clicked() {
+                        if ui.button(words(ui, "저장하고 닫기")).on_hover_text("블록 정의를 바꾸고 모든 삽입에 반영 (BC)").clicked() {
                             close = Some(true);
                         }
-                        if ui.button("취소").on_hover_text("바꾼 내용을 버리고 닫기").clicked() {
+                        if ui.button(words(ui, "취소")).on_hover_text("바꾼 내용을 버리고 닫기").clicked() {
                             close = Some(false);
                         }
                     });

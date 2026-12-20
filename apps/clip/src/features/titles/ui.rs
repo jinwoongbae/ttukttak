@@ -7,6 +7,7 @@ use crate::entities::project::model::{Align, Source, TextFont, TextStyle};
 use crate::shared::lib::fonts;
 use crate::shared::ui::controls::{color_button, section};
 use crate::shared::ui::theme;
+use ttukttak_ui::controls::words;
 
 pub enum Pick {
     Title(TextStyle),
@@ -91,12 +92,12 @@ fn text_style(ui: &mut egui::Ui, st: &mut TextStyle) {
         });
         ui.end_row();
         ui.label("그림자");
-        ui.checkbox(&mut st.shadow, "");
+        ui.checkbox(&mut st.shadow, words(ui, ""));
         ui.end_row();
         ui.label("배경 상자");
         ui.horizontal(|ui| {
             let mut on = st.background.is_some();
-            if ui.checkbox(&mut on, "").changed() {
+            if ui.checkbox(&mut on, words(ui, "")).changed() {
                 st.background = on.then_some([0, 0, 0, 160]);
             }
             if let Some(bg) = &mut st.background {
@@ -111,7 +112,7 @@ fn text_style(ui: &mut egui::Ui, st: &mut TextStyle) {
 /// with a search box.
 fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
     let label = format!("{}  ▾", font.label());
-    let resp = ui.add(egui::Button::new(label).truncate().min_size(vec2(170.0, 0.0))).on_hover_text("이 글자 클립의 글꼴 (컴퓨터에 설치된 글꼴도 고를 수 있습니다)");
+    let resp = ui.add(egui::Button::new(words(ui, label)).truncate().min_size(vec2(170.0, 0.0))).on_hover_text("이 글자 클립의 글꼴 (컴퓨터에 설치된 글꼴도 고를 수 있습니다)");
     let search_id = ui.make_persistent_id("font-search");
     egui::Popup::from_toggle_button_response(&resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         ui.set_width(280.0);
@@ -125,7 +126,7 @@ fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
         ui.separator();
         egui::ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
             for f in TextFont::BUILT_IN {
-                if (q.is_empty() || f.label().to_lowercase().contains(&q)) && ui.selectable_label(*font == f, f.label()).clicked() {
+                if (q.is_empty() || f.label().to_lowercase().contains(&q)) && ui.selectable_label(*font == f, words(ui, f.label())).clicked() {
                     *font = f;
                     ui.close();
                 }
@@ -140,7 +141,7 @@ fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
                 Some(list) => {
                     for fi in list.iter().filter(|f| q.is_empty() || f.name.to_lowercase().contains(&q)) {
                         let on = matches!(font, TextFont::Installed { path, index, .. } if *path == fi.path && *index == fi.index);
-                        let r = ui.selectable_label(on, if fi.hangul { RichText::new(&fi.name) } else { RichText::new(&fi.name).color(theme::TEXT_DIM) });
+                        let r = ui.selectable_label(on, words(ui, if fi.hangul { RichText::new(&fi.name) } else { RichText::new(&fi.name).color(theme::TEXT_DIM) }));
                         let r = if fi.hangul { r } else { r.on_hover_text("한글이 없는 글꼴: 한글은 맑은 고딕으로 보입니다") };
                         if r.clicked() {
                             *font = TextFont::Installed { name: fi.name.clone(), path: fi.path.clone(), index: fi.index };

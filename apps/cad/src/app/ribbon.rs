@@ -1,11 +1,12 @@
 //! The menu bar and the ribbon of tools.
 
 use super::*;
+use ttukttak_ui::controls::words;
 
 impl App {
     pub(super) fn menu_bar(&mut self, ui: &mut egui::Ui, now: f64) {
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("파일", |ui| {
+            ui.menu_button(words(ui, "파일"), |ui| {
                 if menu_item(ui, "새로 만들기", "Ctrl+N") {
                     self.request(Pending::New);
                 }
@@ -30,7 +31,7 @@ impl App {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
-            ui.menu_button("편집", |ui| {
+            ui.menu_button(words(ui, "편집"), |ui| {
                 if menu_item(ui, "실행 취소", "Ctrl+Z") {
                     self.s.undo();
                 }
@@ -45,7 +46,7 @@ impl App {
                     self.s.erase_selection();
                 }
             });
-            ui.menu_button("보기", |ui| {
+            ui.menu_button(words(ui, "보기"), |ui| {
                 for (label, v, key) in [("위", StdView::Top, "TOP"), ("앞", StdView::Front, "FRONT"), ("오른쪽", StdView::Right, "RIGHT"), ("등각", StdView::Iso, "ISO")] {
                     if menu_item(ui, label, key) {
                         self.set_view(v, now);
@@ -56,15 +57,15 @@ impl App {
                     self.zoom_extents(now);
                 }
                 let persp = self.camera.projection == Projection::Perspective;
-                if ui.selectable_label(persp, "원근 투영").clicked() {
+                if ui.selectable_label(persp, words(ui, "원근 투영")).clicked() {
                     self.camera.projection = if persp { Projection::Ortho } else { Projection::Perspective };
                     ui.close();
                 }
                 ui.separator();
-                ui.checkbox(&mut self.grid, "그리드  F7");
+                ui.checkbox(&mut self.grid, words(ui, "그리드  F7"));
             });
             for (title, tools) in [("그리기", DRAW), ("주석", ANNOTATE), ("블록", BLOCKS), ("수정", MODIFY), ("3D", SOLID)] {
-                ui.menu_button(title, |ui| {
+                ui.menu_button(words(ui, title), |ui| {
                     for tool in tools {
                         if menu_item(ui, tool.label, tool.key) {
                             self.run(tool.cmd);
@@ -72,8 +73,8 @@ impl App {
                     }
                 });
             }
-            ui.menu_button("도움말", |ui| {
-                if ui.button("명령과 단축키").clicked() {
+            ui.menu_button(words(ui, "도움말"), |ui| {
+                if ui.button(words(ui, "명령과 단축키")).clicked() {
                     self.show_help = true;
                     ui.close();
                 }

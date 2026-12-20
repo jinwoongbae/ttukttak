@@ -5,13 +5,14 @@ use eframe::egui::{self, Color32, Rect, Stroke};
 use super::model::{DIVISIONS, Grid};
 use crate::shared::ui::controls::small_icon;
 use crate::shared::ui::icons::Icon;
+use ttukttak_ui::controls::words;
 
 /// The 격자 button (snap on/off) and its ▾ menu (show lines, cells); drawn
 /// in a right-to-left row, so the menu comes first.
 pub fn controls(ui: &mut egui::Ui, g: &mut Grid) {
-    ui.menu_button("▾", |ui| {
-        ui.checkbox(&mut g.snap, "격자에 맞추기");
-        ui.checkbox(&mut g.show, "격자선 보이기");
+    ui.menu_button(words(ui, "▾"), |ui| {
+        ui.checkbox(&mut g.snap, words(ui, "격자에 맞추기"));
+        ui.checkbox(&mut g.show, words(ui, "격자선 보이기"));
         ui.separator();
         for (n, label) in DIVISIONS {
             if ui.radio(g.div == n, label).clicked() {

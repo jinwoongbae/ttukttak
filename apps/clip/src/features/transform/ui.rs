@@ -5,6 +5,7 @@ use eframe::egui;
 use crate::entities::project::model::{Clip, Media, Transform};
 use crate::entities::project::ui::anim_row;
 use crate::shared::ui::controls::section;
+use ttukttak_ui::controls::small_words;
 
 pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, media: Option<&Media>, pw: f32, ph: f32) {
     section(ui, "화면", true, |ui| {
@@ -27,7 +28,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, media: Option<&Me
                 }
                 ui.add_space(6.0);
             }
-            if ui.small_button("처음대로").clicked() {
+            if ui.small_button(small_words(ui, "처음대로")).clicked() {
                 c.transform = Transform::default();
                 c.fill = false;
             }

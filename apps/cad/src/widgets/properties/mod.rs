@@ -10,6 +10,7 @@ use crate::entities::drawing::ui::color::*;
 use crate::entities::drawing::ui::linetype::*;
 use crate::shared::lib::format::*;
 use crate::shared::ui::controls::*;
+use ttukttak_ui::controls::words;
 
 /// What is selected and its properties, or the drawing's when nothing is.
 /// `view_height` sets how fast values change when dragged.
@@ -48,11 +49,11 @@ fn drawing_rows(ui: &mut egui::Ui, s: &mut Session) {
     let cur = s.doc.current_layer;
     let mut chosen = cur;
     egui::ComboBox::from_id_salt("cur_layer")
-        .selected_text(s.doc.layers[cur].name.clone())
+        .selected_text(words(ui, s.doc.layers[cur].name.clone()))
         .width(140.0)
         .show_ui(ui, |ui| {
             for (i, l) in s.doc.layers.iter().enumerate() {
-                ui.selectable_value(&mut chosen, i, &l.name);
+                ui.selectable_value(&mut chosen, i, words(ui, &l.name));
             }
         });
     if chosen != cur {
@@ -69,10 +70,10 @@ fn drawing_rows(ui: &mut egui::Ui, s: &mut Session) {
     ui.label("테두리");
     ui.horizontal(|ui| {
         let (mut wf, mut imf) = (s.doc.wipeout_frame, s.doc.image_frame);
-        if ui.checkbox(&mut wf, "가림 영역").on_hover_text("가림 영역의 윤곽선 표시 (WIPEOUT 프레임)").changed() {
+        if ui.checkbox(&mut wf, words(ui, "가림 영역")).on_hover_text("가림 영역의 윤곽선 표시 (WIPEOUT 프레임)").changed() {
             s.edit_doc(None, |d| d.wipeout_frame = wf);
         }
-        if ui.checkbox(&mut imf, "이미지").on_hover_text("이미지의 윤곽선 표시 (IMAGEFRAME)").changed() {
+        if ui.checkbox(&mut imf, words(ui, "이미지")).on_hover_text("이미지의 윤곽선 표시 (IMAGEFRAME)").changed() {
             s.edit_doc(None, |d| d.image_frame = imf);
         }
     });
@@ -112,11 +113,11 @@ fn layer_row(ui: &mut egui::Ui, s: &mut Session, sel: &[usize]) {
     let same = sel.iter().all(|i| s.doc.entities[*i].layer == first);
     let mut chosen: Option<usize> = None;
     egui::ComboBox::from_id_salt("sel_layer")
-        .selected_text(if same { s.doc.layers[first].name.clone() } else { "*여러 개*".into() })
+        .selected_text(words(ui, if same { s.doc.layers[first].name.clone() } else { "*여러 개*".into() }))
         .width(140.0)
         .show_ui(ui, |ui| {
             for (i, l) in s.doc.layers.iter().enumerate() {
-                if ui.selectable_label(same && i == first, &l.name).clicked() {
+                if ui.selectable_label(same && i == first, words(ui, &l.name)).clicked() {
                     chosen = Some(i);
                 }
             }
@@ -143,15 +144,15 @@ fn color_row(ui: &mut egui::Ui, s: &mut Session, sel: &[usize]) {
         }
     };
     let mut chosen_c: Option<EntColor> = None;
-    egui::ComboBox::from_id_salt("sel_color").selected_text(text).width(140.0).show_ui(ui, |ui| {
-        if ui.selectable_label(same_c && c0 == EntColor::ByLayer, "도면층별 (ByLayer)").clicked() {
+    egui::ComboBox::from_id_salt("sel_color").selected_text(words(ui, text)).width(140.0).show_ui(ui, |ui| {
+        if ui.selectable_label(same_c && c0 == EntColor::ByLayer, words(ui, "도면층별 (ByLayer)")).clicked() {
             chosen_c = Some(EntColor::ByLayer);
         }
         for (i, name) in STD_COLORS {
             let c = EntColor::Color(Color::Aci(*i));
             let r = ui.horizontal(|ui| {
                 swatch(ui, Color::Aci(*i));
-                ui.selectable_label(same_c && c0 == c, *name)
+                ui.selectable_label(same_c && c0 == c, words(ui, *name))
             });
             if r.inner.clicked() {
                 chosen_c = Some(c);
@@ -171,7 +172,7 @@ fn linetype_rows(ui: &mut egui::Ui, s: &mut Session, sel: &[usize]) {
     let same_l = sel.iter().all(|i| s.doc.entities[*i].linetype.eq_ignore_ascii_case(&l0));
     let mut chosen_l: Option<String> = None;
     egui::ComboBox::from_id_salt("sel_ltype")
-        .selected_text(if same_l { linetype_label(&l0) } else { "*여러 개*".into() })
+        .selected_text(words(ui, if same_l { linetype_label(&l0) } else { "*여러 개*".into() }))
         .width(140.0)
         .show_ui(ui, |ui| {
             chosen_l = linetype_list(ui, &s.doc, if same_l { Some(&l0) } else { None }, true);

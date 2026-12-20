@@ -53,6 +53,35 @@ pub(crate) fn ink_span(g: &egui::Galley) -> (f32, f32) {
     if top.is_finite() { (top, bottom) } else { (0.0, g.size().y) }
 }
 
+/// Words for egui's own widgets (buttons, choices, check boxes, menu titles,
+/// drop-down fields): laid out once and moved inside their line so their ink
+/// sits in its middle. egui centres the line, so the ink ends up centred like
+/// every label drawn here. Takes `"text"` or a `RichText`.
+pub fn words(ui: &egui::Ui, text: impl Into<egui::WidgetText>) -> egui::WidgetText {
+    words_in(ui, text, egui::TextStyle::Button)
+}
+
+/// [`words`] for `small_button`, in the small size it would have used.
+pub fn small_words(ui: &egui::Ui, text: impl Into<egui::WidgetText>) -> egui::WidgetText {
+    words_in(ui, text, egui::TextStyle::Small)
+}
+
+fn words_in(ui: &egui::Ui, text: impl Into<egui::WidgetText>, style: egui::TextStyle) -> egui::WidgetText {
+    let g = text.into().into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, style);
+    let (top, bottom) = ink_span(&g);
+    let ppp = ui.ctx().pixels_per_point();
+    let shift = ((g.rect.center().y - (top + bottom) / 2.0) * ppp + 0.4).floor() / ppp;
+    if shift == 0.0 {
+        return egui::WidgetText::Galley(g);
+    }
+    let mut moved = (*g).clone();
+    for row in &mut moved.rows {
+        row.pos.y += shift;
+    }
+    moved.mesh_bounds = moved.mesh_bounds.translate(egui::vec2(0.0, shift));
+    egui::WidgetText::Galley(std::sync::Arc::new(moved))
+}
+
 /// `pos` on a whole pixel; a half pixel left over goes above the words,
 /// not below (the eye's middle is a little above the true one).
 fn snap(p: &egui::Painter, pos: egui::Pos2) -> egui::Pos2 {

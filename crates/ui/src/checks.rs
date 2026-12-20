@@ -180,3 +180,27 @@ fn egui_buttons_stay_within_a_pixel() {
         centred(&format!("egui button '{t}'"), (top, bottom), b.top(), b.bottom(), 1.0);
     }
 }
+
+/// egui's own widgets, given `words`, centre the ink like ours (half a pixel
+/// left over goes above the words).
+#[test]
+fn egui_widgets_given_words_centre_their_ink() {
+    let mut on = true;
+    let mut pick = 0;
+    let shapes = draw(|ui| {
+        use crate::controls::{small_words, words};
+        let _ = ui.button(words(ui, "1080p"));
+        let _ = ui.button(words(ui, "되돌리기"));
+        let _ = ui.button(words(ui, egui::RichText::new("크게 30").size(16.0).strong()));
+        let _ = ui.small_button(small_words(ui, "작게 4K"));
+        ui.checkbox(&mut on, words(ui, "격자 맞춤"));
+        egui::ComboBox::from_id_salt("c").selected_text(words(ui, "A4 (210×297)")).show_ui(ui, |_| {});
+        ui.selectable_value(&mut pick, 0, words(ui, "고른 24"));
+    });
+    let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
+    for (t, top, bottom) in texts(&shapes) {
+        let b = boxes.iter().filter(|b| b.top() <= top && b.bottom() >= bottom).min_by(|a, b| a.height().total_cmp(&b.height()));
+        let b = b.unwrap_or_else(|| panic!("no box around '{t}'"));
+        centred(&format!("egui widget '{t}'"), (top, bottom), b.top(), b.bottom(), 0.6);
+    }
+}

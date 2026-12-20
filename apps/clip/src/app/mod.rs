@@ -37,6 +37,7 @@ use crate::widgets::library::{self, Tab};
 use crate::widgets::timeline::Timeline;
 use crate::widgets::viewer::{Picture, Viewer};
 use crate::widgets::inspector;
+use ttukttak_ui::controls::words;
 
 /// What waits for the "save first?" answer.
 #[derive(Clone)]
@@ -263,17 +264,17 @@ impl App {
             ui.label(RichText::new(format!("/ {}", timecode::timecode(dur, self.project.fps))).monospace().color(theme::TEXT_DIM));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 egui::ComboBox::from_id_salt("quality")
-                    .selected_text(match self.quality {
+                    .selected_text(words(ui, match self.quality {
                         q if q >= 1.0 => "미리보기: 선명",
                         q if q >= 0.5 => "미리보기: 1/2",
                         _ => "미리보기: 1/4",
-                    })
+                    }))
                     .show_ui(ui, |ui| {
-                        ui.selectable_value(&mut self.quality, 1.0, "선명");
-                        ui.selectable_value(&mut self.quality, 0.5, "1/2 (빠름)");
-                        ui.selectable_value(&mut self.quality, 0.25, "1/4 (가장 빠름)");
+                        ui.selectable_value(&mut self.quality, 1.0, words(ui, "선명"));
+                        ui.selectable_value(&mut self.quality, 0.5, words(ui, "1/2 (빠름)"));
+                        ui.selectable_value(&mut self.quality, 0.25, words(ui, "1/4 (가장 빠름)"));
                     });
-                if ui.add(egui::Button::new(RichText::new(format!("{}×{} · {}fps", self.project.width, self.project.height, (self.project.fps * 100.0).round() / 100.0)).small().color(theme::TEXT)).frame(false)).on_hover_text("프로젝트 화면 모양·화질·프레임 바꾸기").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                if ui.add(egui::Button::new(words(ui, RichText::new(format!("{}×{} · {}fps", self.project.width, self.project.height, (self.project.fps * 100.0).round() / 100.0)).small().color(theme::TEXT))).frame(false)).on_hover_text("프로젝트 화면 모양·화질·프레임 바꾸기").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     self.selected.clear();
                 }
                 ui.add_space(8.0);
@@ -308,13 +309,13 @@ impl App {
             if n > 0 {
                 ui.add_space(6.0);
                 let all: Vec<Id> = self.project.tracks.iter().map(|t| t.id).collect();
-                if ui.add(egui::Button::new(RichText::new(format!("체크한 트랙 {n}개 지우기")).color(egui::Color32::WHITE)).fill(theme::ACCENT_DIM)).on_hover_text("체크한 트랙을 그 안의 클립과 함께 지웁니다\n(비디오·오디오는 하나씩 남깁니다 · Ctrl+Z로 되돌리기)").clicked() {
+                if ui.add(egui::Button::new(words(ui, RichText::new(format!("체크한 트랙 {n}개 지우기")).color(egui::Color32::WHITE))).fill(theme::ACCENT_DIM)).on_hover_text("체크한 트랙을 그 안의 클립과 함께 지웁니다\n(비디오·오디오는 하나씩 남깁니다 · Ctrl+Z로 되돌리기)").clicked() {
                     let ids = std::mem::take(&mut self.timeline.checked);
                     let gone = self.project.remove_tracks(&ids);
                     self.selected.retain(|c| self.project.clip(*c).is_some());
                     self.status = if gone < ids.len() { format!("트랙 {gone}개를 지웠습니다 (비디오·오디오 트랙은 하나씩 남깁니다)") } else { format!("트랙 {gone}개를 지웠습니다") };
                 }
-                if ui.button(if n == all.len() { "체크 풀기" } else { "모두 체크" }).clicked() {
+                if ui.button(words(ui, if n == all.len() { "체크 풀기" } else { "모두 체크" })).clicked() {
                     self.timeline.checked = if n == all.len() { Vec::new() } else { all };
                 }
             }

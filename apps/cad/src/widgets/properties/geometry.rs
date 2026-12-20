@@ -9,6 +9,7 @@ use crate::shared::ui::theme;
 use eframe::egui::{self};
 use glam::{DVec2, DVec3};
 use crate::shared::lib::format::*;
+use ttukttak_ui::controls::words;
 
 pub(super) fn props(ui: &mut egui::Ui, s: &mut Session, view_height: f64, i: usize) {
     let mut g = s.doc.entities[i].geom.clone();
@@ -99,9 +100,9 @@ fn insert(ui: &mut egui::Ui, f: &mut Rows, ins: &mut crate::entities::drawing::m
     {
         ui.label(if v.name.is_empty() { "가시성 상태".to_string() } else { v.name.clone() }).on_hover_text("동적 블록의 가시성 상태");
         let mut pick = cur;
-        egui::ComboBox::from_id_salt(("vis_state", i)).width(150.0).selected_text(cur.and_then(|k| v.states.get(k)).map_or("(바뀐 상태)", |s| s.as_str())).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(("vis_state", i)).width(150.0).selected_text(words(ui, cur.and_then(|k| v.states.get(k)).map_or("(바뀐 상태)", |s| s.as_str()))).show_ui(ui, |ui| {
             for (k, name) in v.states.iter().enumerate() {
-                ui.selectable_value(&mut pick, Some(k), name);
+                ui.selectable_value(&mut pick, Some(k), words(ui, name));
             }
         });
         ui.end_row();
@@ -193,10 +194,10 @@ fn tolerance(ui: &mut egui::Ui, f: &mut Rows, t: &mut crate::entities::drawing::
     let before = (sym, tol.clone(), datums.clone());
     ui.label("기호");
     let name = |c: Option<char>| c.and_then(|c| SYMBOLS.iter().find(|s| s.0 == c)).map_or("없음", |s| s.1);
-    egui::ComboBox::from_id_salt(("tol_sym", i)).selected_text(name(sym)).show_ui(ui, |ui| {
-        ui.selectable_value(&mut sym, None, "없음");
+    egui::ComboBox::from_id_salt(("tol_sym", i)).selected_text(words(ui, name(sym))).show_ui(ui, |ui| {
+        ui.selectable_value(&mut sym, None, words(ui, "없음"));
         for (c, n, _) in SYMBOLS {
-            ui.selectable_value(&mut sym, Some(*c), *n);
+            ui.selectable_value(&mut sym, Some(*c), words(ui, *n));
         }
     });
     ui.end_row();
@@ -280,7 +281,7 @@ fn arc(ui: &mut egui::Ui, f: &mut Rows, center: &mut DVec3, radius: &mut f64, st
 fn polyline(ui: &mut egui::Ui, f: &mut Rows, verts: &mut [crate::entities::drawing::model::PolyVertex], normal: &mut DVec3, closed: &mut bool) {
     ro(ui, "정점 수", verts.len().to_string());
     ui.label("닫힘");
-    if ui.checkbox(closed, "").changed() {
+    if ui.checkbox(closed, words(ui, "")).changed() {
         f.changed = Some(99);
     }
     ui.end_row();
@@ -349,9 +350,9 @@ fn ellipse(ui: &mut egui::Ui, f: &mut Rows, e: &mut crate::entities::drawing::mo
 fn hatch(ui: &mut egui::Ui, f: &mut Rows, h: &mut crate::entities::drawing::model::Hatch, i: usize) {
     ui.label("패턴");
     let mut pick: Option<&'static str> = None;
-    egui::ComboBox::from_id_salt(("hatch_pat", i)).selected_text(&h.pattern).width(150.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(("hatch_pat", i)).selected_text(words(ui, &h.pattern)).width(150.0).show_ui(ui, |ui| {
         for (name, desc) in crate::entities::drawing::hatch::pattern_names() {
-            if ui.selectable_label(h.pattern == name, format!("{name}  {desc}")).clicked() {
+            if ui.selectable_label(h.pattern == name, words(ui, format!("{name}  {desc}"))).clicked() {
                 pick = Some(name);
             }
         }
@@ -399,7 +400,7 @@ fn attdef(ui: &mut egui::Ui, f: &mut Rows, a: &mut crate::entities::drawing::mod
             (crate::entities::drawing::model::ATT_CONSTANT, "고정", "값을 묻지 않고 기본값을 그대로 표시"),
         ] {
             let mut on = a.flags & bit != 0;
-            if ui.checkbox(&mut on, label).on_hover_text(tip).changed() {
+            if ui.checkbox(&mut on, words(ui, label)).on_hover_text(tip).changed() {
                 a.flags ^= bit;
                 f.changed = Some(83);
             }
@@ -426,10 +427,10 @@ fn text(ui: &mut egui::Ui, f: &mut Rows, t: &mut crate::entities::drawing::model
     ui.end_row();
     ui.label("스타일");
     let mut chosen: Option<crate::entities::drawing::model::TextStyle> = None;
-    egui::ComboBox::from_id_salt(("text_style", i)).selected_text(&t.style).width(150.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(("text_style", i)).selected_text(words(ui, &t.style)).width(150.0).show_ui(ui, |ui| {
         for st in styles {
             let label = if st.bigfont.is_empty() { format!("{}  ({})", st.name, st.font) } else { format!("{}  ({}, {})", st.name, st.font, st.bigfont) };
-            if ui.selectable_label(st.name == t.style, label).clicked() {
+            if ui.selectable_label(st.name == t.style, words(ui, label)).clicked() {
                 chosen = Some(st.clone());
             }
         }
@@ -453,9 +454,9 @@ fn text(ui: &mut egui::Ui, f: &mut Rows, t: &mut crate::entities::drawing::model
     f.num(ui, "삽입 Z", &mut t.pos.z);
     ui.label("정렬");
     let names = ["왼쪽", "가운데", "오른쪽"];
-    egui::ComboBox::from_id_salt(("text_align", i)).selected_text(names[t.halign.min(2) as usize]).width(90.0).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(("text_align", i)).selected_text(words(ui, names[t.halign.min(2) as usize])).width(90.0).show_ui(ui, |ui| {
         for (k, n) in names.iter().enumerate() {
-            if ui.selectable_label(t.halign as usize == k, *n).clicked() {
+            if ui.selectable_label(t.halign as usize == k, words(ui, *n)).clicked() {
                 t.halign = k as u8;
                 f.changed = Some(96);
             }
