@@ -4,7 +4,8 @@
 
 use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 
-pub use ttukttak_ui::controls::{group, segmented, small_icon, tool_button};
+pub use ttukttak_ui::controls::{group, segmented, setting_row, small_icon, tool_button};
+pub use ttukttak_ui::text::section as panel_heading;
 
 use super::icons::{self, Icon};
 use super::theme;
@@ -44,33 +45,6 @@ fn flat_id() -> egui::Id {
 /// Sections drawn from now on are plain headings (`true`) or fold away.
 pub fn set_flat(ui: &egui::Ui, flat: bool) {
     ui.data_mut(|d| d.insert_temp(flat_id(), flat));
-}
-
-/// A heading over one part of a side panel that is always open; a thin line
-/// above it when it is not the `first`.
-pub fn panel_heading(ui: &mut egui::Ui, title: &str, first: bool) {
-    if !first {
-        ui.add_space(12.0);
-        let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 1.0), Sense::hover());
-        ui.painter().hline(r.x_range(), r.center().y, Stroke::new(1.0, theme::BORDER));
-        ui.add_space(10.0);
-    }
-    ui.label(egui::RichText::new(title).size(13.0).strong().color(theme::TEXT));
-    ui.add_space(4.0);
-}
-
-/// How wide the names in `setting_row` are, so every row's controls line up.
-pub const ROW_LABEL_W: f32 = 76.0;
-
-/// One setting: its name in a column of its own, then its controls.
-pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
-    ui.horizontal(|ui| {
-        ui.set_min_height(26.0);
-        let (r, _) = ui.allocate_exact_size(egui::vec2(ROW_LABEL_W, 26.0), Sense::hover());
-        ui.painter().text(egui::pos2(r.left(), r.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.0), theme::TEXT_DIM);
-        add(ui);
-    });
-    ui.add_space(2.0);
 }
 
 /// A colour well for an RGBA colour (not premultiplied): the series' palette.

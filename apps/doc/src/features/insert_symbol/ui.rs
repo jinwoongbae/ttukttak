@@ -65,7 +65,7 @@ pub fn symbol_panel(ui: &mut egui::Ui, tab: &mut usize, recent: &mut Vec<String>
     egui::ScrollArea::vertical().id_salt("symbol-grid").max_height(6.0 * CELL).show(ui, |ui| grid(ui, items));
     if !recent.is_empty() {
         ui.add_space(6.0);
-        ui.label(egui::RichText::new("최근에 쓴 문자").size(11.5).color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "최근에 쓴 문자");
         grid(ui, recent.clone());
     }
     if let Some(t) = &out {

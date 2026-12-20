@@ -182,6 +182,20 @@ pub fn card_ground(p: &egui::Painter, rect: Rect, hovered: bool) {
     p.rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
 }
 
+/// How wide the names in `setting_row` are, so every row's controls line up.
+pub const ROW_LABEL_W: f32 = 76.0;
+
+/// One setting: its name in a column of its own, then its controls.
+pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(theme::height::CONTROL);
+        let (r, _) = ui.allocate_exact_size(egui::vec2(ROW_LABEL_W, theme::height::CONTROL), Sense::hover());
+        row_text(ui.painter(), r, 0.0, label, theme::TEXT_DIM);
+        add(ui);
+    });
+    ui.add_space(2.0);
+}
+
 /// One choice out of a few, as joined buttons across the room left. Each
 /// item: its value, its words, its tip (empty for none). `cur`: the chosen
 /// one (none for a value that is none of them). `disabled`: why it cannot be

@@ -362,7 +362,7 @@ impl Translate {
         });
         let sv = self.service;
         if sv == api::Service::Custom {
-            ui.label(egui::RichText::new("OpenAI 방식(chat/completions)을 따르는 서버: Ollama, LM Studio, vLLM 등. 내 PC에서 돌리면 문서가 밖으로 나가지 않습니다.").size(11.5).color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "OpenAI 방식(chat/completions)을 따르는 서버: Ollama, LM Studio, vLLM 등. 내 PC에서 돌리면 문서가 밖으로 나가지 않습니다.");
         }
         if t.editing_key && !sv.steps().is_empty() {
             ui.add_space(8.0);

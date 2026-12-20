@@ -16,7 +16,7 @@ pub enum Pick {
 /// The styles to choose from, for a `w`×`h` frame.
 pub fn list(ui: &mut egui::Ui, w: f32, h: f32) -> Option<Pick> {
     let mut pick = None;
-    ui.label(RichText::new("눌러서 재생 위치에 넣습니다").small().color(theme::TEXT_DIM));
+    ttukttak_ui::text::hint(ui, "눌러서 재생 위치에 넣습니다");
     ui.add_space(4.0);
     for (name, st) in presets(w, h) {
         let (rect, r) = ttukttak_ui::controls::card(ui, vec2(ui.available_width(), 46.0), false);
@@ -131,7 +131,7 @@ fn font_picker(ui: &mut egui::Ui, font: &mut TextFont) {
                 }
             }
             ui.add_space(4.0);
-            ui.label(RichText::new("설치된 글꼴").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "설치된 글꼴");
             match fonts::list() {
                 None => {
                     ui.label(RichText::new("글꼴을 찾는 중…").color(theme::TEXT_DIM));

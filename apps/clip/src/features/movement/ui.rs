@@ -46,7 +46,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
         let moves = c.moves();
         let cur = c.move_at(local);
         if moves.is_empty() {
-            ui.label(RichText::new("예: 1초~3초 동안 왼쪽에서 가운데로 오게 하기.\n만들기를 누르고 타임라인에서 구간을 끈 뒤, 시작과 끝 모습을 정합니다.").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "예: 1초~3초 동안 왼쪽에서 가운데로 오게 하기.\n만들기를 누르고 타임라인에서 구간을 끈 뒤, 시작과 끝 모습을 정합니다.");
             return;
         }
         ui.add_space(4.0);
@@ -57,7 +57,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
             }
         }
         let Some(m) = cur else {
-            ui.label(RichText::new("목록에서 움직임을 고르면 시작과 끝 모습을 고칠 수 있습니다").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "목록에서 움직임을 고르면 시작과 끝 모습을 고칠 수 있습니다");
             return;
         };
         let n = moves.iter().position(|x| x.start == m.start).unwrap_or(0) + 1;
@@ -84,7 +84,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
             });
             if at_start || at_end {
                 let t = if at_start { m.start } else { m.end };
-                ui.label(RichText::new(format!("{} 모습입니다. 미리보기에서 끌어 옮기거나 모서리로 크기를 바꿔도 됩니다", if at_start { "시작" } else { "끝" })).small().color(theme::TEXT_DIM));
+                ttukttak_ui::text::hint(ui, format!("{} 모습입니다. 미리보기에서 끌어 옮기거나 모서리로 크기를 바꿔도 됩니다", if at_start { "시작" } else { "끝" }));
                 egui::Grid::new("move_vals").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                     if parts.picture {
                         let tr = &mut c.transform;
@@ -110,7 +110,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
                     });
                 }
             } else {
-                ui.label(RichText::new("재생 위치가 움직이는 중간입니다. [시작]이나 [끝]을 누르면 그 모습을 고칩니다").small().color(theme::TEXT_DIM));
+                ttukttak_ui::text::hint(ui, "재생 위치가 움직이는 중간입니다. [시작]이나 [끝]을 누르면 그 모습을 고칩니다");
             }
             ui.add_space(4.0);
             ui.label("움직이는 방식");
@@ -119,7 +119,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
             if e != m.ease {
                 c.set_ease(m.start, e);
             }
-            ui.label(RichText::new("타임라인의 노란 막대 끝을 끌면 시간이 바뀝니다").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "타임라인의 노란 막대 끝을 끌면 시간이 바뀝니다");
         });
     });
     out

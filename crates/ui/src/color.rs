@@ -56,8 +56,7 @@ pub fn swatch_ring(p: &egui::Painter, r: Rect, col: Color32) {
 
 /// A small caption over a part of a palette.
 pub fn caption(ui: &mut egui::Ui, t: &str) {
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new(t).size(11.5).color(theme::TEXT_DIM));
+    crate::text::caption(ui, t);
 }
 
 /// 테마 색 (the row, then five rows of tints and shades) and 표준 색, `sz`

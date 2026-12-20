@@ -78,6 +78,5 @@ pub fn size_step_button(ui: &mut egui::Ui, up: bool, tip: &str) -> egui::Respons
 }
 
 pub fn section_title(ui: &mut egui::Ui, t: &str) {
-    ui.add_space(4.0);
-    ui.label(egui::RichText::new(t).size(11.5).color(theme::TEXT_DIM));
+    ttukttak_ui::text::caption(ui, t);
 }

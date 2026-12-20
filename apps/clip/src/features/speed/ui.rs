@@ -1,9 +1,8 @@
 //! 속도: how fast the clip plays.
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
 use crate::shared::ui::controls::section;
-use crate::shared::ui::theme;
 
 /// Returns the speed asked for (the project applies it: the clip's length follows).
 pub fn section_ui(ui: &mut egui::Ui, speed: f64) -> Option<f64> {
@@ -20,7 +19,7 @@ pub fn section_ui(ui: &mut egui::Ui, speed: f64) -> Option<f64> {
                 new = Some(v);
             }
         });
-        ui.label(RichText::new("속도를 바꾸면 소리 높이도 함께 바뀝니다").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "속도를 바꾸면 소리 높이도 함께 바뀝니다");
     });
     new
 }

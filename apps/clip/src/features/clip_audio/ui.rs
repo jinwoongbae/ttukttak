@@ -1,11 +1,10 @@
 //! 소리: the clip's volume, and fading in and out (pictures too).
 
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
 use crate::entities::project::model::Clip;
 use crate::entities::project::ui::anim_row;
 use crate::shared::ui::controls::section;
-use crate::shared::ui::theme;
 
 /// `heard`: the clip's sound plays (it has some, and it was not moved off).
 pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
@@ -16,7 +15,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, heard: bool) {
             });
         });
     } else if c.audio_detached {
-        ui.label(RichText::new("이 클립의 소리는 오디오 트랙으로 분리되어 있습니다").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "이 클립의 소리는 오디오 트랙으로 분리되어 있습니다");
     }
     section(ui, "나타나기·사라지기", false, |ui| {
         egui::Grid::new("fades").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {

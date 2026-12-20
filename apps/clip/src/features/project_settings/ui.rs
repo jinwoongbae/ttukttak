@@ -60,7 +60,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
         if ttukttak_ui::color::color_well(ui, &mut c, false).changed() {
             p.background = [c[0], c[1], c[2]];
         }
-        ui.label(RichText::new("클립이 없는 곳에 보이는 색").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "클립이 없는 곳에 보이는 색");
     });
     if (p.width, p.height, p.fps) != before {
         // Chosen here on purpose: the first video put in no longer changes
@@ -81,7 +81,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
         ],
     );
     ui.add_space(14.0);
-    ui.label(RichText::new("타임라인에서 클립을 고르면 여기서 그 클립의 위치·크기·색·소리·전환을 바꿉니다.").small().color(theme::TEXT_DIM));
+    ttukttak_ui::text::hint(ui, "타임라인에서 클립을 고르면 여기서 그 클립의 위치·크기·색·소리·전환을 바꿉니다.");
 }
 
 /// Figures in tiles, two to a row: the value large, its name under it.
@@ -117,7 +117,7 @@ fn frame_source(ui: &mut egui::Ui, p: &mut Project) -> bool {
         } else {
             "넣은 영상에 맞춘 크기입니다."
         };
-        ui.label(RichText::new(note).small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, note);
         if let Some(m) = video
             && ((m.width & !1, m.height & !1) != (p.width, p.height) || p.frame_set)
             && ui.small_button("넣은 영상 크기에 맞추기").on_hover_text(format!("{} ({}×{}, {}fps)", m.name(), m.width, m.height, m.fps)).clicked()

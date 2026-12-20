@@ -15,7 +15,7 @@ use crate::shared::ui::controls::*;
 /// `view_height` sets how fast values change when dragged.
 pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
     ui.add_space(6.0);
-    ui.label(egui::RichText::new("속성").font(theme::title_font(15.0)));
+    ttukttak_ui::text::panel_title(ui, "속성");
     ui.add_space(2.0);
     ui.separator();
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {

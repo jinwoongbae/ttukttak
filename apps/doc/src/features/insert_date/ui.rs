@@ -23,7 +23,7 @@ pub fn date_panel(ui: &mut egui::Ui) -> Option<String> {
     ];
     ui.set_width(250.0);
     ui.spacing_mut().item_spacing.y = 0.0;
-    ui.label(egui::RichText::new("누르면 커서 자리에 넣습니다").size(11.5).color(theme::TEXT_DIM));
+    ttukttak_ui::text::hint(ui, "누르면 커서 자리에 넣습니다");
     ui.add_space(4.0);
     let mut out = None;
     for (i, f) in forms.iter().enumerate() {

@@ -106,7 +106,7 @@ impl App {
         };
         let project = self.selected.is_empty() || self.windowed_choice().is_some();
         ui.horizontal(|ui| {
-            ui.label(RichText::new(if project { "프로젝트" } else { "속성" }).strong().size(14.5));
+            ttukttak_ui::text::panel_title(ui, if project { "프로젝트" } else { "속성" });
             if project {
                 return;
             }

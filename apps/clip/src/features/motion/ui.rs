@@ -4,7 +4,6 @@ use eframe::egui::{self, RichText};
 
 use crate::entities::project::model::{Clip, Motion, MotionKind};
 use crate::shared::ui::controls::section;
-use crate::shared::ui::theme;
 
 /// How long a motion lasts when first chosen.
 pub const DEFAULT_DUR: f64 = 0.5;
@@ -12,7 +11,7 @@ pub const DEFAULT_DUR: f64 = 0.5;
 pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip) {
     let open = c.enter.is_some() || c.exit.is_some() || c.text().is_some();
     section(ui, "들어오기·나가기", open, |ui| {
-        ui.label(RichText::new("고르기만 하면 움직임이 들어갑니다 (키프레임과 함께 써도 됩니다)").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "고르기만 하면 움직임이 들어갑니다 (키프레임과 함께 써도 됩니다)");
         let len = c.len;
         part(ui, "들어올 때", &mut c.enter, false, len);
         ui.add_space(4.0);

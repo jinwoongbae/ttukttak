@@ -67,7 +67,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project, id: Id, playhead: f64, making: b
     let mut to_clip = false;
     if playhead < c.start || playhead >= c.end() {
         ui.horizontal(|ui| {
-            ui.label(RichText::new("재생 위치가 이 클립 밖입니다").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "재생 위치가 이 클립 밖입니다");
             to_clip = ui.small_button("클립으로 이동").on_hover_text("재생 위치를 클립의 시작으로 옮깁니다 (미리보기에서 보며 고칠 수 있게)").clicked();
         });
     }

@@ -1,7 +1,6 @@
 //! Picking a colour: the standard ones and the full index.
 
 use crate::entities::drawing::model::Color;
-use crate::shared::ui::theme;
 use eframe::egui::{self, Color32, Sense, Stroke, StrokeKind, vec2};
 
 /// Standard colours offered in the colour pickers.
@@ -20,7 +19,7 @@ pub fn color_button(ui: &mut egui::Ui, c: Color, _small: bool) -> Option<Color> 
     let resp = swatch(ui, c).on_hover_text("색상 바꾸기");
     let mut picked = None;
     egui::Popup::from_toggle_button_response(&resp).show(|ui| {
-        ui.label(egui::RichText::new("표준 색상").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "표준 색상");
         ui.horizontal(|ui| {
             for (i, name) in STD_COLORS {
                 if swatch(ui, Color::Aci(*i)).on_hover_text(*name).clicked() {
@@ -29,7 +28,7 @@ pub fn color_button(ui: &mut egui::Ui, c: Color, _small: bool) -> Option<Color> 
             }
         });
         ui.add_space(4.0);
-        ui.label(egui::RichText::new("색상표").small().color(theme::TEXT_DIM));
+        ttukttak_ui::text::hint(ui, "색상표");
         egui::Grid::new("aci_grid").spacing([2.0, 2.0]).show(ui, |ui| {
             // Full-saturation shades, 24 hues across, 5 brightness rows.
             for shade in 0..5u8 {

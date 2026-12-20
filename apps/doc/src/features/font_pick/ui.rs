@@ -162,9 +162,9 @@ impl FontPicker {
             ui.set_width(260.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             let w = ui.available_width();
-            ui.label(egui::RichText::new("즐겨찾기").small().color(theme::TEXT_DIM));
+            ttukttak_ui::text::hint(ui, "즐겨찾기");
             if self.favorites.is_empty() {
-                ui.label(egui::RichText::new("모든 글꼴에서 ★를 눌러 넣으세요").small().color(theme::TEXT_DIM));
+                ttukttak_ui::text::hint(ui, "모든 글꼴에서 ★를 눌러 넣으세요");
             }
             let mut star_toggle = None;
             for f in self.favorites.clone() {
@@ -179,7 +179,7 @@ impl FontPicker {
             let others: Vec<String> = in_doc.iter().filter(|f| !self.is_fav(f)).cloned().collect();
             if !others.is_empty() {
                 ui.add_space(6.0);
-                ui.label(egui::RichText::new("이 문서에 쓰인 글꼴").small().color(theme::TEXT_DIM));
+                ttukttak_ui::text::hint(ui, "이 문서에 쓰인 글꼴");
                 for f in others {
                     let (pick, st) = self.row(ui, fonts, &f, f.eq_ignore_ascii_case(current), w);
                     if pick {
@@ -231,7 +231,7 @@ impl FontPicker {
             });
             ui.add_space(6.0);
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("카드를 누르면 그 글꼴로 바뀝니다 · ☆를 누르면 툴바 목록(즐겨찾기)에 나옵니다").small().color(theme::TEXT_DIM));
+                ttukttak_ui::text::hint(ui, "카드를 누르면 그 글꼴로 바뀝니다 · ☆를 누르면 툴바 목록(즐겨찾기)에 나옵니다");
             });
             close
         });

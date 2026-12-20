@@ -25,7 +25,7 @@ impl LayerPanel {
         let renaming = &mut self.renaming;
         ui.add_space(6.0);
         ui.horizontal(|ui| {
-            ui.label(egui::RichText::new("레이어").font(theme::title_font(15.0)));
+            ttukttak_ui::text::panel_title(ui, "레이어");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if icon_button(ui, Icon::Plus, "새 레이어").clicked() {
                     let name = s.doc.new_layer_name();
@@ -96,7 +96,7 @@ impl LayerPanel {
                         r.on_hover_text(if i == 0 { "레이어 0은 이름을 바꿀 수 없습니다" } else { "두 번 클릭해 이름 바꾸기" });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(egui::RichText::new(counts[i].to_string()).small().color(theme::TEXT_DIM));
+                        ttukttak_ui::text::hint(ui, counts[i].to_string());
                     });
                 });
                 if current {

@@ -28,7 +28,7 @@ pub fn icon_button(ui: &mut egui::Ui, icon: Icon, tip: &str) -> egui::Response {
 }
 
 pub fn section(ui: &mut egui::Ui, title: &str) {
-    ui.label(egui::RichText::new(title).small().strong().color(theme::TEXT_DIM));
+    ttukttak_ui::text::caption(ui, title);
     ui.add_space(2.0);
 }
 
