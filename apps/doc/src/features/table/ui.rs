@@ -87,8 +87,8 @@ fn size_grid(ui: &mut egui::Ui, width: f32) -> Option<(usize, usize)> {
         for c in 0..cols {
             let cr = Rect::from_min_size(rect.min + egui::vec2(c as f32 * CELL, r as f32 * CELL), egui::vec2(CELL, CELL)).shrink(2.0);
             let on = hover.is_some_and(|(hr, hc)| r < hr && c < hc);
-            p.rect_filled(cr, 3.0, if on { theme::ACCENT_DIM } else { Color32::from_rgb(42, 46, 53) });
-            p.rect_stroke(cr, 3.0, Stroke::new(1.0, if on { theme::ACCENT } else { Color32::from_rgb(56, 61, 70) }), egui::StrokeKind::Inside);
+            p.rect_filled(cr, 3.0, if on { theme::ACCENT_DIM } else { theme::WIDGET });
+            p.rect_stroke(cr, 3.0, Stroke::new(1.0, if on { theme::ACCENT } else { theme::HOVER_STRONG }), egui::StrokeKind::Inside);
         }
     }
     let label = match hover {
@@ -111,12 +111,12 @@ fn edit_buttons(ui: &mut egui::Ui, ed: &mut Editor, width: f32) -> bool {
         let (r, resp) = ui.allocate_exact_size(egui::vec2((width - 4.0) / 2.0, 26.0), if inside { Sense::click() } else { Sense::hover() });
         let p = ui.painter();
         if inside && resp.hovered() {
-            p.rect_filled(r, 4.0, if danger { Color32::from_rgb(92, 40, 44) } else { theme::HOVER });
+            p.rect_filled(r, 4.0, if danger { theme::DANGER_DIM } else { theme::HOVER });
         }
         let col = if !inside {
-            Color32::from_rgb(92, 98, 108)
+            theme::TEXT_OFF
         } else if danger {
-            Color32::from_rgb(240, 130, 130)
+            theme::DANGER
         } else {
             theme::TEXT
         };

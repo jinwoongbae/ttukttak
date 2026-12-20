@@ -171,7 +171,7 @@ impl Translate {
                 // The tag, a pill at the top right.
                 let g = p.layout_no_wrap(tag.into(), egui::FontId::proportional(11.0), if tag.contains("무료") { Color32::WHITE } else { theme::TEXT });
                 let pill = Rect::from_min_size(egui::pos2(r.right() - 12.0 - g.size().x - 14.0, r.top() + 10.0), g.size() + egui::vec2(14.0, 6.0));
-                p.rect_filled(pill, 9.0, if tag.contains("무료") { theme::ACCENT_DIM } else { Color32::from_rgb(60, 65, 74) });
+                p.rect_filled(pill, 9.0, if tag.contains("무료") { theme::ACCENT_DIM } else { theme::HOVER_STRONG });
                 p.galley(pill.min + egui::vec2(7.0, 3.0), g, Color32::WHITE);
                 if on {
                     let c = egui::pos2(r.right() - 16.0, r.bottom() - 16.0);
@@ -602,7 +602,7 @@ fn guide_button(ui: &mut egui::Ui, sv: api::Service, page: &str) {
     // Drawn here so the words sit in the middle and nothing moves on hover.
     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), Sense::click());
     let resp = resp.on_hover_text(page).on_hover_cursor(egui::CursorIcon::PointingHand);
-    let fill = if resp.is_pointer_button_down_on() { theme::ACCENT_DIM.gamma_multiply(0.8) } else if resp.hovered() { Color32::from_rgb(32, 112, 82) } else { theme::ACCENT_DIM };
+    let fill = if resp.is_pointer_button_down_on() { theme::ACCENT_DIM.gamma_multiply(0.8) } else if resp.hovered() { theme::ACCENT_DIM.lerp_to_gamma(theme::ACCENT, 0.15) } else { theme::ACCENT_DIM };
     ui.painter().rect(r, 6.0, fill, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
     // The words, then a drawn "opens in the browser" mark, centred together.
     let g = ui.painter().layout_no_wrap(format!("{} API 키 발급 방법 보기", sv.card().0), egui::FontId::proportional(15.0), Color32::WHITE);

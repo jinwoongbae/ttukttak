@@ -34,6 +34,14 @@ pub const TEXT_DIM: Color32 = Color32::from_rgb(140, 147, 158);
 /// Words that cannot be used now.
 pub const TEXT_OFF: Color32 = Color32::from_rgb(92, 98, 108);
 
+/// Behind the page or canvas, around the work.
+pub const DESK: Color32 = Color32::from_rgb(58, 62, 69);
+/// Track rows of a timeline, alternating.
+pub const ROW_EVEN: Color32 = Color32::from_rgb(30, 33, 38);
+pub const ROW_ODD: Color32 = Color32::from_rgb(27, 30, 34);
+
+/// Marks to notice that are not the accent: favourites, a picked range.
+pub const HIGHLIGHT: Color32 = Color32::from_rgb(255, 204, 80);
 /// Careful: unsaved, a missing file, a caution.
 pub const WARN: Color32 = Color32::from_rgb(255, 196, 92);
 /// Errors and what destroys (delete), as text or a mark.

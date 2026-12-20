@@ -91,16 +91,17 @@ fn paint_face(ui: &egui::Ui, kind: Ink, rect: Rect, main: Rect, arrow: Rect, lit
     let p = ui.painter();
     if lit {
         p.rect_filled(rect, 4.0, theme::HOVER);
-        p.vline(main.right(), rect.y_range().shrink(4.0), Stroke::new(1.0, Color32::from_rgb(72, 78, 88)));
+        p.vline(main.right(), rect.y_range().shrink(4.0), Stroke::new(1.0, theme::BORDER_STRONG));
     }
     if arrow_lit {
-        p.rect_filled(arrow, egui::CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 }, Color32::from_rgb(64, 70, 80));
+        p.rect_filled(arrow, egui::CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 }, theme::HOVER_STRONG);
     }
     // Both buttons share one 18-wide footprint: the letter at the same size
     // and height, the colour under it (a bar) or around it (the marker).
     let mid = main.center() + egui::vec2(1.0, 0.0);
-    let letter_y = mid.y - 1.5;
     let font = egui::FontId::proportional(13.0);
+    // Letters centred as every label is (the Korean font sits low).
+    let letter_y = mid.y - ttukttak_ui::theme::text_lift(ui.ctx(), font.size);
     match kind {
         Ink::Text => {
             p.text(egui::pos2(mid.x, letter_y), egui::Align2::CENTER_CENTER, "가", font, theme::TEXT);
@@ -148,7 +149,7 @@ fn marker_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Opti
     let (r, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), ttukttak_ui::theme::height::ROW, false);
     let sw = Rect::from_center_size(egui::pos2(r.left() + 14.0, r.center().y), egui::vec2(16.0, 16.0));
     ui.painter().rect_stroke(sw, 3.0, Stroke::new(1.0, theme::TEXT_DIM), egui::StrokeKind::Inside);
-    ui.painter().line_segment([sw.left_bottom(), sw.right_top()], Stroke::new(1.2, Color32::from_rgb(230, 80, 80)));
+    ui.painter().line_segment([sw.left_bottom(), sw.right_top()], Stroke::new(1.2, theme::DANGER));
     ttukttak_ui::controls::row_text(ui.painter(), r, sw.right() + 10.0 - r.left(), "형광펜 없음", theme::TEXT);
     if resp.clicked() {
         chosen = Some(None);

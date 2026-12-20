@@ -440,6 +440,6 @@ fn draw_axis_triad(p: &egui::Painter, rect: Rect, cam: &Camera) {
         let d = vec2(axis.dot(r) as f32, -axis.dot(u) as f32) * 24.0;
         p.line_segment([c, c + d], Stroke::new(2.0, col));
         p.circle_filled(c + d * 1.22, 7.5, col.gamma_multiply(0.85));
-        p.text(c + d * 1.22, Align2::CENTER_CENTER, name, FontId::proportional(10.0), Color32::from_rgb(20, 22, 26));
+        p.text(c + d * 1.22, Align2::CENTER_CENTER, name, FontId::proportional(10.0), theme::PANEL_DARK);
     }
 }

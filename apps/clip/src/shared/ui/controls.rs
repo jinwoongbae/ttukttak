@@ -17,7 +17,7 @@ pub fn icon_label_button(ui: &mut egui::Ui, icon: Icon, label: &str, tip: &str) 
     let size = egui::vec2(6.0 + 16.0 + 4.0 + galley.size().x + 8.0, 22.0);
     let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
     let p = ui.painter();
-    p.rect_filled(rect, 4.0, if resp.hovered() { theme::HOVER } else { Color32::from_rgb(38, 42, 48) });
+    p.rect_filled(rect, 4.0, if resp.hovered() { theme::HOVER } else { theme::SURFACE });
     let col = if resp.hovered() { Color32::WHITE } else { theme::TEXT };
     let ir = Rect::from_center_size(egui::pos2(rect.left() + 6.0 + 8.0, rect.center().y), egui::vec2(16.0, 16.0));
     icons::paint(p, ir, icon, col, theme::ACCENT);

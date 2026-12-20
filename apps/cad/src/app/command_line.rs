@@ -62,7 +62,7 @@ impl App {
                 let c = match k {
                     LogKind::Input => theme::TEXT,
                     LogKind::Info => theme::TEXT_DIM,
-                    LogKind::Error => theme::ERROR,
+                    LogKind::Error => theme::DANGER,
                 };
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
                 ui.painter().with_clip_rect(r).text(r.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, line, font.clone(), c);

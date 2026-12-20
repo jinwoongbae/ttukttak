@@ -62,7 +62,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
         };
         let n = moves.iter().position(|x| x.start == m.start).unwrap_or(0) + 1;
         ui.add_space(6.0);
-        egui::Frame::new().fill(egui::Color32::from_rgb(38, 42, 48)).corner_radius(6.0).inner_margin(8.0).show(ui, |ui| {
+        egui::Frame::new().fill(theme::SURFACE).corner_radius(theme::radius::CARD).inner_margin(8.0).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.label(RichText::new(format!("움직임 {n}")).strong());

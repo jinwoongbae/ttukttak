@@ -25,12 +25,12 @@ impl SizeBox {
         let p = ui.painter();
         let field_hot = ui.rect_contains_pointer(field);
         p.rect_filled(rect, 4.0, if editing { theme::PANEL_DARK } else { ui.visuals().widgets.inactive.weak_bg_fill });
-        let edge = if editing { theme::ACCENT } else if field_hot || arrow_resp.hovered() || open { Color32::from_rgb(72, 78, 88) } else { Color32::TRANSPARENT };
+        let edge = if editing { theme::ACCENT } else if field_hot || arrow_resp.hovered() || open { theme::BORDER_STRONG } else { Color32::TRANSPARENT };
         p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
         if arrow_resp.hovered() || open {
             p.rect_filled(arrow.shrink(1.0), egui::CornerRadius { nw: 0, sw: 0, ne: 3, se: 3 }, theme::HOVER);
         }
-        p.vline(arrow.left(), rect.y_range().shrink(5.0), Stroke::new(1.0, Color32::from_rgb(64, 70, 80)));
+        p.vline(arrow.left(), rect.y_range().shrink(5.0), Stroke::new(1.0, theme::BORDER_STRONG));
         let c = arrow.center();
         p.add(egui::Shape::convex_polygon(vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(4.0, -2.0), c + egui::vec2(0.0, 3.0)], if arrow_resp.hovered() || open { Color32::WHITE } else { theme::TEXT_DIM }, Stroke::NONE));
         if !editing {

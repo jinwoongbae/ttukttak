@@ -183,13 +183,13 @@ impl Timeline {
         let tracks_clip = Rect::from_min_max(pos2(full.left(), self.area.top()), full.max);
         let tp = ui.painter_at(tracks_clip);
         for (i, r) in &self.rows {
-            let shade = if i % 2 == 0 { Color32::from_rgb(30, 33, 38) } else { Color32::from_rgb(27, 30, 34) };
+            let shade = if i % 2 == 0 { theme::ROW_EVEN } else { theme::ROW_ODD };
             tp.rect_filled(*r, 0.0, shade);
             tp.line_segment([r.left_bottom(), r.right_bottom()], Stroke::new(1.0, theme::BORDER));
         }
         // The boundary between video and audio tracks.
         if let Some((_, r)) = self.rows.iter().find(|(i, _)| p.tracks[*i].kind == TrackKind::Audio) {
-            tp.line_segment([pos2(full.left(), r.top()), pos2(full.right(), r.top())], Stroke::new(2.0, Color32::from_rgb(60, 66, 76)));
+            tp.line_segment([pos2(full.left(), r.top()), pos2(full.right(), r.top())], Stroke::new(2.0, theme::BORDER_STRONG));
         }
 
         let resp = ui.interact(self.area, ui.scope_id().with("tracks"), Sense::click_and_drag());
@@ -591,7 +591,7 @@ impl Timeline {
 
         // Movements of the selected clip: a bar for each, ends to drag.
         if sel {
-            let gold = Color32::from_rgb(255, 210, 90);
+            let gold = theme::HIGHLIGHT;
             let y = r.bottom() - 7.0;
             for m in c.moves() {
                 let (x0, x1) = (self.x(c.start + m.start), self.x(c.start + m.end));
@@ -614,9 +614,9 @@ impl Timeline {
         {
             let (x0, x1) = (self.x(c.start + from.min(to)), self.x(c.start + from.max(to)));
             cp.rect_filled(Rect::from_min_max(pos2(x0, r.top()), pos2(x1, r.bottom())), 0.0, Color32::from_rgba_unmultiplied(255, 210, 90, 70));
-            cp.rect_stroke(Rect::from_min_max(pos2(x0, r.top()), pos2(x1, r.bottom())), 0.0, Stroke::new(1.5, Color32::from_rgb(255, 210, 90)), StrokeKind::Inside);
+            cp.rect_stroke(Rect::from_min_max(pos2(x0, r.top()), pos2(x1, r.bottom())), 0.0, Stroke::new(1.5, theme::HIGHLIGHT), StrokeKind::Inside);
         } else if self.making == Some(c.id) {
-            cp.rect_stroke(r, rad, Stroke::new(2.0, Color32::from_rgb(255, 210, 90)), StrokeKind::Outside);
+            cp.rect_stroke(r, rad, Stroke::new(2.0, theme::HIGHLIGHT), StrokeKind::Outside);
             cp.text(r.center(), Align2::CENTER_CENTER, "여기서 끌어 움직임 구간 정하기", FontId::proportional(12.0), Color32::WHITE);
         }
 

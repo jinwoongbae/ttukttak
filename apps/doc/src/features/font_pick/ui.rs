@@ -131,7 +131,7 @@ impl FontPicker {
             self.hovered = Some(name.to_string());
         }
         let fav = self.is_fav(name);
-        star(&p, star_rect.center(), 7.0, fav, if fav { Color32::from_rgb(255, 196, 60) } else if star_resp.hovered() { theme::TEXT } else { Color32::from_gray(90) });
+        star(&p, star_rect.center(), 7.0, fav, if fav { theme::HIGHLIGHT } else if star_resp.hovered() { theme::TEXT } else { Color32::from_gray(90) });
         let star_resp = star_resp.on_hover_text(if fav { "즐겨찾기에서 빼기" } else { "즐겨찾기에 넣기" });
         // The name drawn in its own font on a light chip, so dark text reads.
         let x0 = star_rect.right() + 8.0;
@@ -360,10 +360,10 @@ impl FontPicker {
         let star_rect = Rect::from_min_size(pos2(rect.right() - 32.0, rect.top() + 6.0), vec2(26.0, 26.0));
         let star_resp = ui.interact(star_rect, ui.scope_id().with(("card-star", name)), Sense::click());
         let p = ui.painter().clone();
-        let bg = if resp.hovered() { Color32::from_rgb(50, 55, 63) } else { Color32::from_rgb(40, 44, 51) };
-        p.rect_filled(rect, 10.0, bg);
-        let stroke = if current { Stroke::new(2.0, theme::ACCENT) } else if resp.hovered() { Stroke::new(1.0, Color32::from_rgb(80, 88, 100)) } else { Stroke::new(1.0, theme::BORDER) };
-        p.rect_stroke(rect, 10.0, stroke, egui::StrokeKind::Inside);
+        let bg = if resp.hovered() { theme::HOVER } else { theme::SURFACE };
+        p.rect_filled(rect, theme::radius::CARD, bg);
+        let stroke = if current { Stroke::new(2.0, theme::ACCENT) } else if resp.hovered() { Stroke::new(1.0, theme::BORDER_STRONG) } else { Stroke::new(1.0, theme::BORDER) };
+        p.rect_stroke(rect, theme::radius::CARD, stroke, egui::StrokeKind::Inside);
         // Name, and a tag for the one in use.
         let mut x = rect.left() + 12.0;
         let name_g = p.layout_no_wrap(name.to_string(), egui::FontId::proportional(12.0), if current { theme::ACCENT } else { theme::TEXT_DIM });
@@ -380,7 +380,7 @@ impl FontPicker {
         if star_resp.hovered() {
             p.rect_filled(star_rect, 6.0, theme::HOVER);
         }
-        star(&p, star_rect.center(), 8.0, fav, if fav { Color32::from_rgb(255, 196, 60) } else if star_resp.hovered() || resp.hovered() { theme::TEXT } else { Color32::from_gray(85) });
+        star(&p, star_rect.center(), 8.0, fav, if fav { theme::HIGHLIGHT } else if star_resp.hovered() || resp.hovered() { theme::TEXT } else { Color32::from_gray(85) });
         let star_resp = star_resp.on_hover_text(if fav { "즐겨찾기에서 빼기" } else { "즐겨찾기에 넣기" });
         // The sample.
         let text = if !self.sample.trim().is_empty() {

@@ -45,7 +45,7 @@ pub fn ease_picker(ui: &mut egui::Ui, e: &mut Ease) {
         for x in Ease::ALL {
             let (rect, r) = ui.allocate_exact_size(vec2(84.0, 26.0), Sense::click());
             let on = *e == x;
-            ui.painter().rect_filled(rect, 4.0, if on { theme::ACCENT_DIM } else if r.hovered() { theme::HOVER } else { Color32::from_rgb(38, 42, 48) });
+            ui.painter().rect_filled(rect, 4.0, if on { theme::ACCENT_DIM } else if r.hovered() { theme::HOVER } else { theme::SURFACE });
             let icon = egui::Rect::from_min_size(rect.min + vec2(7.0, 6.0), vec2(18.0, 14.0));
             let pts: Vec<_> = (0..=16)
                 .map(|i| {

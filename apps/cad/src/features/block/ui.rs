@@ -21,12 +21,12 @@ pub fn edit_bar(ui: &mut egui::Ui, s: &mut Session, rect: Rect) -> bool {
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
                 .fill(Color32::from_rgba_unmultiplied(48, 38, 24, 240))
-                .stroke(Stroke::new(1.0, Color32::from_rgb(230, 170, 70)))
+                .stroke(Stroke::new(1.0, theme::WARN))
                 .corner_radius(6)
                 .inner_margin(egui::Margin::symmetric(10, 5))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new("블록 편집기").font(theme::title_font(14.0)).color(Color32::from_rgb(240, 190, 100)));
+                        ui.label(egui::RichText::new("블록 편집기").font(theme::title_font(14.0)).color(theme::WARN));
                         ui.label(egui::RichText::new(&name).strong());
                         if changed {
                             ui.label(egui::RichText::new("· 변경됨").color(theme::TEXT_DIM));
