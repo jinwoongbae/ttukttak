@@ -317,8 +317,12 @@ pub fn setting_row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::U
 /// one in bright words over an accent line. The words never move.
 pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[(T, &str)]) {
     let a = accent(ui);
-    let h = 30.0;
+    let h = 26.0;
     let (row, back) = ui.allocate_exact_size(egui::vec2(ui.available_width(), h), Sense::hover());
+    // At the top of a panel the panel's own margin is room above the words
+    // too: centre them between the panel's edge and the line.
+    let edge = ui.clip_rect().top();
+    let words_top = if row.top() - edge <= 12.0 { edge } else { row.top() };
     let w = row.width() / items.len().max(1) as f32;
     let p = ui.painter();
     p.hline(row.x_range(), row.bottom() - 0.5, Stroke::new(1.0, theme::BORDER));
@@ -333,7 +337,7 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
             p.rect_filled(Rect::from_min_max(egui::pos2(r.left() + 6.0, r.bottom() - 2.0), egui::pos2(r.right() - 6.0, r.bottom())), 0.0, a.main);
         }
         let col = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
-        text_centered(p, r.with_max_y(r.bottom() - 2.0), label, egui::FontId::proportional(theme::size::BODY), col);
+        text_centered(p, Rect::from_x_y_ranges(r.x_range(), words_top..=r.bottom() - 1.0), label, egui::FontId::proportional(theme::size::BODY), col);
         if resp.clicked() {
             *cur = *v;
         }
