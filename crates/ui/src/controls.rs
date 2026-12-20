@@ -23,6 +23,25 @@ pub fn text_centered(p: &egui::Painter, rect: Rect, text: &str, font: egui::Font
     p.text(egui::pos2(rect.center().x, y), egui::Align2::CENTER_CENTER, text, font, color);
 }
 
+/// An "✕": two strokes `arm` long each way from `centre`.
+pub fn close_mark(p: &egui::Painter, centre: egui::Pos2, arm: f32, width: f32, color: Color32) {
+    let k = Stroke::new(width, color);
+    p.line_segment([centre - egui::vec2(arm, arm), centre + egui::vec2(arm, arm)], k);
+    p.line_segment([centre + egui::vec2(-arm, arm), centre + egui::vec2(arm, -arm)], k);
+}
+
+/// The close button of a window, panel or popup: an ✕ in a `size` square
+/// that lights under the pointer.
+pub fn close_button(ui: &mut egui::Ui, size: f32, tip: &str) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::click());
+    let p = ui.painter();
+    if resp.hovered() {
+        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
+    }
+    close_mark(p, rect.center(), (size * 0.21).round(), 1.5, if resp.hovered() { Color32::WHITE } else { theme::TEXT_DIM });
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+}
+
 /// A ribbon group: its tools, a caption underneath, a divider after. In a
 /// wrapping row a group that will not fit goes whole to the next row.
 pub fn group(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {

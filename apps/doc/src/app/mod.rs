@@ -341,7 +341,7 @@ impl eframe::App for App {
             self.toolbar(ui);
             ui.add_space(2.0);
         });
-        egui::Panel::top("tabs").frame(egui::Frame::new().fill(theme::PANEL_DARK).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(0, 1))).show(ui, |ui| self.tab_bar(ui));
+        egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
         // File shortcuts work wherever the focus is.
         if !ctx.memory(|m| m.has_focus(egui::Id::new("document"))) {
             self.file_shortcuts(&ctx);

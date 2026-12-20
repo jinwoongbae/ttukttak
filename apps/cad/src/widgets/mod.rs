@@ -2,4 +2,3 @@
 
 pub mod layer_panel;
 pub mod properties;
-pub mod tab_bar;

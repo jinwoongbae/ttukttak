@@ -152,16 +152,23 @@ impl App {
     }
 
     pub(super) fn tab_bar(&mut self, ui: &mut egui::Ui) {
-        use crate::widgets::tab_bar::{self, Action, Tab as Shown};
-        let tabs: Vec<Shown> = self
+        use ttukttak_ui::tabs::{self, Action, Badge, Tab};
+        let tabs: Vec<Tab> = self
             .tabs
             .iter()
             .map(|t| {
                 let s = t.as_ref().map_or(&self.s, |t| &t.s);
-                Shown { name: tab_name(s), dirty: dirty(s), path: s.path.clone() }
+                let ext = s.path.as_ref().and_then(|p| p.extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
+                let badge = match ext.as_deref() {
+                    Some("dwg") => Badge::Letters("DWG", eframe::egui::Color32::from_rgb(200, 70, 60)),
+                    Some("dxf") => Badge::Letters("DXF", eframe::egui::Color32::from_rgb(52, 112, 220)),
+                    _ => Badge::Blank,
+                };
+                let tip = s.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "저장하지 않은 새 도면".into());
+                Tab { name: tab_name(s), dirty: dirty(s), tip, badge }
             })
             .collect();
-        match tab_bar::show(ui, &tabs, self.cur) {
+        match tabs::show(ui, &tabs, self.cur, "새 도면 (Ctrl+N)") {
             Some(Action::Close(i)) => self.close_tab(i),
             Some(Action::Switch(i)) => self.switch_to(i),
             Some(Action::New) => self.new_tab(),

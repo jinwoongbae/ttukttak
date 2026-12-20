@@ -98,16 +98,23 @@ impl App {
     }
 
     pub(super) fn tab_bar(&mut self, ui: &mut egui::Ui) {
-        use crate::widgets::tab_bar::{self, Action, Tab};
+        use crate::entities::document::model::Format;
+        use ttukttak_ui::tabs::{self, Action, Badge, Tab};
         let tabs: Vec<Tab> = self
             .tabs
             .iter()
             .map(|t| {
                 let ed = t.as_ref().map_or(&self.ed, |t| &t.ed);
-                Tab { name: Self::tab_name(ed), dirty: ed.dirty, path: ed.doc.path.clone(), format: ed.doc.format }
+                let badge = match ed.doc.format {
+                    Some(Format::Docx) => Badge::Letters("W", egui::Color32::from_rgb(52, 112, 220)),
+                    Some(Format::Hwp | Format::Hwpx) => Badge::Letters("한", egui::Color32::from_rgb(28, 150, 190)),
+                    None => Badge::Blank,
+                };
+                let tip = ed.doc.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "저장하지 않은 새 문서".into());
+                Tab { name: Self::tab_name(ed), dirty: ed.dirty, tip, badge }
             })
             .collect();
-        match tab_bar::show(ui, &tabs, self.cur) {
+        match tabs::show(ui, &tabs, self.cur, "새 문서 (Ctrl+N)") {
             Some(Action::Close(i)) => self.close_tab(i),
             Some(Action::Switch(i)) => self.switch_to(i),
             Some(Action::New) => self.new_doc(),

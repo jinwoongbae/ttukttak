@@ -155,16 +155,27 @@ impl App {
     }
 
     pub(super) fn tab_bar(&mut self, ui: &mut egui::Ui) {
-        use crate::widgets::tab_bar::{self, Action, Tab};
+        use crate::shared::ui::icons::{self, Icon};
+        use ttukttak_ui::tabs::{self, Action, Badge, Tab};
+        let shown = |name: String, dirty: bool, path: &Option<PathBuf>| {
+            // A film frame: in the accent once saved, grey while new.
+            let saved = path.is_some();
+            let badge = Badge::Paint(Box::new(move |p: &egui::Painter, r: egui::Rect, faded: f32| {
+                let col = if saved { theme::ACCENT } else { ttukttak_ui::theme::TEXT_OFF };
+                icons::paint(p, r, Icon::Film, theme::TEXT_DIM.gamma_multiply(faded), col.gamma_multiply(faded));
+            }));
+            let tip = path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "저장하지 않은 새 프로젝트".into());
+            Tab { name, dirty, tip, badge }
+        };
         let tabs: Vec<Tab> = self
             .tabs
             .iter()
             .map(|t| match t {
-                Some(s) => Tab { name: s.name(), dirty: s.project != s.saved, path: s.path.clone() },
-                None => Tab { name: tab_name(&self.path), dirty: self.dirty(), path: self.path.clone() },
+                Some(s) => shown(s.name(), s.project != s.saved, &s.path),
+                None => shown(tab_name(&self.path), self.dirty(), &self.path),
             })
             .collect();
-        match tab_bar::show(ui, &tabs, self.cur) {
+        match tabs::show(ui, &tabs, self.cur, "새 프로젝트 (Ctrl+N)") {
             Some(Action::Close(i)) => self.close_tab(i),
             Some(Action::Switch(i)) => self.switch_to(i),
             Some(Action::New) => self.new_tab(),
