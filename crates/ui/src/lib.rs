@@ -5,6 +5,8 @@
 //! open files (`tabs`), and titles, captions and hints (`text`).
 //! Each program brings its own accent colour and its own icons on top.
 
+#[cfg(test)]
+mod checks;
 pub mod color;
 pub mod controls;
 pub mod dialog;

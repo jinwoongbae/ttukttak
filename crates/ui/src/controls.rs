@@ -37,7 +37,7 @@ const TAILS: &str = "gjpqy,;()[]{}|/_";
 
 /// From the top of a laid-out line, where its letters' ink starts and ends
 /// (tails left out); the line's own top and bottom when it has no ink.
-fn ink_span(g: &egui::Galley) -> (f32, f32) {
+pub(crate) fn ink_span(g: &egui::Galley) -> (f32, f32) {
     let (mut top, mut bottom) = (f32::INFINITY, f32::NEG_INFINITY);
     for row in &g.rows {
         for gl in &row.row.glyphs {
