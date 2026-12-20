@@ -53,10 +53,11 @@ fn ink_span(g: &egui::Galley) -> (f32, f32) {
     if top.is_finite() { (top, bottom) } else { (0.0, g.size().y) }
 }
 
-/// `pos` on a whole pixel.
+/// `pos` on a whole pixel; a half pixel left over goes above the words,
+/// not below (the eye's middle is a little above the true one).
 fn snap(p: &egui::Painter, pos: egui::Pos2) -> egui::Pos2 {
     let ppp = p.pixels_per_point();
-    egui::pos2((pos.x * ppp).round() / ppp, (pos.y * ppp).round() / ppp)
+    egui::pos2((pos.x * ppp).round() / ppp, (pos.y * ppp + 0.4).floor() / ppp)
 }
 
 /// An "✕": two strokes `arm` long each way from `centre`.
