@@ -228,6 +228,12 @@ fn badge_font() -> egui::FontId {
     egui::FontId::proportional(theme::size::SMALL - 1.0)
 }
 
+/// The frame of a side panel (layers, properties, media): the same room
+/// inside on every side, in every program.
+pub fn side_panel_frame() -> egui::Frame {
+    egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(theme::space::PANEL as i8))
+}
+
 /// The frame of a bar floating over the canvas (view buttons): see-through
 /// dark, so the work shows around it.
 pub fn floating_frame() -> egui::Frame {

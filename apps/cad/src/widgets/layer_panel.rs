@@ -23,7 +23,6 @@ impl LayerPanel {
     /// The layers: on/off, colour, line type, current, renaming, adding.
     pub fn show(&mut self, ui: &mut egui::Ui, s: &mut Session) {
         let renaming = &mut self.renaming;
-        ui.add_space(6.0);
         ui.horizontal(|ui| {
             ttukttak_ui::text::panel_title(ui, "레이어");
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

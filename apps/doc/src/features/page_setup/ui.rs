@@ -101,7 +101,7 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
             if ui.add(ttukttak_ui::dialog::button("취소")).clicked() {
                 done = Some(false);
             }
-            if ui.add(ttukttak_ui::dialog::primary(ui, "적용")).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary("적용")).clicked() {
                 done = Some(true);
             }
             ui.label(egui::RichText::new(format!("글 쓰는 폭 {} × {} mm", trim_num((dlg.w - dlg.left - dlg.right).max(0.0)), trim_num((dlg.h - dlg.top - dlg.bottom).max(0.0)))).size(11.5).color(theme::TEXT_DIM));

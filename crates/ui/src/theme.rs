@@ -82,6 +82,8 @@ pub mod space {
     pub const M: f32 = 8.0;
     pub const L: f32 = 12.0;
     pub const XL: f32 = 20.0;
+    /// Inside a side panel, on every side.
+    pub const PANEL: f32 = 10.0;
 }
 
 /// How tall interactive parts are.

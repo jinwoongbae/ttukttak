@@ -52,7 +52,7 @@ pub fn show(ctx: &egui::Context, dlg: &mut Dialog, many_sections: bool) -> Optio
             if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                 done = Some(false);
             }
-            if ui.add(ttukttak_ui::dialog::primary(ui, "적용")).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary("적용")).clicked() {
                 done = Some(true);
             }
         });

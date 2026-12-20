@@ -33,7 +33,7 @@ pub fn ask(ctx: &egui::Context, list: &[(PathBuf, Option<PathBuf>)]) -> Option<A
             if ui.add(ttukttak_ui::dialog::button("버리기")).clicked() {
                 answer = Some(Answer::Discard);
             }
-            if ui.add(ttukttak_ui::dialog::primary(ui, "되살리기")).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary("되살리기")).clicked() {
                 answer = Some(Answer::Restore);
             }
         });

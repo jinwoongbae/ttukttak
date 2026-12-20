@@ -10,7 +10,6 @@ use crate::entities::project::model::Id;
 use crate::features::project_settings;
 use crate::shared::ui::controls::icon_label_button;
 use crate::shared::ui::icons::Icon;
-use crate::shared::ui::theme;
 use crate::widgets::inspector::{self, Page};
 
 /// A clip's settings in a window of their own.
@@ -43,7 +42,7 @@ impl App {
             .resizable(true)
             .default_size(320.0)
             .size_range(240.0..=560.0)
-            .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(10)))
+            .frame(ttukttak_ui::controls::side_panel_frame())
             .show(ui, |ui| self.panel_body(ui))
             .inner
         {
@@ -61,7 +60,7 @@ impl App {
             let (o, back) = ui.ctx().show_viewport_immediate(viewport_id(id), builder, |ui, _| {
                 let mut back = ui.input(|i| i.viewport().close_requested());
                 let o = egui::CentralPanel::default()
-                    .frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(10)))
+                    .frame(ttukttak_ui::controls::side_panel_frame())
                     .show(ui, |ui| {
                         ui.horizontal(|ui| {
                             ui.label(RichText::new("속성").strong().size(14.5));

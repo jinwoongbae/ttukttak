@@ -39,7 +39,7 @@ impl TextEditor {
                 if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     keep = false;
                 }
-                if ui.add(ttukttak_ui::dialog::primary(ui, "확인")).clicked() || ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::Enter)) {
+                if ui.add(ttukttak_ui::dialog::primary("확인")).clicked() || ui.input(|i| i.modifiers.ctrl && i.key_pressed(Key::Enter)) {
                     ok = true;
                 }
             });

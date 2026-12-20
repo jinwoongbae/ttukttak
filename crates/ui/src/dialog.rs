@@ -49,14 +49,42 @@ pub fn buttons<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R 
 }
 
 /// The main choice (저장, 적용, 확인): white on the program's accent.
-pub fn primary<'a>(ui: &egui::Ui, label: &str) -> egui::Button<'a> {
-    let a = accent(ui);
-    egui::Button::new(RichText::new(label).color(Color32::WHITE).strong()).fill(a.dim).stroke(Stroke::new(1.0, a.main)).min_size(BUTTON_SIZE)
+pub fn primary(label: &str) -> DialogButton {
+    DialogButton { label: label.to_owned(), primary: true }
 }
 
 /// Any other choice (저장 안 함, 취소).
-pub fn button<'a>(label: &str) -> egui::Button<'a> {
-    egui::Button::new(label.to_owned()).min_size(BUTTON_SIZE)
+pub fn button(label: &str) -> DialogButton {
+    DialogButton { label: label.to_owned(), primary: false }
+}
+
+/// A dialog's button, drawn here so its words sit in the middle like every
+/// other label (`ui.add`, or `ui.add_enabled` to grey it out).
+pub struct DialogButton {
+    label: String,
+    primary: bool,
+}
+
+impl egui::Widget for DialogButton {
+    fn ui(self, ui: &mut egui::Ui) -> egui::Response {
+        let font = egui::FontId::proportional(size::BODY);
+        let w = ui.painter().layout_no_wrap(self.label.clone(), font.clone(), Color32::WHITE).size().x;
+        let size = egui::vec2((w + 28.0).max(BUTTON_SIZE.x).round(), BUTTON_SIZE.y);
+        let (rect, resp) = ui.allocate_exact_size(size, egui::Sense::click());
+        let a = accent(ui);
+        let on = ui.is_enabled();
+        let hot = on && resp.hovered();
+        let down = on && resp.is_pointer_button_down_on();
+        let (fill, line, text) = match (self.primary, on) {
+            (_, false) => (theme::WIDGET, theme::BORDER, theme::TEXT_OFF),
+            (true, _) => (if down { a.dim.gamma_multiply(0.85) } else if hot { a.dim.lerp_to_gamma(a.main, 0.18) } else { a.dim }, a.main, Color32::WHITE),
+            (false, _) => (if down { theme::HOVER } else if hot { theme::HOVER_STRONG } else { theme::WIDGET }, if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { Color32::WHITE } else { theme::TEXT }),
+        };
+        let p = ui.painter();
+        p.rect(rect, radius::BUTTON, fill, Stroke::new(1.0, line), egui::StrokeKind::Inside);
+        crate::controls::text_centered(p, rect, &self.label, font, text);
+        if on { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp }
+    }
 }
 
 /// What to do with unsaved changes.
@@ -76,7 +104,7 @@ pub fn confirm_save(ctx: &egui::Context, name: &str) -> Option<SaveChoice> {
         buttons(ui, |ui| {
             let cancel = ui.add(button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape));
             let discard = ui.add(button("저장 안 함")).clicked();
-            let save = ui.add(primary(ui, "저장")).clicked();
+            let save = ui.add(primary("저장")).clicked();
             if save {
                 Some(SaveChoice::Save)
             } else if discard {

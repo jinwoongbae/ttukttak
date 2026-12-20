@@ -50,7 +50,7 @@ impl App {
             ui.label(egui::RichText::new(name).strong());
             ui.add_space(4.0);
             dialog::message(ui, why);
-            dialog::buttons(ui, |ui| ui.add(dialog::primary(ui, "확인")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)))
+            dialog::buttons(ui, |ui| ui.add(dialog::primary("확인")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) || i.key_pressed(Key::Escape)))
         });
         if ok {
             self.open_error = None;

@@ -153,14 +153,26 @@ fn file_tabs_centre_their_names() {
     centred("badge letters", ink(&shapes, "DWG"), badge.top(), badge.bottom(), 0.6);
 }
 
-/// egui's own buttons (dialog choices) place words by their line, not their
-/// ink: up to a pixel low. Held to that pixel so it cannot grow.
+#[test]
+fn dialog_buttons_centre_their_words() {
+    let shapes = draw(|ui| {
+        ui.add(crate::dialog::button("저장 안 함"));
+        ui.add(crate::dialog::primary("저장"));
+        ui.add_enabled(false, crate::dialog::button("1080p"));
+    });
+    for (t, top, bottom) in texts(&shapes) {
+        let b = rects(&shapes, |r| r.rect.top() <= top && r.rect.bottom() >= bottom)[0];
+        centred(&format!("dialog button '{t}'"), (top, bottom), b.top(), b.bottom(), 0.6);
+    }
+}
+
+/// egui's own buttons (menus, small panel buttons) place words by their line,
+/// not their ink: up to a pixel low. Held to that pixel so it cannot grow.
 #[test]
 fn egui_buttons_stay_within_a_pixel() {
     let shapes = draw(|ui| {
-        ui.add(crate::dialog::button("저장 안 함"));
-        ui.add(crate::dialog::button("1080p"));
         let _ = ui.button("되돌리기");
+        let _ = ui.button("1080p");
     });
     let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
     for (t, top, bottom) in texts(&shapes) {

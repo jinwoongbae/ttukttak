@@ -14,7 +14,6 @@ use crate::shared::ui::controls::*;
 /// What is selected and its properties, or the drawing's when nothing is.
 /// `view_height` sets how fast values change when dragged.
 pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
-    ui.add_space(6.0);
     ttukttak_ui::text::panel_title(ui, "속성");
     ui.add_space(2.0);
     ui.separator();

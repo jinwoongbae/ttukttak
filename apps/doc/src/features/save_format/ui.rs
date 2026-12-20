@@ -28,7 +28,7 @@ pub fn ask_lossy(ctx: &egui::Context, what: &str) -> Option<Lossy> {
             if ui.add(ttukttak_ui::dialog::button("그래도 저장")).clicked() {
                 answer = Some(Lossy::SaveAnyway);
             }
-            if ui.add(ttukttak_ui::dialog::primary(ui, "다른 이름으로 저장")).clicked() {
+            if ui.add(ttukttak_ui::dialog::primary("다른 이름으로 저장")).clicked() {
                 answer = Some(Lossy::SaveAs);
             }
         });
@@ -120,7 +120,7 @@ pub fn font_notice(ctx: &egui::Context, fonts: &[String], format: Format) -> boo
         ui.label(egui::RichText::new(body).color(theme::TEXT_DIM));
         ui.add_space(10.0);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let ok = ui.add(ttukttak_ui::dialog::primary(ui, "확인"));
+            let ok = ui.add(ttukttak_ui::dialog::primary("확인"));
             if ok.clicked() || ui.input(|i| i.key_pressed(Key::Escape) || i.key_pressed(Key::Enter)) {
                 close = true;
             }

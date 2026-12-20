@@ -318,7 +318,7 @@ impl Translate {
         });
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui.add(ttukttak_ui::dialog::primary(ui, "바꾸기")).on_hover_text("원문 자리에 번역을 넣습니다 (되돌리기로 돌아갈 수 있습니다)").clicked() {
+            if ui.add(ttukttak_ui::dialog::primary("바꾸기")).on_hover_text("원문 자리에 번역을 넣습니다 (되돌리기로 돌아갈 수 있습니다)").clicked() {
                 asks.put = Some(Put::Replace);
             }
             if ui.add(ttukttak_ui::dialog::button("아래에 넣기")).on_hover_text("문단마다 바로 아래에 번역 문단을 넣습니다").clicked() {
@@ -456,7 +456,7 @@ impl Translate {
                 }
             }
             let ready = !self.service.needs_key() || !self.setup().key.is_empty();
-            if ui.add_enabled(ready, ttukttak_ui::dialog::primary(ui, if can_back { "완료" } else { "다음" })).clicked() {
+            if ui.add_enabled(ready, ttukttak_ui::dialog::primary(if can_back { "완료" } else { "다음" })).clicked() {
                 t.before = None;
                 t.editing_key = false;
                 t.settings = false;
@@ -507,7 +507,7 @@ impl Translate {
                 if ui.add(ttukttak_ui::dialog::button("취소")).clicked() || ui.input(|i| i.key_pressed(Key::Escape)) {
                     asks.close = true;
                 }
-                if ui.add(ttukttak_ui::dialog::primary(ui, "번역")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) && !ui.ctx().memory(|m| m.focused().is_some()) {
+                if ui.add(ttukttak_ui::dialog::primary("번역")).clicked() || ui.input(|i| i.key_pressed(Key::Enter) && !i.modifiers.shift) && !ui.ctx().memory(|m| m.focused().is_some()) {
                     asks.go = true;
                 }
             });

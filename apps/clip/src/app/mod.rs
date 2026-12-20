@@ -428,7 +428,7 @@ impl eframe::App for App {
             tl_out = Some(self.timeline.show(ui, &mut self.project, &mut self.playhead, &mut self.selected, &self.strips, &self.library, playing));
         });
         let mut lib_act = None;
-        egui::Panel::left("library").resizable(true).default_size(290.0).size_range(200.0..=520.0).frame(egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::same(8))).show(ui, |ui| {
+        egui::Panel::left("library").resizable(true).default_size(290.0).size_range(200.0..=520.0).frame(ttukttak_ui::controls::side_panel_frame()).show(ui, |ui| {
             lib_act = library::show(ui, &mut self.tab, &self.project, &self.strips, &self.library.busy, !self.selected.is_empty());
         });
         let insp = self.settings(ui);
