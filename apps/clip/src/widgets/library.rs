@@ -7,7 +7,6 @@ use eframe::egui::{self, Color32, Sense, vec2};
 use crate::entities::project::model::*;
 use crate::features::{titles, transition};
 use crate::shared::ui::strip::{MediaDrag, Strip};
-use crate::shared::ui::controls::tabs;
 use crate::shared::ui::theme;
 use crate::shared::lib::timecode;
 use ttukttak_ui::widgets::button;
@@ -33,7 +32,7 @@ pub enum Action {
 
 pub fn show(ui: &mut egui::Ui, tab: &mut Tab, p: &Project, strips: &HashMap<Id, Strip>, busy: &HashSet<Id>, has_selection: bool) -> Option<Action> {
     let mut act = None;
-    tabs(ui, tab, &[(Tab::Media, "미디어"), (Tab::Text, "글자"), (Tab::Transitions, "전환")]);
+    ttukttak_ui::controls::panel_tabs(ui, tab, &[(Tab::Media, "미디어"), (Tab::Text, "글자"), (Tab::Transitions, "전환")]);
     match tab {
         Tab::Media => {
             if ui.add_sized([ui.available_width(), 30.0], button("＋ 파일 가져오기")).clicked() {

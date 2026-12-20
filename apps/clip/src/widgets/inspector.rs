@@ -87,7 +87,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project, id: Id, playhead: f64, making: b
         *page = pages[0];
     }
     let items: Vec<(Page, &str)> = pages.iter().map(|pg| (*pg, pg.label())).collect();
-    controls::tabs(ui, page, &items);
+    ttukttak_ui::controls::panel_tabs(ui, page, &items);
 
     let mut new_speed = None;
     egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {

@@ -4,7 +4,7 @@
 
 use eframe::egui;
 
-pub use ttukttak_ui::controls::{group, panel_tabs as tabs, segmented, setting_row, small_icon, tool_button};
+pub use ttukttak_ui::controls::{group, segmented, setting_row, small_icon, tool_button};
 
 use super::icons::Icon;
 
