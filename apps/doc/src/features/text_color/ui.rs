@@ -128,14 +128,11 @@ fn paint_face(ui: &egui::Ui, kind: Ink, rect: Rect, main: Rect, arrow: Rect, lit
 fn text_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Option<Option<Color>> {
     let mut chosen = None;
     // "자동" = black, as Hangul and Word start with.
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(r, 4.0, theme::HOVER);
-    }
+    let (r, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), ttukttak_ui::theme::height::ROW, false);
     let sw = Rect::from_center_size(egui::pos2(r.left() + 14.0, r.center().y), egui::vec2(16.0, 16.0));
     ui.painter().rect_filled(sw, 3.0, Color32::BLACK);
     ui.painter().rect_stroke(sw, 3.0, Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
-    ui.painter().text(egui::pos2(sw.right() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, "자동 (검정)", egui::FontId::proportional(13.0), theme::TEXT);
+    ttukttak_ui::controls::row_text(ui.painter(), r, sw.right() + 10.0 - r.left(), "자동 (검정)", theme::TEXT);
     if resp.clicked() {
         chosen = Some(Some(Color(0, 0, 0)));
     }
@@ -148,14 +145,11 @@ fn text_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Option
 /// 형광펜: none, and the marker colours.
 fn marker_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Option<Option<Color>> {
     let mut chosen = None;
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 26.0), Sense::click());
-    if resp.hovered() {
-        ui.painter().rect_filled(r, 4.0, theme::HOVER);
-    }
+    let (r, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), ttukttak_ui::theme::height::ROW, false);
     let sw = Rect::from_center_size(egui::pos2(r.left() + 14.0, r.center().y), egui::vec2(16.0, 16.0));
     ui.painter().rect_stroke(sw, 3.0, Stroke::new(1.0, theme::TEXT_DIM), egui::StrokeKind::Inside);
     ui.painter().line_segment([sw.left_bottom(), sw.right_top()], Stroke::new(1.2, Color32::from_rgb(230, 80, 80)));
-    ui.painter().text(egui::pos2(sw.right() + 10.0, r.center().y), egui::Align2::LEFT_CENTER, "형광펜 없음", egui::FontId::proportional(13.0), theme::TEXT);
+    ttukttak_ui::controls::row_text(ui.painter(), r, sw.right() + 10.0 - r.left(), "형광펜 없음", theme::TEXT);
     if resp.clicked() {
         chosen = Some(None);
     }

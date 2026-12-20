@@ -1,7 +1,7 @@
 //! Saving: asking what kind of file to save as, and warning when saving
 //! over the original would drop what the program could not read.
 
-use eframe::egui::{self, Color32, Key, Rect, Sense, Stroke};
+use eframe::egui::{self, Color32, Key, Rect};
 
 use crate::entities::document::model::Format;
 use crate::shared::ui::theme;
@@ -58,13 +58,9 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
                 (Format::Hwpx, "한", Color32::from_rgb(28, 150, 190), "한글 문서", ".hwpx", "한글 2010 이후, 한컴오피스"),
                 (Format::Docx, "W", Color32::from_rgb(52, 112, 220), "워드 문서", ".docx", "MS 워드, 구글 문서, 한컴오피스"),
             ] {
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(220.0, 132.0), Sense::click());
-                let p = ui.painter();
                 let chosen = fmt == current;
-                let bg = if resp.is_pointer_button_down_on() { theme::ACCENT_DIM } else if resp.hovered() { Color32::from_rgb(50, 55, 63) } else { Color32::from_rgb(40, 44, 51) };
-                p.rect_filled(r, 10.0, bg);
-                let stroke = if resp.hovered() { Stroke::new(2.0, theme::ACCENT) } else if chosen { Stroke::new(1.0, theme::ACCENT.gamma_multiply(0.6)) } else { Stroke::new(1.0, theme::BORDER) };
-                p.rect_stroke(r, 10.0, stroke, egui::StrokeKind::Inside);
+                let (r, resp) = ttukttak_ui::controls::card(ui, egui::vec2(220.0, 132.0), chosen);
+                let p = ui.painter();
                 let badge = Rect::from_min_size(r.min + egui::vec2(16.0, 16.0), egui::vec2(40.0, 40.0));
                 p.rect_filled(badge, 9.0, col);
                 p.text(badge.center() + egui::vec2(0.0, 1.0), egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(22.0), Color32::WHITE);

@@ -164,11 +164,8 @@ impl Translate {
             for sv in row {
                 let (name, tag, blurb, _, _) = sv.card();
                 let on = self.service == sv;
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(w, 58.0), Sense::click());
-                let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
+                let (r, resp) = ttukttak_ui::controls::card(ui, egui::vec2(w, 58.0), on);
                 let p = ui.painter();
-                let fill = if on { Color32::from_rgb(30, 58, 48) } else if resp.hovered() { theme::HOVER } else { Color32::from_rgb(40, 44, 51) };
-                p.rect(r, 8.0, fill, Stroke::new(1.5, if on { theme::ACCENT } else { theme::BORDER }), egui::StrokeKind::Inside);
                 p.text(r.left_top() + egui::vec2(14.0, 11.0), egui::Align2::LEFT_TOP, name, egui::FontId::proportional(15.0), theme::TEXT);
                 p.text(r.left_top() + egui::vec2(14.0, 34.0), egui::Align2::LEFT_TOP, blurb, egui::FontId::proportional(12.0), theme::TEXT_DIM);
                 // The tag, a pill at the top right.
@@ -296,16 +293,7 @@ impl Translate {
             ui.label(egui::RichText::new(self.service.name()).color(theme::TEXT_DIM));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 // X closes at once, from any page.
-                let (r, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), Sense::click());
-                let resp = resp.on_hover_text("닫기").on_hover_cursor(egui::CursorIcon::PointingHand);
-                let p = ui.painter();
-                if resp.hovered() {
-                    p.rect_filled(r, 4.0, theme::HOVER);
-                }
-                let (c, k) = (r.center(), Stroke::new(1.5, if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM }));
-                p.line_segment([c + egui::vec2(-5.0, -5.0), c + egui::vec2(5.0, 5.0)], k);
-                p.line_segment([c + egui::vec2(-5.0, 5.0), c + egui::vec2(5.0, -5.0)], k);
-                if resp.clicked() {
+                if ttukttak_ui::controls::close_button(ui, "닫기").clicked() {
                     *close = true;
                 }
             });

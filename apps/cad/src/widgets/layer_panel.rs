@@ -101,7 +101,7 @@ impl LayerPanel {
                 });
                 if current {
                     let r = row.response.rect.expand2(vec2(4.0, 1.0));
-                    ui.painter().rect_filled(r, 4.0, theme::ACCENT.gamma_multiply(0.10));
+                    ui.painter().rect_filled(r, ttukttak_ui::theme::radius::CARD, theme::ACCENT.gamma_multiply(0.10));
                 }
             }
         });

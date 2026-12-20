@@ -64,14 +64,9 @@ impl SizeBox {
             ui.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 for &v in sizes {
-                    let (row, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 24.0), Sense::click());
                     let cur = (current - v).abs() < 0.05;
-                    if cur {
-                        ui.painter().rect_filled(row, 4.0, theme::ACCENT_DIM);
-                    } else if resp.hovered() {
-                        ui.painter().rect_filled(row, 4.0, theme::HOVER);
-                    }
-                    ui.painter().text(row.center(), egui::Align2::CENTER_CENTER, trim_num(v), egui::FontId::proportional(13.0), if cur || resp.hovered() { Color32::WHITE } else { theme::TEXT });
+                    let (row, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), ttukttak_ui::theme::height::ROW, cur);
+                    ttukttak_ui::controls::text_centered(ui.painter(), row, &trim_num(v), egui::FontId::proportional(ttukttak_ui::theme::size::BODY), if cur || resp.hovered() { Color32::WHITE } else { theme::TEXT });
                     if resp.clicked() {
                         pick = Some(v);
                         ui.close();

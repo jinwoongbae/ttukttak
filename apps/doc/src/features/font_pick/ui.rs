@@ -123,15 +123,10 @@ impl FontPicker {
     /// A row: star, then the name in its own font. Returns (picked, star clicked).
     fn row(&mut self, ui: &mut egui::Ui, fonts: &mut FontDb, name: &str, current: bool, width: f32) -> (bool, bool) {
         let h = 32.0;
-        let (rect, resp) = ui.allocate_exact_size(vec2(width, h), Sense::click());
+        let (rect, resp) = ttukttak_ui::controls::list_row(ui, width, h, current);
         let star_rect = Rect::from_min_size(rect.min + vec2(4.0, 6.0), vec2(20.0, 20.0));
         let star_resp = ui.interact(star_rect, ui.scope_id().with(("star", name)), Sense::click());
         let p = ui.painter().clone();
-        if current {
-            p.rect_filled(rect, 4.0, theme::ACCENT_DIM);
-        } else if resp.hovered() {
-            p.rect_filled(rect, 4.0, theme::HOVER);
-        }
         if resp.hovered() {
             self.hovered = Some(name.to_string());
         }
@@ -259,15 +254,7 @@ impl FontPicker {
             }
             ui.add(egui::TextEdit::singleline(&mut self.sample).hint_text("견본 글자를 직접 써 보세요").desired_width(220.0));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                let (r, resp) = ui.allocate_exact_size(vec2(28.0, 28.0), Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_filled(r, 6.0, theme::HOVER);
-                }
-                let c = r.center();
-                let k = Stroke::new(1.6, if resp.hovered() { Color32::WHITE } else { theme::TEXT_DIM });
-                ui.painter().line_segment([c - vec2(6.0, 6.0), c + vec2(6.0, 6.0)], k);
-                ui.painter().line_segment([c + vec2(-6.0, 6.0), c + vec2(6.0, -6.0)], k);
-                if resp.on_hover_text("닫기 (Esc)").clicked() {
+                if ttukttak_ui::controls::close_button(ui, "닫기 (Esc)").clicked() {
                     close = true;
                 }
             });

@@ -10,7 +10,6 @@ use crate::shared::ui::controls::{panel_heading, segmented, setting_row};
 use crate::shared::ui::theme;
 
 /// Behind the cards and tiles.
-const CARD: Color32 = Color32::from_rgb(38, 42, 48);
 
 pub fn show(ui: &mut egui::Ui, p: &mut Project) {
     let before = (p.width, p.height, p.fps);
@@ -95,7 +94,7 @@ fn info_tiles(ui: &mut egui::Ui, items: &[(&str, String)]) {
             for (k, v) in pair {
                 let (rect, _) = ui.allocate_exact_size(vec2(w, 48.0), Sense::hover());
                 let pt = ui.painter();
-                pt.rect_filled(rect, 6.0, CARD);
+                ttukttak_ui::controls::card_ground(pt, rect, false);
                 pt.text(egui::pos2(rect.left() + 10.0, rect.top() + 17.0), egui::Align2::LEFT_CENTER, v, egui::FontId::proportional(14.5), theme::TEXT);
                 pt.text(egui::pos2(rect.left() + 10.0, rect.bottom() - 12.0), egui::Align2::LEFT_CENTER, *k, egui::FontId::proportional(11.0), theme::TEXT_DIM);
             }
@@ -139,14 +138,9 @@ fn shape_cards(ui: &mut egui::Ui, p: &mut Project) {
     let w = ((ui.available_width() - gap) / 2.0).floor();
     egui::Grid::new("shapes").num_columns(2).spacing([gap, gap]).show(ui, |ui| {
         for (i, s) in Shape::ALL.into_iter().enumerate() {
-            let (rect, r) = ui.allocate_exact_size(vec2(w, 62.0), Sense::click());
             let on = cur == Some(s);
+            let (rect, r) = ttukttak_ui::controls::card(ui, vec2(w, 62.0), on);
             let pt = ui.painter();
-            let fill = if on { theme::ACCENT_DIM } else if r.hovered() { theme::HOVER } else { CARD };
-            pt.rect_filled(rect, 6.0, fill);
-            if on {
-                pt.rect_stroke(rect, 6.0, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
-            }
             let (a, b) = s.ratio();
             let k = 34.0 / a.max(b) as f32;
             let icon = Rect::from_center_size(egui::pos2(rect.left() + 26.0, rect.center().y), vec2(a as f32 * k, b as f32 * k));

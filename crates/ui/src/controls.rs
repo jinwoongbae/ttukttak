@@ -30,9 +30,10 @@ pub fn close_mark(p: &egui::Painter, centre: egui::Pos2, arm: f32, width: f32, c
     p.line_segment([centre + egui::vec2(-arm, arm), centre + egui::vec2(arm, -arm)], k);
 }
 
-/// The close button of a window, panel or popup: an ✕ in a `size` square
-/// that lights under the pointer.
-pub fn close_button(ui: &mut egui::Ui, size: f32, tip: &str) -> egui::Response {
+/// The close button of a window, panel or popup: an ✕ in a control-sized
+/// square that lights under the pointer.
+pub fn close_button(ui: &mut egui::Ui, tip: &str) -> egui::Response {
+    let size = theme::height::CONTROL;
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::click());
     let p = ui.painter();
     if resp.hovered() {
@@ -135,6 +136,50 @@ pub fn small_icon(ui: &mut egui::Ui, icon: impl Paint, on: bool, tip: &str) -> e
     let col = if on || resp.hovered() { Color32::WHITE } else { theme::TEXT };
     icon.paint(ui.painter(), rect.shrink2(egui::vec2(5.0, 3.5)), col, accent(ui).main);
     resp.on_hover_text(tip)
+}
+
+/// Room left of a list row's words.
+pub const ROW_INSET: f32 = 10.0;
+
+/// One clickable row of a list or menu-like popup, `width` × `height`
+/// (`theme::height::ROW` for one line): lit under the pointer, in the
+/// accent when `selected`. The caller draws what is in it; its place and
+/// response.
+pub fn list_row(ui: &mut egui::Ui, width: f32, height: f32, selected: bool) -> (Rect, egui::Response) {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, height), Sense::click());
+    let fill = if selected { Some(accent(ui).dim) } else if resp.hovered() { Some(theme::HOVER) } else { None };
+    if let Some(f) = fill {
+        ui.painter().rect_filled(rect, theme::radius::CARD, f);
+    }
+    (rect, resp)
+}
+
+/// The words of a list row, from its left at `ROW_INSET` (or `left` when
+/// something is drawn before them), centred as every label is.
+pub fn row_text(p: &egui::Painter, rect: Rect, left: f32, text: &str, color: Color32) {
+    let font = egui::FontId::proportional(theme::size::BODY);
+    let lift = theme::text_lift(p.ctx(), font.size);
+    let ppp = p.pixels_per_point();
+    let y = ((rect.center().y - lift) * ppp).round() / ppp;
+    p.text(egui::pos2(rect.left() + left, y), egui::Align2::LEFT_CENTER, text, font, color);
+}
+
+/// A card to click (a choice with a picture and words): `size`, lit under
+/// the pointer, in the accent when `selected`. The caller draws what is on
+/// it; its place and response.
+pub fn card(ui: &mut egui::Ui, size: egui::Vec2, selected: bool) -> (Rect, egui::Response) {
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let a = accent(ui);
+    let (fill, line) = if selected { (a.dim, a.main) } else if resp.hovered() { (theme::HOVER, theme::BORDER_STRONG) } else { (theme::SURFACE, theme::BORDER) };
+    ui.painter().rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
+    (rect, resp.on_hover_cursor(egui::CursorIcon::PointingHand))
+}
+
+/// A card's ground where nothing is clicked (a tile of facts), or for a
+/// card that handles the pointer itself: lit when `hovered`.
+pub fn card_ground(p: &egui::Painter, rect: Rect, hovered: bool) {
+    let (fill, line) = if hovered { (theme::HOVER, theme::BORDER_STRONG) } else { (theme::SURFACE, theme::BORDER) };
+    p.rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
 }
 
 /// One choice out of a few, as joined buttons across the room left. Each

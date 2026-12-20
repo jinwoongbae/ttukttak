@@ -83,7 +83,7 @@ impl Picker {
                     ui.label(egui::RichText::new(&from).size(18.0).strong().color(theme::TEXT));
                     ui.label(egui::RichText::new(if job.english { "한국어로" } else if to_hangul { "한글로" } else { "한자로" }).color(theme::TEXT_DIM));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.add(egui::Button::new(egui::RichText::new("✕").color(theme::TEXT_DIM)).frame(false)).on_hover_text("닫기 (Esc)").clicked() {
+                        if ttukttak_ui::controls::close_button(ui, "닫기 (Esc)").clicked() {
                             asks.close = true;
                         }
                     });
