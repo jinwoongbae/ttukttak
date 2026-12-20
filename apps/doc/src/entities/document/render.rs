@@ -15,7 +15,36 @@ const BOLD_WIDEN: f32 = 0.045;
 pub struct Renderer {
     glyphs: HashMap<(usize, u16), Option<tiny_skia::Path>>,
     images: HashMap<usize, Option<Pixmap>>,
+    /// Glyphs already filled, as small pictures to stamp: filling every
+    /// outline again made drawing a page slow.
+    stamps: HashMap<StampKey, Option<Stamp>>,
 }
+
+/// A glyph at one size, look and colour, placed a quarter-pixel step into
+/// its pixel (x and y), so stamping it lands within an eighth of a pixel of
+/// filling the outline there.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct StampKey {
+    font: usize,
+    glyph: u16,
+    /// Pixels per em × 64, and 장평 × 1000.
+    px: u32,
+    sx: u32,
+    bold: bool,
+    italic: bool,
+    color: (u8, u8, u8),
+    phase: (u8, u8),
+}
+
+struct Stamp {
+    pm: Pixmap,
+    /// Where its top left goes from the glyph's whole-pixel origin.
+    left: i32,
+    top: i32,
+}
+
+/// Past this many kept stamps (long sessions, many zoom levels) they are let go.
+const STAMPS_MAX: usize = 30_000;
 
 struct Outline(PathBuilder);
 
@@ -35,6 +64,31 @@ impl ttf_parser::OutlineBuilder for Outline {
     fn close(&mut self) {
         self.0.close();
     }
+}
+
+/// A glyph filled into its own small picture, its origin `qx`, `qy`
+/// quarter pixels into the first pixel.
+#[allow(clippy::too_many_arguments)]
+fn stamp(path: &tiny_skia::Path, k: f32, size: f32, scale: f32, scale_x: f32, italic: bool, bold: bool, color: Color, qx: u8, qy: u8) -> Option<Stamp> {
+    let mut t = Transform::from_row(k * scale_x, 0.0, 0.0, k, 0.0, 0.0);
+    if italic {
+        t = t.pre_concat(Transform::from_row(1.0, 0.0, -0.2, 1.0, 0.0, 0.0));
+    }
+    let t = t.post_concat(Transform::from_scale(scale, scale)).post_concat(Transform::from_translate(qx as f32 / 4.0, qy as f32 / 4.0));
+    // Made-up bold: overstruck sideways (see BOLD_WIDEN).
+    let shifts: Vec<f32> = if bold { (0..=3).map(|s| size * BOLD_WIDEN * s as f32 / 3.0 * scale).collect() } else { vec![0.0] };
+    let b = path.bounds().transform(t)?;
+    let widen = shifts.last().copied().unwrap_or(0.0);
+    let left = b.left().floor() as i32 - 1;
+    let top = b.top().floor() as i32 - 1;
+    let w = (b.right() + widen).ceil() as i32 + 1 - left;
+    let h = b.bottom().ceil() as i32 + 1 - top;
+    let mut pm = Pixmap::new(w.max(1) as u32, h.max(1) as u32)?;
+    let p = paint(color);
+    for dx in shifts {
+        pm.fill_path(path, &p, FillRule::Winding, t.post_concat(Transform::from_translate(dx - left as f32, -top as f32)), None);
+    }
+    Some(Stamp { pm, left, top })
 }
 
 fn paint(c: Color) -> Paint<'static> {
@@ -102,25 +156,32 @@ impl Renderer {
     fn item(&mut self, doc: &Document, fonts: &FontDb, pm: &mut Pixmap, item: &Item, base: Transform, scale: f32) {
         match item {
             Item::Glyphs { font, size, color, x, y, glyphs, fake_bold, fake_italic, scale_x } => {
-                let f = &fonts.fonts[*font];
-                let k = size / f.upem;
-                let p = paint(*color);
+                let upem = fonts.fonts[*font].upem;
                 for &(g, dx, dy) in glyphs {
-                    let Some(path) = self.glyph(fonts, *font, g).cloned() else { continue };
-                    let mut t = Transform::from_row(k * scale_x, 0.0, 0.0, k, x + dx, y - dy);
-                    if *fake_italic {
-                        t = t.pre_concat(Transform::from_row(1.0, 0.0, -0.2, 1.0, 0.0, 0.0));
-                    }
-                    pm.fill_path(&path, &p, FillRule::Winding, t.post_concat(base), None);
-                    if *fake_bold {
-                        // Overstruck sideways, as word processors make bold
-                        // from a face that has none: upright strokes thicken
-                        // and level ones stay thin, so a serif face (바탕)
-                        // keeps its look instead of turning blocky.
-                        for step in 1..=3 {
-                            let o = t.post_concat(Transform::from_translate(size * BOLD_WIDEN * step as f32 / 3.0, 0.0));
-                            pm.fill_path(&path, &p, FillRule::Winding, o.post_concat(base), None);
+                    let ox = (x + dx) * scale;
+                    let oy = (y - dy) * scale;
+                    let (ix, iy) = (ox.floor(), oy.floor());
+                    let q = |f: f32| ((f * 4.0).round() as u8).min(4);
+                    let (qx, qy) = (q(ox - ix), q(oy - iy));
+                    let key = StampKey {
+                        font: *font,
+                        glyph: g,
+                        px: (size * scale * 64.0).round() as u32,
+                        sx: (scale_x * 1000.0).round() as u32,
+                        bold: *fake_bold,
+                        italic: *fake_italic,
+                        color: (color.0, color.1, color.2),
+                        phase: (qx, qy),
+                    };
+                    if !self.stamps.contains_key(&key) {
+                        if self.stamps.len() >= STAMPS_MAX {
+                            self.stamps.clear();
                         }
+                        let stamp = self.glyph(fonts, *font, g).cloned().and_then(|path| stamp(&path, size / upem, *size, scale, *scale_x, *fake_italic, *fake_bold, *color, qx, qy));
+                        self.stamps.insert(key, stamp);
+                    }
+                    if let Some(st) = &self.stamps[&key] {
+                        pm.draw_pixmap(ix as i32 + st.left, iy as i32 + st.top, st.pm.as_ref(), &PixmapPaint::default(), Transform::identity(), None);
                     }
                 }
             }

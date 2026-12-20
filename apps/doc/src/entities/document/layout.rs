@@ -5,7 +5,7 @@
 use crate::shared::lib::fonts::{FontDb, FontRef};
 use crate::entities::document::model::*;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Glyphs {
         font: usize,
@@ -89,7 +89,7 @@ impl LineBox {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PageBox {
     pub section: usize,
     pub width: f32,
@@ -97,6 +97,14 @@ pub struct PageBox {
     pub items: Vec<Item>,
     /// Number shown on the page (from 1).
     pub number: usize,
+}
+
+impl PageBox {
+    /// Draws the same as `other`, so its picture can stay: equal, and no
+    /// pictures on it (a picture can change behind the same item).
+    pub fn looks_like(&self, other: &PageBox) -> bool {
+        self == other && !self.items.iter().any(|i| matches!(i, Item::Image { .. }))
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -162,7 +170,7 @@ impl Layout {
 }
 
 /// A slice of flow that is kept on one page: a line, or a table row.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 struct Chunk {
     h: f32,
     /// Space above it, dropped at the top of a page.
@@ -210,14 +218,74 @@ enum AtomKind {
 pub struct Layouter<'a> {
     pub doc: &'a Document,
     pub fonts: &'a mut FontDb,
+    cache: Option<&'a mut LayoutCache>,
+}
+
+/// Paragraphs laid out before, kept by what they hold: laying the document
+/// out again after a letter was typed redoes only the paragraph it went in.
+/// A paragraph is reused when its text, its styles and its width are all
+/// the same as before.
+#[derive(Default)]
+pub struct LayoutCache {
+    paras: std::collections::HashMap<u64, Vec<Kept>>,
+    pass: u64,
+}
+
+struct Kept {
+    para: Para,
+    ps: ParaStyle,
+    styles: Vec<CharStyle>,
+    width: f32,
+    chunks: Vec<Chunk>,
+    pass: u64,
+}
+
+impl LayoutCache {
+    /// Lets go of paragraphs the last layout did not use.
+    fn sweep(&mut self) {
+        let pass = self.pass;
+        self.paras.retain(|_, v| {
+            v.retain(|k| k.pass == pass);
+            !v.is_empty()
+        });
+    }
+}
+
+/// A quick fingerprint of a paragraph; a match is then checked in full.
+fn para_key(p: &Para, width: f32) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    p.ps.hash(&mut h);
+    width.to_bits().hash(&mut h);
+    for r in &p.runs {
+        r.cs.hash(&mut h);
+        match &r.kind {
+            RunKind::Text(t) => t.hash(&mut h),
+            k => std::mem::discriminant(k).hash(&mut h),
+        }
+    }
+    h.finish()
 }
 
 const HWP_BASELINE: f32 = 0.85;
 
 impl<'a> Layouter<'a> {
     pub fn run(doc: &'a Document, fonts: &'a mut FontDb) -> Layout {
-        let mut l = Layouter { doc, fonts };
+        let mut l = Layouter { doc, fonts, cache: None };
         l.layout()
+    }
+
+    /// Like [`Layouter::run`], reusing the paragraphs `cache` has from
+    /// before (for laying the same document out again and again as it is
+    /// edited).
+    pub fn run_cached(doc: &'a Document, fonts: &'a mut FontDb, cache: &'a mut LayoutCache) -> Layout {
+        cache.pass += 1;
+        let mut l = Layouter { doc, fonts, cache: Some(cache) };
+        let out = l.layout();
+        if let Some(c) = l.cache {
+            c.sweep();
+        }
+        out
     }
 
     fn layout(&mut self) -> Layout {
@@ -364,15 +432,12 @@ impl<'a> Layouter<'a> {
     }
 
     fn shape_piece(&mut self, chars: &[char], fref: FontRef, style: &CharStyle, cs: usize) -> Vec<Atom> {
+        let s: String = chars.iter().collect();
+        let shaped = self.fonts.shape(fref.id, &s);
         let font = &self.fonts.fonts[fref.id];
         let size = style.size * if style.vert != 0 { 0.6 } else { 1.0 };
         let scale = size / font.upem;
         let sx = style.ratio / 100.0;
-        let s: String = chars.iter().collect();
-        let mut buf = rustybuzz::UnicodeBuffer::new();
-        buf.push_str(&s);
-        buf.guess_segment_properties();
-        let out = rustybuzz::shape(&font.face, &[], buf);
         // byte offset -> char index
         let mut char_of = vec![0usize; s.len() + 1];
         for (ci, (b, _)) in s.char_indices().enumerate() {
@@ -395,12 +460,12 @@ impl<'a> Layouter<'a> {
             -1 => -style.size * 0.12,
             _ => 0.0,
         };
-        for (info, pos) in out.glyph_infos().iter().zip(out.glyph_positions()) {
-            let ci = char_of[info.cluster as usize];
+        for &(cluster, glyph, x_advance, x_offset, y_offset) in shaped.iter() {
+            let ci = char_of[cluster as usize];
             if let AtomKind::Char { glyphs, .. } = &mut atoms[ci].kind {
-                glyphs.push((info.glyph_id as u16, pen[ci] + pos.x_offset as f32 * scale * sx, pos.y_offset as f32 * scale + rise));
+                glyphs.push((glyph, pen[ci] + x_offset as f32 * scale * sx, y_offset as f32 * scale + rise));
             }
-            pen[ci] += pos.x_advance as f32 * scale * sx;
+            pen[ci] += x_advance as f32 * scale * sx;
         }
         let extra = style.size * style.spacing / 100.0;
         for (a, p) in atoms.iter_mut().zip(pen) {
@@ -440,6 +505,34 @@ impl<'a> Layouter<'a> {
     }
 
     fn para(&mut self, p: &Para, path: &[usize], width: f32) -> Vec<Chunk> {
+        let Some(cache) = self.cache.as_deref_mut() else { return self.lay_para(p, path, width) };
+        let doc = self.doc;
+        let ps = doc.para_styles.get(p.ps).cloned().unwrap_or_default();
+        let style = |cs: usize| doc.char_styles.get(cs).cloned().unwrap_or_default();
+        let key = para_key(p, width);
+        let pass = cache.pass;
+        if let Some(k) = cache.paras.get_mut(&key).and_then(|v| {
+            v.iter_mut().find(|k| k.width == width && k.para == *p && k.ps == ps && k.styles.len() == p.runs.len() + 1 && k.styles.iter().zip(std::iter::once(0).chain(p.runs.iter().map(|r| r.cs))).all(|(s, cs)| *s == style(cs)))
+        }) {
+            k.pass = pass;
+            let mut chunks = k.chunks.clone();
+            for c in &mut chunks {
+                for l in &mut c.lines {
+                    l.path = ParaPath(path.to_vec());
+                }
+            }
+            return chunks;
+        }
+        let chunks = self.lay_para(p, path, width);
+        // Style 0 too: an empty paragraph takes its height from it.
+        let styles = std::iter::once(0).chain(p.runs.iter().map(|r| r.cs)).map(style).collect();
+        if let Some(cache) = self.cache.as_deref_mut() {
+            cache.paras.entry(key).or_default().push(Kept { para: p.clone(), ps, styles, width, chunks: chunks.clone(), pass });
+        }
+        chunks
+    }
+
+    fn lay_para(&mut self, p: &Para, path: &[usize], width: f32) -> Vec<Chunk> {
         let ps = self.doc.para_styles.get(p.ps).cloned().unwrap_or_default();
         let mut atoms = self.atoms(p);
         let empty_style = p.runs.first().map(|r| r.cs).unwrap_or(0);
@@ -872,6 +965,52 @@ mod tests {
             let x = |o| l.caret(&path, o).unwrap().1;
             assert!(x(n) > x(n - 1), "{text:?}: {} {}", x(n - 1), x(n));
         }
+    }
+
+    /// Laying out again with kept paragraphs gives just what laying out from
+    /// nothing does, after typing, a new paragraph, a style change and a
+    /// table cell edit.
+    #[test]
+    fn kept_paragraphs_lay_out_the_same() {
+        use crate::entities::document::api::markdown::{from_markdown, Style};
+        let mut fonts = FontDb::system();
+        if fonts.get("맑은 고딕", false, false).is_none() {
+            return;
+        }
+        let md = "# 제목\n\n첫 문단 English 섞어서 길게 ".to_string() + &"가나다라 ".repeat(40) + "\n\n| 가 | 나 |\n|---|---|\n| 하나 | 둘 |\n\n- 목록\n- 둘\n\n" + &"끝 문단\n\n".repeat(30);
+        let mut d = from_markdown(&md, None, &Style::default());
+        let mut cache = LayoutCache::default();
+        let same = |d: &Document, fonts: &mut FontDb, cache: &mut LayoutCache, what: &str| {
+            let kept = Layouter::run_cached(d, fonts, cache);
+            let fresh = Layouter::run(d, fonts);
+            assert_eq!(kept.pages, fresh.pages, "{what}: pages");
+            assert_eq!(format!("{:?}", kept.lines), format!("{:?}", fresh.lines), "{what}: lines");
+        };
+        same(&d, &mut fonts, &mut cache, "first");
+        same(&d, &mut fonts, &mut cache, "again");
+        // A letter typed in the second paragraph.
+        if let Block::Para(p) = &mut d.sections[0].blocks[1] {
+            p.insert_text(3, "추가", p.runs[0].cs);
+        }
+        same(&d, &mut fonts, &mut cache, "typed");
+        // A new paragraph near the top moves every path after it.
+        d.sections[0].blocks.insert(1, Block::Para({
+            let mut p = Para::new(0);
+            p.insert_text(0, "새 문단", 0);
+            p
+        }));
+        same(&d, &mut fonts, &mut cache, "new paragraph");
+        // A style the paragraphs use gets bigger letters.
+        for cs in &mut d.char_styles {
+            cs.size += 2.0;
+        }
+        same(&d, &mut fonts, &mut cache, "style");
+        // Text in a table cell.
+        let table = d.sections[0].blocks.iter_mut().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("table");
+        if let Some(Block::Para(p)) = table.cells[0].blocks.first_mut() {
+            p.insert_text(0, "셀", 0);
+        }
+        same(&d, &mut fonts, &mut cache, "cell");
     }
 
     #[test]

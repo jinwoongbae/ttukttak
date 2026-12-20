@@ -22,7 +22,7 @@ use crate::shared::lib::fonts::FontDb;
 use crate::features::font_pick::ui::FontPicker;
 use crate::shared::ui::icons::Icon;
 use crate::shared::ui::theme;
-use crate::entities::document::layout::{Layout, Layouter};
+use crate::entities::document::layout::{Layout, LayoutCache, Layouter};
 use crate::entities::document::model::*;
 use crate::entities::document::render::Renderer;
 use crate::features::hanja::ui::hanja_key_pressed;
@@ -69,6 +69,8 @@ pub struct App {
     fonts: FontDb,
     layout: Layout,
     laid: (u64, String),
+    /// Paragraphs laid out before, reused when laying out again.
+    lay_cache: LayoutCache,
     preedit: String,
     renderer: Renderer,
     textures: Vec<Option<PageTex>>,
@@ -184,6 +186,7 @@ impl App {
             ed: Editor::new(doc),
             fonts,
             layout: Layout::default(),
+            lay_cache: LayoutCache::default(),
             laid: (0, String::new()),
             preedit: String::new(),
             renderer: Renderer::default(),
@@ -244,16 +247,21 @@ impl App {
         if self.laid == key {
             return;
         }
-        self.layout = if self.preedit.is_empty() {
-            Layouter::run(&self.ed.doc, &mut self.fonts)
+        let new = if self.preedit.is_empty() {
+            Layouter::run_cached(&self.ed.doc, &mut self.fonts, &mut self.lay_cache)
         } else {
             let d = self.ed.with_preedit(&self.preedit);
-            Layouter::run(&d, &mut self.fonts)
+            Layouter::run_cached(&d, &mut self.fonts, &mut self.lay_cache)
         };
+        let old = std::mem::replace(&mut self.layout, new);
         self.laid = key;
         self.textures.resize_with(self.layout.pages.len(), || None);
-        for t in self.textures.iter_mut().flatten() {
-            t.version = 0;
+        // Only pages that changed are drawn again (typing changes one).
+        for (i, t) in self.textures.iter_mut().enumerate() {
+            if let Some(t) = t {
+                let same = matches!((old.pages.get(i), self.layout.pages.get(i)), (Some(a), Some(b)) if a.looks_like(b));
+                t.version = if same { self.laid.0 } else { 0 };
+            }
         }
     }
 

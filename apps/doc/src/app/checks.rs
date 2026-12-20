@@ -5,9 +5,13 @@ use super::*;
 
 impl App {
     pub(super) fn checks(&mut self, ctx: &egui::Context) {
-        if self.frames == 3 && self.capture.is_some() {
-            // Screenshots for checking are not about recovery copies.
+        if self.frames == 3 && (self.capture.is_some() || self.perf.is_some()) {
+            // Screenshots and speed checks are not about recovery copies.
             self.recovery.leftovers.clear();
+        }
+        // A speed check closes itself without asking about what it typed.
+        if self.perf.is_some() {
+            self.allow_close = true;
         }
         // TTDOC_SHOW opens that window at start, in a screenshot run or a
         // normal one (to look at it by hand).

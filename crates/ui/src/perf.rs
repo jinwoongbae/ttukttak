@@ -11,6 +11,12 @@
 //! - `hover:x,y` — only the mouse at (x, y).
 //! - `key:Space` — that key pressed once as the six seconds start
 //!   (any [`egui::Key`] name).
+//! - `click:x,y` — one click there as the six seconds start.
+//! - `type:words` — those letters typed one by one, ten a second, over and
+//!   over (after any click).
+//!
+//! `TTUK_PERF_SHOT=out.ppm` also keeps a picture of the window at the end
+//! (to see that the input did what was meant).
 //!
 //! The program calls [`Perf::input`] from `raw_input_hook` and
 //! [`Perf::begin`] / [`Perf::end`] round its `ui`.
@@ -24,6 +30,8 @@ enum Act {
     Wheel { at: egui::Vec2, dy: f32, ctrl: bool },
     Hover(egui::Vec2),
     Key(egui::Key),
+    Click(egui::Vec2),
+    Type(Vec<char>),
 }
 
 pub struct Perf {
@@ -34,6 +42,7 @@ pub struct Perf {
     passes: Vec<f64>,
     frames: Vec<Instant>,
     keyed: bool,
+    typed: usize,
     done: bool,
 }
 
@@ -60,10 +69,12 @@ impl Perf {
                 }
                 "hover" => acts.extend(at(rest).map(Act::Hover)),
                 "key" => acts.extend(egui::Key::from_name(rest.trim()).map(Act::Key)),
+                "click" => acts.extend(at(rest).map(Act::Click)),
+                "type" if !rest.is_empty() => acts.push(Act::Type(rest.chars().collect())),
                 _ => {}
             }
         }
-        Some(Perf { out, acts, first: None, pass: None, passes: Vec::new(), frames: Vec::new(), keyed: false, done: false })
+        Some(Perf { out, acts, first: None, pass: None, passes: Vec::new(), frames: Vec::new(), keyed: false, typed: 0, done: false })
     }
 
     /// Seconds into the timed six, if it is going on.
@@ -76,6 +87,9 @@ impl Perf {
     pub fn input(&mut self, raw: &mut egui::RawInput) {
         let Some(t) = self.running() else { return };
         let Some(screen) = raw.screen_rect else { return };
+        // Started from a script the window may not have the keyboard, and
+        // egui lets go of the focused widget then.
+        raw.focused = true;
         let place = |f: egui::Vec2| screen.min + f * screen.size();
         for a in &self.acts {
             match a {
@@ -97,7 +111,22 @@ impl Perf {
                         raw.events.push(egui::Event::Key { key: *key, physical_key: None, pressed, repeat: false, modifiers: Default::default() });
                     }
                 }
-                Act::Key(_) => {}
+                Act::Click(at) if !self.keyed => {
+                    let pos = place(*at);
+                    raw.events.push(egui::Event::PointerMoved(pos));
+                    for pressed in [true, false] {
+                        raw.events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+                    }
+                }
+                Act::Type(word) => {
+                    // A letter every tenth of a second, the first a little after any click.
+                    let due = ((t - 0.2).max(0.0) * 10.0) as usize;
+                    if t >= 0.2 && due >= self.typed {
+                        raw.events.push(egui::Event::Text(word[self.typed % word.len()].to_string()));
+                        self.typed += 1;
+                    }
+                }
+                Act::Key(_) | Act::Click(_) => {}
             }
         }
         self.keyed = true;
@@ -122,7 +151,20 @@ impl Perf {
         } else if first.elapsed().as_secs_f64() >= WARM + RUN {
             self.done = true;
             let _ = std::fs::write(&self.out, self.report());
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            match std::env::var("TTUK_PERF_SHOT").ok().filter(|s| !s.is_empty()) {
+                Some(shot) => {
+                    let c = ctx.clone();
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img| {
+                        let [w, h] = img.resolution();
+                        let mut ppm = format!("P6 {w} {h} 255\n").into_bytes();
+                        ppm.extend(img.pixels().iter().flat_map(|p| [p.r(), p.g(), p.b()]));
+                        let _ = std::fs::write(&shot, ppm);
+                        c.send_viewport_cmd(egui::ViewportCommand::Close);
+                        c.request_repaint();
+                    })));
+                }
+                None => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+            }
         }
     }
 

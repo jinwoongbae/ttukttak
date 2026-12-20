@@ -66,7 +66,18 @@ pub struct FontDb {
     pub fonts: Vec<Font>,
     cache: HashMap<(String, bool, bool), Option<FontRef>>,
     fallbacks: Vec<usize>,
+    /// Shaping kept per face and text: laying out again after one letter
+    /// changed shapes only the paragraph it is in.
+    shaped: HashMap<usize, HashMap<String, Shaped>>,
+    shaped_count: usize,
 }
+
+/// What shaping gave for a piece of text in one face, in font units:
+/// (cluster byte offset, glyph, x advance, x offset, y offset).
+pub type Shaped = std::sync::Arc<Vec<(u32, u16, i32, i32, i32)>>;
+
+/// Past this many kept pieces they are all let go (long editing sessions).
+const SHAPED_MAX: usize = 50_000;
 
 /// Fonts HWP and Word documents often name that Windows does not have,
 /// with what to draw them with instead.
@@ -118,6 +129,26 @@ const ALIASES: &[(&str, &[&str])] = &[
 const FALLBACK: &[&str] = &["맑은 고딕", "malgun gothic", "나눔고딕", "noto sans kr", "segoe ui", "segoe ui symbol", "arial", "gulim", "굴림", "nirmala ui", "segoe ui emoji"];
 
 impl FontDb {
+    /// `text` shaped in face `font` (kept for next time).
+    pub fn shape(&mut self, font: usize, text: &str) -> Shaped {
+        if let Some(s) = self.shaped.get(&font).and_then(|m| m.get(text)) {
+            return s.clone();
+        }
+        let mut buf = rustybuzz::UnicodeBuffer::new();
+        buf.push_str(text);
+        buf.guess_segment_properties();
+        let out = rustybuzz::shape(&self.fonts[font].face, &[], buf);
+        let glyphs: Vec<_> = out.glyph_infos().iter().zip(out.glyph_positions()).map(|(i, p)| (i.cluster, i.glyph_id as u16, p.x_advance, p.x_offset, p.y_offset)).collect();
+        let s = Shaped::new(glyphs);
+        if self.shaped_count >= SHAPED_MAX {
+            self.shaped.clear();
+            self.shaped_count = 0;
+        }
+        self.shaped_count += 1;
+        self.shaped.entry(font).or_default().insert(text.to_string(), s.clone());
+        s
+    }
+
     pub fn system() -> FontDb {
         let mut dirs = Vec::new();
         // The fonts that come with the program: next to the exe when
@@ -156,7 +187,7 @@ impl FontDb {
                 }
             }
         }
-        let mut db = FontDb { faces, loaded: HashMap::new(), fonts: Vec::new(), cache: HashMap::new(), fallbacks: Vec::new() };
+        let mut db = FontDb { faces, loaded: HashMap::new(), fonts: Vec::new(), cache: HashMap::new(), fallbacks: Vec::new(), shaped: HashMap::new(), shaped_count: 0 };
         for name in FALLBACK {
             if let Some(r) = db.find_exact(name, false, false) {
                 if !db.fallbacks.contains(&r.id) {

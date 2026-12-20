@@ -4,6 +4,10 @@ use super::*;
 
 impl App {
     pub(super) fn autosave(&mut self) {
+        // What a speed check types is not kept.
+        if self.perf.is_some() {
+            return;
+        }
         let mut docs = vec![(&self.ed.doc, self.ed.dirty, self.uid)];
         for t in self.tabs.iter().flatten() {
             docs.push((&t.ed.doc, t.ed.dirty, t.uid));
