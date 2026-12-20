@@ -9,6 +9,8 @@
 mod behave;
 #[cfg(test)]
 mod checks;
+#[cfg(test)]
+mod interact;
 pub mod color;
 pub mod controls;
 pub mod dialog;
