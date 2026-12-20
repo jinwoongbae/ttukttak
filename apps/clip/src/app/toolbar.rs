@@ -74,11 +74,6 @@ impl App {
                     self.project.add_track(TrackKind::Audio);
                 }
             });
-            group(ui, "프로젝트", |ui| {
-                if tool_button(ui, Icon::Settings, "화면 설정", "화면 모양·화질·초당 프레임·배경색\n(오른쪽 패널에 보입니다)").clicked() {
-                    self.selected.clear();
-                }
-            });
         });
     }
 }

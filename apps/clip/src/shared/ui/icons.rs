@@ -24,7 +24,6 @@ pub enum Icon {
     Transition,
     VideoTrack,
     AudioTrack,
-    Settings,
     Snap,
     Fit,
     Play,
@@ -188,14 +187,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
                 p.add(Shape::line(pts, thin));
             }
             plus(p, at(19.5, 12.0), 3.2 * s, 1.6 * s.max(0.75), accent);
-        }
-        Icon::Settings => {
-            p.circle_stroke(at(12.0, 12.0), 3.0 * s, Stroke::new(st.width, accent));
-            for i in 0..8 {
-                let a = i as f32 * PI / 4.0;
-                line(at(12.0 + 6.0 * a.cos(), 12.0 + 6.0 * a.sin()), at(12.0 + 8.8 * a.cos(), 12.0 + 8.8 * a.sin()), Stroke::new(2.2 * s, color));
-            }
-            p.circle_stroke(at(12.0, 12.0), 6.2 * s, st);
         }
         Icon::Snap => {
             let pts: Vec<Pos2> = (0..=16)
