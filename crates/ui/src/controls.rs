@@ -272,6 +272,31 @@ pub fn zoom_bar(ui: &mut egui::Ui, value: &mut f32, range: std::ops::RangeInclus
     .inner
 }
 
+/// The frame of the menu bar at the very top.
+pub fn menu_bar_frame() -> egui::Frame {
+    egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(theme::space::M as i8, theme::space::XS as i8))
+}
+
+/// The frame of the toolbar under the menu (with [`toolbar_row`] inside).
+pub fn toolbar_frame() -> egui::Frame {
+    egui::Frame::new()
+        .fill(theme::PANEL)
+        .stroke(Stroke::new(1.0, theme::BORDER))
+        .inner_margin(egui::Margin { left: theme::space::S as i8, right: theme::space::S as i8, top: 0, bottom: theme::space::S as i8 })
+}
+
+/// The frame of a thin bar of its own: the find bar, the command line, the
+/// row of buttons over the timeline.
+pub fn strip_frame() -> egui::Frame {
+    egui::Frame::new().fill(theme::PANEL).inner_margin(egui::Margin::symmetric(theme::space::L as i8 - 2, theme::space::S as i8))
+}
+
+/// The frame of a big panel along an edge (the timeline): its edge line,
+/// no room inside (its own rows bring theirs).
+pub fn edge_panel_frame() -> egui::Frame {
+    egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER))
+}
+
 /// The frame of a side panel (layers, properties, media): the same room
 /// inside on every side, in every program.
 pub fn side_panel_frame() -> egui::Frame {

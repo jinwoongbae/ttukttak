@@ -332,17 +332,14 @@ impl eframe::App for App {
         if ctx.memory(|m| m.has_focus(doc_id)) {
             self.doc_focus = true;
         }
-        egui::Panel::top("toolbar").frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER))).show(ui, |ui| {
-            self.toolbar(ui);
-            ui.add_space(2.0);
-        });
+        egui::Panel::top("toolbar").frame(ttukttak_ui::controls::toolbar_frame()).show(ui, |ui| self.toolbar(ui));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
         // File shortcuts work wherever the focus is.
         if !ctx.memory(|m| m.has_focus(egui::Id::new("document"))) {
             self.file_shortcuts(&ctx);
         }
         if self.find.is_some() {
-            egui::Panel::top("find").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 6))).show(ui, |ui| self.find_bar(ui));
+            egui::Panel::top("find").frame(ttukttak_ui::controls::strip_frame()).show(ui, |ui| self.find_bar(ui));
         }
         egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| self.status_bar.show(ui, &mut self.ed, &self.layout, &self.status, &mut self.zoom));
         // Toolbar buttons hand the keyboard back to the document, so the caret

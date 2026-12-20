@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use eframe::egui::{self, RichText, Stroke};
+use eframe::egui::{self, RichText};
 
 use crate::entities::media::library::{Library, Loaded};
 use crate::entities::project::model::*;
@@ -403,8 +403,8 @@ impl eframe::App for App {
         }
         self.selected.retain(|id| self.project.find(*id).is_some());
 
-        egui::Panel::top("menu").frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(6, 2))).show(ui, |ui| self.menu_bar(ui));
-        egui::Panel::top("toolbar").frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(4, 4))).show(ui, |ui| self.toolbar(ui));
+        egui::Panel::top("menu").frame(ttukttak_ui::controls::menu_bar_frame()).show(ui, |ui| self.menu_bar(ui));
+        egui::Panel::top("toolbar").frame(ttukttak_ui::controls::toolbar_frame()).show(ui, |ui| self.toolbar(ui));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
         egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| {
             use ttukttak_ui::status;
@@ -425,8 +425,8 @@ impl eframe::App for App {
             );
         });
         let mut tl_out = None;
-        egui::Panel::bottom("timeline").resizable(true).default_size(330.0).size_range(160.0..=900.0).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER))).show(ui, |ui| {
-            egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 4)).show(ui, |ui| self.timeline_bar(ui));
+        egui::Panel::bottom("timeline").resizable(true).default_size(330.0).size_range(160.0..=900.0).frame(ttukttak_ui::controls::edge_panel_frame()).show(ui, |ui| {
+            ttukttak_ui::controls::strip_frame().fill(egui::Color32::TRANSPARENT).show(ui, |ui| self.timeline_bar(ui));
             let playing = self.player.playing();
             tl_out = Some(self.timeline.show(ui, &mut self.project, &mut self.playhead, &mut self.selected, &self.strips, &self.library, playing));
         });
