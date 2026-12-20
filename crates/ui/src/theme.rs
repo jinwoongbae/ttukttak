@@ -49,6 +49,16 @@ pub const DANGER: Color32 = Color32::from_rgb(255, 120, 110);
 /// Behind a dangerous choice under the pointer.
 pub const DANGER_DIM: Color32 = Color32::from_rgb(92, 40, 44);
 
+/// The colours of file formats, on tab badges and save choices, so a file
+/// kind looks the same in every program.
+pub mod format {
+    use egui::Color32;
+    pub const DWG: Color32 = Color32::from_rgb(200, 70, 60);
+    pub const DXF: Color32 = Color32::from_rgb(52, 112, 220);
+    pub const WORD: Color32 = Color32::from_rgb(52, 112, 220);
+    pub const HWP: Color32 = Color32::from_rgb(28, 150, 190);
+}
+
 // --- Sizes ----------------------------------------------------------------
 
 /// The font sizes, in points. Five, nothing in between.

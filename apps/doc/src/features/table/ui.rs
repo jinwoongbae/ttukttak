@@ -4,7 +4,6 @@
 use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 
 use crate::entities::editor::Editor;
-use crate::shared::ui::controls::section_title;
 use crate::shared::ui::theme;
 use ttukttak_ui::widgets::button;
 
@@ -32,7 +31,7 @@ impl TableMenu {
         let width = COLS as f32 * CELL;
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 6.0;
-        section_title(ui, "표 만들기");
+        ttukttak_ui::text::caption(ui, "표 만들기");
         // Hover a size on the grid, click to make it.
         let mut made = false;
         if let Some((r, c)) = size_grid(ui, width) {
@@ -43,7 +42,7 @@ impl TableMenu {
         // Bigger than the grid: type the size.
         made |= self.typed_size(ui, ed);
         ui.separator();
-        section_title(ui, "표 고치기");
+        ttukttak_ui::text::caption(ui, "표 고치기");
         let changed = edit_buttons(ui, ed, width);
         if changed {
             Some(Done::Changed)

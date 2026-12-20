@@ -3,7 +3,6 @@
 use eframe::egui::{self, Color32, Key, Rect, Sense, Stroke};
 
 use crate::shared::lib::text::trim_num;
-use crate::shared::ui::controls::*;
 use crate::shared::ui::theme;
 
 use super::model::*;
@@ -37,8 +36,7 @@ pub fn page_preview(ui: &mut egui::Ui, d: &PageDlg) {
 /// `several`: the document has more than one section.
 pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<bool> {
     let mut done: Option<bool> = None;
-    egui::Modal::new(egui::Id::new("page-setup")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(520.0);
+    ttukttak_ui::dialog::show(ctx, "page-setup", 520.0, |ui| {
         ttukttak_ui::dialog::title(ui, "쪽 설정");
         ui.add_space(12.0);
         ui.horizontal_top(|ui| {
@@ -46,7 +44,7 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
             page_preview(ui, dlg);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 6.0;
-                section_title(ui, "용지");
+                ttukttak_ui::text::caption(ui, "용지");
                 ui.horizontal(|ui| {
                     let name = dlg.paper_name();
                     Combo::from_id_salt("paper").width(150.0).selected_text(name.clone()).show_ui(ui, |ui| {
@@ -64,7 +62,7 @@ pub fn show(ctx: &egui::Context, dlg: &mut PageDlg, several: bool) -> Option<boo
                     }
                 });
                 ui.add_space(4.0);
-                section_title(ui, "여백 (mm)");
+                ttukttak_ui::text::caption(ui, "여백 (mm)");
                 {
                     let tips: Vec<String> = MARGIN_PRESETS.iter().map(|(_, m)| format!("위 {} · 아래 {} · 왼쪽 {} · 오른쪽 {}", trim_num(m[0]), trim_num(m[1]), trim_num(m[2]), trim_num(m[3]))).collect();
                     let items: Vec<(usize, &str, &str)> = MARGIN_PRESETS.iter().enumerate().map(|(i, (name, _))| (i, *name, tips[i].as_str())).collect();

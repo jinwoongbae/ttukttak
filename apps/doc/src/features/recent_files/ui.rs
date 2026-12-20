@@ -4,7 +4,6 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
-use crate::shared::ui::controls::section_title;
 use crate::shared::ui::theme;
 
 use super::model::RecentFiles;
@@ -12,7 +11,7 @@ use ttukttak_ui::widgets::button;
 
 /// The files still there, newest first; the one clicked, to open.
 pub fn list(ui: &mut egui::Ui, recent: &RecentFiles) -> Option<PathBuf> {
-    section_title(ui, "최근 문서");
+    ttukttak_ui::text::caption(ui, "최근 문서");
     let list = recent.existing();
     if list.is_empty() {
         ttukttak_ui::text::none(ui, "아직 연 문서가 없습니다");

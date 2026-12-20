@@ -5,7 +5,6 @@
 use eframe::egui::{self, Color32, Rect, Sense};
 
 pub use ttukttak_ui::controls::{group, panel_tabs as tabs, segmented, setting_row, small_icon, tool_button};
-pub use ttukttak_ui::text::section as panel_heading;
 
 use super::icons::{self, Icon};
 use super::theme;

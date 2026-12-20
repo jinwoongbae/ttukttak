@@ -9,7 +9,6 @@ use eframe::egui::{self};
 use crate::entities::drawing::ui::color::*;
 use crate::entities::drawing::ui::linetype::*;
 use crate::shared::lib::format::*;
-use crate::shared::ui::controls::*;
 use ttukttak_ui::widgets::{Combo, check, choice, choose};
 
 /// What is selected and its properties, or the drawing's when nothing is.
@@ -22,14 +21,14 @@ pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
         if s.sel.is_empty() {
             ttukttak_ui::text::none(ui, "선택된 객체 없음");
             ui.add_space(8.0);
-            section(ui, "도면");
+            ttukttak_ui::text::caption(ui, "도면");
             egui::Grid::new("doc_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| drawing_rows(ui, s));
             return;
         }
         let sel: Vec<usize> = s.sel.iter().copied().collect();
         ui.label(egui::RichText::new(summary(s, &sel)).color(theme::ACCENT));
         ui.add_space(6.0);
-        section(ui, "일반");
+        ttukttak_ui::text::caption(ui, "일반");
         egui::Grid::new("common_props").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
             layer_row(ui, s, &sel);
             color_row(ui, s, &sel);
@@ -37,7 +36,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
         });
         if sel.len() == 1 {
             ui.add_space(8.0);
-            section(ui, "형상");
+            ttukttak_ui::text::caption(ui, "형상");
             geometry::props(ui, s, view_height, sel[0]);
         }
     });

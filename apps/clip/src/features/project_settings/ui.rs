@@ -6,7 +6,7 @@ use eframe::egui::{self, Color32, Rect, RichText, Sense, Stroke, vec2};
 use super::model::{self, FPS, SHARPNESS, Shape};
 use crate::entities::project::model::Project;
 use crate::shared::lib::timecode;
-use crate::shared::ui::controls::{panel_heading, segmented, setting_row};
+use crate::shared::ui::controls::{segmented, setting_row};
 use crate::shared::ui::theme;
 use ttukttak_ui::widgets::button;
 
@@ -15,11 +15,11 @@ use ttukttak_ui::widgets::button;
 pub fn show(ui: &mut egui::Ui, p: &mut Project) {
     let before = (p.width, p.height, p.fps);
     ui.add_space(2.0);
-    panel_heading(ui, "화면 모양", true);
+    ttukttak_ui::text::section(ui, "화면 모양", true);
     shape_cards(ui, p);
     let matched = frame_source(ui, p);
 
-    panel_heading(ui, "화질과 프레임", false);
+    ttukttak_ui::text::section(ui, "화질과 프레임", false);
     let shape = Shape::of(p.width, p.height);
     let short = p.width.min(p.height);
     setting_row(ui, "화질", |ui| {
@@ -70,7 +70,7 @@ pub fn show(ui: &mut egui::Ui, p: &mut Project) {
         p.follow_frame(before.0, before.1);
     }
 
-    panel_heading(ui, "프로젝트 정보", false);
+    ttukttak_ui::text::section(ui, "프로젝트 정보", false);
     let clips: usize = p.tracks.iter().map(|t| t.clips.len()).sum();
     info_tiles(
         ui,

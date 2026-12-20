@@ -1,17 +1,16 @@
 //! Picking a colour: the standard ones and the full index.
 
 use crate::entities::drawing::model::Color;
-use eframe::egui::{self, Color32, Sense, Stroke, StrokeKind, vec2};
+use eframe::egui::{self, vec2};
 
 /// Standard colours offered in the colour pickers.
 pub const STD_COLORS: &[(u8, &str)] = &[(1, "빨강"), (2, "노랑"), (3, "초록"), (4, "하늘"), (5, "파랑"), (6, "자홍"), (7, "흰색"), (8, "회색"), (9, "밝은 회색")];
 
 pub fn swatch(ui: &mut egui::Ui, c: Color) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::click());
+    {
     let rgb = c.rgb();
-    ui.painter().rect_filled(r, 3.0, Color32::from_rgb(rgb.0, rgb.1, rgb.2));
-    ui.painter().rect_stroke(r, 3.0, Stroke::new(1.0, Color32::from_black_alpha(120)), StrokeKind::Inside);
-    resp
+    ttukttak_ui::color::swatch_tile(ui, (rgb.0, rgb.1, rgb.2), vec2(14.0, 14.0), false)
+}
 }
 
 /// Colour swatch that opens a palette; returns the picked colour.

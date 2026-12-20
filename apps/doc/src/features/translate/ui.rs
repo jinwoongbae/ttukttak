@@ -216,8 +216,7 @@ impl Translate {
             t.job = None;
         }
         let mut asks = Asks::default();
-        egui::Modal::new(egui::Id::new("translate")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-            ui.set_width(if t.result.is_some() { 720.0 } else { 460.0 });
+        ttukttak_ui::dialog::show(ctx, "translate", if t.result.is_some() { 720.0 } else { 460.0 }, |ui| {
             self.title_bar(ui, &mut asks.close);
             ui.add_space(8.0);
             if let Some((job, _)) = &t.job {

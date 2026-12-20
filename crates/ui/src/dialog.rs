@@ -21,13 +21,17 @@ pub fn frame() -> egui::Frame {
 
 /// A dialog `width` wide over everything, named `id`; what `add` gave.
 pub fn show<R>(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    egui::Modal::new(egui::Id::unique(("ttukttak-dialog", id)))
-        .frame(frame())
-        .show(ctx, |ui| {
-            ui.set_width(width);
-            add(ui)
-        })
-        .inner
+    open(ctx, id, |ui| {
+        ui.set_width(width);
+        add(ui)
+    })
+    .inner
+}
+
+/// [`show`] for a dialog that sizes itself and wants to know when it was
+/// asked to close (Esc, a click outside): `should_close()` on the answer.
+pub fn open<R>(ctx: &egui::Context, id: &str, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::ModalResponse<R> {
+    egui::Modal::new(egui::Id::unique(("ttukttak-dialog", id))).frame(frame()).show(ctx, add)
 }
 
 /// The dialog's title, in 뚝딱체.

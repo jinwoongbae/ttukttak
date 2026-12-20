@@ -5,7 +5,7 @@ use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 use crate::entities::document::model::Color;
 use crate::shared::ui::controls::*;
 use crate::shared::ui::{icons, theme};
-pub use ttukttak_ui::color::{custom_color, swatch, swatch_ring};
+pub use ttukttak_ui::color::{custom_color, swatch};
 use ttukttak_ui::color::{more_row, theme_palette};
 
 /// Highlighter colours (Word's set, which docx can store as real highlights).
@@ -154,7 +154,7 @@ fn marker_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Opti
     if resp.clicked() {
         chosen = Some(None);
     }
-    section_title(ui, "형광펜 색");
+    ttukttak_ui::text::caption(ui, "형광펜 색");
     for row in MARKERS.chunks(5) {
         ui.horizontal(|ui| {
             for &c in row {
@@ -171,7 +171,7 @@ fn marker_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Opti
 /// right-click removes.
 fn my_colors(ui: &mut egui::Ui, mine: &mut Vec<Color>, keep: Option<Color>, cur: Option<(u8, u8, u8)>, sz: f32) -> Option<Option<Color>> {
     let mut chosen = None;
-    section_title(ui, "내 색");
+    ttukttak_ui::text::caption(ui, "내 색");
     let mut remove = None;
     let mut add = false;
     let tiles: Vec<Option<Color>> = mine.iter().map(|c| Some(*c)).chain(std::iter::once(None)).collect();
@@ -181,13 +181,7 @@ fn my_colors(ui: &mut egui::Ui, mine: &mut Vec<Color>, keep: Option<Color>, cur:
                 match t {
                     Some(c) => {
                         let k = (c.0, c.1, c.2);
-                        let (r, resp) = ui.allocate_exact_size(egui::vec2(sz, sz), Sense::click());
-                        let p = ui.painter();
-                        p.rect_filled(r, 3.0, Color32::from_rgb(c.0, c.1, c.2));
-                        p.rect_stroke(r, 3.0, Stroke::new(1.0, Color32::from_white_alpha(28)), egui::StrokeKind::Inside);
-                        if cur == Some(k) || resp.hovered() {
-                            swatch_ring(p, r, if cur == Some(k) { theme::ACCENT } else { Color32::WHITE });
-                        }
+                        let resp = ttukttak_ui::color::swatch_tile(ui, k, egui::vec2(sz, sz), cur == Some(k));
                         let resp = resp.on_hover_text(format!("#{:02X}{:02X}{:02X}\n오른쪽 클릭: 내 색에서 빼기", c.0, c.1, c.2));
                         if resp.clicked() {
                             chosen = Some(Some(*c));
@@ -230,7 +224,7 @@ fn my_colors(ui: &mut egui::Ui, mine: &mut Vec<Color>, keep: Option<Color>, cur:
 fn recent_colors(ui: &mut egui::Ui, recent: &[Color], cur: Option<(u8, u8, u8)>, sz: f32) -> Option<Option<Color>> {
     let mut chosen = None;
     if !recent.is_empty() {
-        section_title(ui, "최근에 쓴 색");
+        ttukttak_ui::text::caption(ui, "최근에 쓴 색");
         ui.horizontal(|ui| {
             for &c in recent {
                 let c = (c.0, c.1, c.2);

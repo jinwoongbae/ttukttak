@@ -77,6 +77,4 @@ pub fn size_step_button(ui: &mut egui::Ui, up: bool, tip: &str) -> egui::Respons
     resp.on_hover_text(tip)
 }
 
-pub fn section_title(ui: &mut egui::Ui, t: &str) {
-    ttukttak_ui::text::caption(ui, t);
-}
+

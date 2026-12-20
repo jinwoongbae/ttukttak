@@ -16,8 +16,7 @@ pub enum Lossy {
 /// "Saving over the original loses `what`": what to do.
 pub fn ask_lossy(ctx: &egui::Context, what: &str) -> Option<Lossy> {
     let mut answer = None;
-    egui::Modal::new(egui::Id::new("lossy")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(400.0);
+    ttukttak_ui::dialog::show(ctx, "lossy", 400.0, |ui| {
         ttukttak_ui::dialog::title(ui, "원래 파일에 저장하면 빠지는 내용이 있습니다");
         ui.label(egui::RichText::new(format!("이 문서의 {what}은(는) 뚝딱문서가 아직 다루지 못해, 그대로 저장하면 원래 파일에서 사라집니다. 다른 이름으로 저장하면 원래 파일은 그대로 남습니다.")).color(theme::TEXT_DIM));
         ui.add_space(10.0);
@@ -47,16 +46,15 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
     let tag = if format.is_none() { "기본" } else { "지금 형식" };
     let mut pick = None;
     let mut cancel = false;
-    egui::Modal::new(egui::Id::new("save-kind")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(452.0);
+    ttukttak_ui::dialog::show(ctx, "save-kind", 452.0, |ui| {
         ttukttak_ui::dialog::title(ui, "어떤 문서로 저장할까요?");
         ui.label(egui::RichText::new(format!("'{name}'")).color(theme::TEXT_DIM));
         ui.add_space(14.0);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 12.0;
             for (fmt, letter, col, title, ext, note) in [
-                (Format::Hwpx, "한", Color32::from_rgb(28, 150, 190), "한글 문서", ".hwpx", "한글 2010 이후, 한컴오피스"),
-                (Format::Docx, "W", Color32::from_rgb(52, 112, 220), "워드 문서", ".docx", "MS 워드, 구글 문서, 한컴오피스"),
+                (Format::Hwpx, "한", ttukttak_ui::theme::format::HWP, "한글 문서", ".hwpx", "한글 2010 이후, 한컴오피스"),
+                (Format::Docx, "W", ttukttak_ui::theme::format::WORD, "워드 문서", ".docx", "MS 워드, 구글 문서, 한컴오피스"),
             ] {
                 let chosen = fmt == current;
                 let (r, resp) = ttukttak_ui::controls::card(ui, egui::vec2(220.0, 132.0), chosen);
@@ -114,8 +112,7 @@ pub fn font_notice(ctx: &egui::Context, fonts: &[String], format: Format) -> boo
             format!("{list}은(는) 한컴오피스에 들어 있지 않은 글꼴입니다. 한글 문서는 글꼴을 함께 담아 보낼 수 없어서, 이 글꼴이 없는 PC의 한글에서는 다른 글꼴로 바뀌어 보이고 줄이 나뉘는 곳도 달라질 수 있습니다.\n\n그대로 보여야 하면 받는 분이 같은 글꼴을 설치하거나, 워드 문서(docx)로 저장해 보내세요. docx에는 글꼴이 함께 들어갑니다."),
         ),
     };
-    egui::Modal::new(egui::Id::new("font-notice")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(420.0);
+    ttukttak_ui::dialog::show(ctx, "font-notice", 420.0, |ui| {
         ttukttak_ui::dialog::title(ui, title);
         ui.label(egui::RichText::new(body).color(theme::TEXT_DIM));
         ui.add_space(10.0);

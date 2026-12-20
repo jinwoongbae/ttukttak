@@ -215,7 +215,7 @@ impl FontPicker {
         let mut picked = None;
         let screen = ctx.content_rect();
         let size = vec2((screen.width() - 80.0).clamp(560.0, 940.0), (screen.height() - 80.0).clamp(420.0, 680.0));
-        let modal = egui::Modal::new(egui::Id::new("font-window")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
+        let modal = ttukttak_ui::dialog::open(ctx, "font-window", |ui| {
             ui.set_width(size.x);
             ui.set_height(size.y);
             let close = self.header(ui);

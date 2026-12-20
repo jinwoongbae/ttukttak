@@ -17,8 +17,7 @@ pub struct Dialog {
 /// `many_sections` says it changes only the caret's section.
 pub fn show(ctx: &egui::Context, dlg: &mut Dialog, many_sections: bool) -> Option<bool> {
     let mut done = None;
-    egui::Modal::new(egui::Id::new("header-footer")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(420.0);
+    ttukttak_ui::dialog::show(ctx, "header-footer", 420.0, |ui| {
         ttukttak_ui::dialog::title(ui, "머리말·꼬리말");
         ui.add_space(8.0);
         ui.label(egui::RichText::new("머리말 (쪽마다 맨 위)").color(theme::TEXT_DIM));

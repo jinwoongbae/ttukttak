@@ -1,6 +1,6 @@
 //! The 글자 list (styles to put down) and the editor for a title's words and look.
 
-use eframe::egui::{self, Color32, RichText, Sense, vec2};
+use eframe::egui::{self, Color32, RichText, vec2};
 
 use super::model::{SOLIDS, presets};
 use crate::entities::project::model::{Align, Source, TextFont, TextStyle};
@@ -40,12 +40,7 @@ pub fn list(ui: &mut egui::Ui, w: f32, h: f32) -> Option<Pick> {
     ui.label(RichText::new("색 화면").strong());
     ui.horizontal_wrapped(|ui| {
         for c in SOLIDS {
-            let (rect, r) = ui.allocate_exact_size(vec2(34.0, 24.0), Sense::click());
-            ui.painter().rect_filled(rect, 4.0, Color32::from_rgb(c[0], c[1], c[2]));
-            if r.hovered() {
-                // Inside the swatch, so pointing at it never makes it look bigger.
-                ui.painter().rect_stroke(rect, 4.0, egui::Stroke::new(2.0, Color32::WHITE), egui::StrokeKind::Inside);
-            }
+            let r = ttukttak_ui::color::swatch_tile(ui, (c[0], c[1], c[2]), vec2(34.0, 24.0), false);
             if r.on_hover_text("색 화면 넣기").clicked() {
                 pick = Some(Pick::Solid(c));
             }

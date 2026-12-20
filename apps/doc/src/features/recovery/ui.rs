@@ -16,8 +16,7 @@ pub enum Answer {
 /// Asks about the recovery copies in `list` (copy, the file it was of).
 pub fn ask(ctx: &egui::Context, list: &[(PathBuf, Option<PathBuf>)]) -> Option<Answer> {
     let mut answer = None;
-    egui::Modal::new(egui::Id::new("recover")).frame(ttukttak_ui::dialog::frame()).show(ctx, |ui| {
-        ui.set_width(400.0);
+    ttukttak_ui::dialog::show(ctx, "recover", 400.0, |ui| {
         ttukttak_ui::dialog::title(ui, "저장하지 못한 문서가 있습니다");
         ui.label(egui::RichText::new("지난번에 뚝딱문서가 저장하지 않은 채 꺼졌습니다. 그때 고치던 문서를 되살릴 수 있습니다.").color(theme::TEXT_DIM));
         ui.add_space(6.0);

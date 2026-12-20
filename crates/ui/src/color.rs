@@ -36,15 +36,24 @@ pub fn tint(c: (u8, u8, u8), t: f32) -> (u8, u8, u8) {
 
 /// One swatch; true when clicked.
 pub fn swatch(ui: &mut egui::Ui, c: (u8, u8, u8), size: f32, selected: bool, tip: &str) -> bool {
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(size, size), Sense::click());
+    let resp = swatch_tile(ui, c, egui::vec2(size, size), selected);
+    let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
+    resp.clicked()
+}
+
+/// A colour tile of any size, the one way every program shows a colour to
+/// pick: a faint edge so dark colours show on the dark panel, ringed in the
+/// accent when `selected` and in white under the pointer. The response for
+/// tips and right clicks.
+pub fn swatch_tile(ui: &mut egui::Ui, c: (u8, u8, u8), size: egui::Vec2, selected: bool) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(size, Sense::click());
     let p = ui.painter();
     p.rect_filled(r, 3.0, Color32::from_rgb(c.0, c.1, c.2));
     p.rect_stroke(r, 3.0, Stroke::new(1.0, Color32::from_white_alpha(28)), egui::StrokeKind::Inside);
     if selected || resp.hovered() {
         swatch_ring(p, r, if selected { accent(ui).main } else { Color32::WHITE });
     }
-    let resp = if tip.is_empty() { resp } else { resp.on_hover_text(tip) };
-    resp.clicked()
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// The hover/selected mark, kept inside the swatch so it never touches a neighbour:

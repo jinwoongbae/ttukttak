@@ -11,7 +11,7 @@ use crate::entities::render::window;
 use crate::shared::ui::strip::{MediaDrag, Strip};
 use crate::shared::ui::icons::{self, Icon};
 use crate::shared::ui::theme;
-use ttukttak_ui::widgets::button;
+use ttukttak_ui::controls::menu_entry;
 
 const HEADER_W: f32 = 140.0;
 const RULER_H: f32 = 26.0;
@@ -678,20 +678,16 @@ impl Timeline {
                 }
                 let hresp = hresp.on_hover_text("오른쪽 클릭: 트랙 지우기·추가");
                 hresp.context_menu(|ui| {
-                    ui.set_min_width(200.0);
                     let label = format!("{} 트랙 지우기{}", t.name, if t.clips.is_empty() { "" } else { " (클립도 함께)" });
-                    if ui.add_enabled(kinds > 1, button(label)).on_disabled_hover_text("같은 종류의 트랙이 하나뿐이라 지울 수 없습니다").clicked() {
+                    if menu_entry(ui, kinds > 1, &label, "").on_disabled_hover_text("같은 종류의 트랙이 하나뿐이라 지울 수 없습니다").clicked() {
                         remove = Some(ti);
-                        ui.close();
                     }
                     ui.separator();
-                    if ui.add(button("비디오 트랙 추가")).clicked() {
+                    if menu_entry(ui, true, "비디오 트랙 추가", "").clicked() {
                         add = Some(TrackKind::Video);
-                        ui.close();
                     }
-                    if ui.add(button("오디오 트랙 추가")).clicked() {
+                    if menu_entry(ui, true, "오디오 트랙 추가", "").clicked() {
                         add = Some(TrackKind::Audio);
-                        ui.close();
                     }
                 });
             }
@@ -792,60 +788,49 @@ impl Timeline {
     fn context_menu(&mut self, resp: &egui::Response, p: &mut Project, playhead: &mut f64, selected: &mut Vec<Id>) {
         let Some((on, ti, at)) = self.menu else { return };
         resp.context_menu(|ui| {
-            ui.set_min_width(190.0);
             if let Some(id) = on {
-                if ui.add(button("✂  재생 위치에서 자르기  (S)")).clicked() {
+                if menu_entry(ui, true, "재생 위치에서 자르기", "S").clicked() {
                     p.split_at(*playhead, selected);
-                    ui.close();
                 }
-                if ui.add(button("지우기  (Delete)")).clicked() {
+                if menu_entry(ui, true, "지우기", "Delete").clicked() {
                     p.delete(selected);
                     selected.clear();
-                    ui.close();
                 }
-                if ui.add(button("지우고 뒤 클립 당기기  (Shift+Delete)")).clicked() {
+                if menu_entry(ui, true, "지우고 뒤 클립 당기기", "Shift+Delete").clicked() {
                     p.ripple_delete(selected);
                     selected.clear();
-                    ui.close();
                 }
                 ui.separator();
                 let can_detach = p.clip(id).is_some_and(|c| !c.audio_detached && p.tracks[ti].kind == TrackKind::Video && p.clip_media(c).is_some_and(|m| m.has_audio));
-                if ui.add_enabled(can_detach, button("소리 분리")).clicked() {
+                if menu_entry(ui, can_detach, "소리 분리", "").clicked() {
                     p.detach_audio(id);
-                    ui.close();
                 }
-                if p.clip(id).is_some_and(|c| c.transition.is_some()) && ui.add(button("전환 없애기")).clicked() {
+                if p.clip(id).is_some_and(|c| c.transition.is_some()) && menu_entry(ui, true, "전환 없애기", "").clicked() {
                     if let Some(c) = p.clip_mut(id) {
                         c.transition = None;
                     }
-                    ui.close();
                 }
-                if ui.add(button("클립 처음으로 재생 위치 옮기기")).clicked() {
+                if menu_entry(ui, true, "클립 처음으로 재생 위치 옮기기", "").clicked() {
                     if let Some(c) = p.clip(id) {
                         *playhead = c.start;
                     }
-                    ui.close();
                 }
             } else {
                 let _ = at;
-                if ui.add(button("비디오 트랙 추가")).clicked() {
+                if menu_entry(ui, true, "비디오 트랙 추가", "").clicked() {
                     p.add_track(TrackKind::Video);
-                    ui.close();
                 }
-                if ui.add(button("오디오 트랙 추가")).clicked() {
+                if menu_entry(ui, true, "오디오 트랙 추가", "").clicked() {
                     p.add_track(TrackKind::Audio);
-                    ui.close();
                 }
                 ui.separator();
                 let empty = p.tracks.get(ti).is_some_and(|t| t.clips.is_empty());
                 let label = format!("{} 트랙 지우기{}", p.tracks.get(ti).map(|t| t.name.as_str()).unwrap_or(""), if empty { "" } else { " (클립도 함께)" });
-                if ui.add(button(label)).clicked() {
+                if menu_entry(ui, true, &label, "").clicked() {
                     p.remove_track(ti);
-                    ui.close();
                 }
-                if ui.add(button("빈 트랙 모두 지우기")).clicked() {
+                if menu_entry(ui, true, "빈 트랙 모두 지우기", "").clicked() {
                     p.remove_empty_tracks();
-                    ui.close();
                 }
             }
         });

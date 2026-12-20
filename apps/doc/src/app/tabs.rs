@@ -106,8 +106,8 @@ impl App {
             .map(|t| {
                 let ed = t.as_ref().map_or(&self.ed, |t| &t.ed);
                 let badge = match ed.doc.format {
-                    Some(Format::Docx) => Badge::Letters("W", egui::Color32::from_rgb(52, 112, 220)),
-                    Some(Format::Hwp | Format::Hwpx) => Badge::Letters("한", egui::Color32::from_rgb(28, 150, 190)),
+                    Some(Format::Docx) => Badge::Letters("W", ttukttak_ui::theme::format::WORD),
+                    Some(Format::Hwp | Format::Hwpx) => Badge::Letters("한", ttukttak_ui::theme::format::HWP),
                     None => Badge::Blank,
                 };
                 let tip = ed.doc.path.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "저장하지 않은 새 문서".into());
