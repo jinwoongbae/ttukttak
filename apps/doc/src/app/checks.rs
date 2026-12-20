@@ -22,8 +22,6 @@ impl App {
     fn show_at_start(&mut self, ctx: &egui::Context) {
         match std::env::var("TTDOC_SHOW").as_deref() {
             Ok("fontwin") => self.picker.open_window(),
-            Ok("wrap") => self.toolbar_wrap = true,
-            Ok("onerow") => self.toolbar_wrap = false,
             Ok("fontmenu") => egui::Popup::open_id(ctx, egui::Id::new("font-menu")),
             Ok("confirm") => {
                 self.ed.insert("고친 내용");

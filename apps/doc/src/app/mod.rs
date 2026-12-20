@@ -106,8 +106,6 @@ pub struct App {
     translate: crate::features::translate::ui::Translate,
     /// The toolbar wraps onto more rows (else one row scrolls sideways),
     /// and whether the one row is wider than the window.
-    toolbar_wrap: bool,
-    toolbar_overflow: bool,
     dragging: bool,
     confirm_close: bool,
     /// What to do once the "save first?" question is answered.
@@ -196,8 +194,6 @@ impl App {
             recent: crate::features::recent_files::model::RecentFiles::load(cc.storage),
             hf_dlg: None,
             hanja: Default::default(),
-            toolbar_wrap: cc.storage.and_then(|st| st.get_string("toolbar_wrap")).is_some_and(|v| v == "1"),
-            toolbar_overflow: false,
             translate: crate::features::translate::ui::Translate::load(cc.storage),
             status_bar: Default::default(),
             pic_handle: Default::default(),
@@ -319,7 +315,6 @@ impl eframe::App for App {
         self.pens.save(storage);
         self.symbols.save(storage);
         self.translate.save(storage);
-        storage.set_string("toolbar_wrap", if self.toolbar_wrap { "1" } else { "0" }.into());
         self.recent.save(storage);
     }
 
