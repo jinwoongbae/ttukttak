@@ -110,8 +110,8 @@ fn edit_buttons(ui: &mut egui::Ui, ed: &mut Editor, width: f32) -> bool {
     let mut act = |ui: &mut egui::Ui, label: &str, danger: bool, f: fn(&mut Editor)| {
         let (r, resp) = ui.allocate_exact_size(egui::vec2((width - 4.0) / 2.0, 26.0), if inside { Sense::click() } else { Sense::hover() });
         let p = ui.painter();
-        if inside && resp.hovered() {
-            p.rect_filled(r, 4.0, if danger { theme::DANGER_DIM } else { theme::HOVER });
+        if inside {
+            p.rect_filled(r, 4.0, ttukttak_ui::controls::hand_fill(&resp, Color32::TRANSPARENT, if danger { theme::DANGER_DIM } else { theme::HOVER }));
         }
         let col = if !inside {
             theme::TEXT_OFF

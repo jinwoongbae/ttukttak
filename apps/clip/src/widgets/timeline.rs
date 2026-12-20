@@ -696,17 +696,11 @@ impl Timeline {
             // The tick box, for removing several tracks at once.
             let cb = Rect::from_center_size(pos2(hr.left() + 16.0, hr.center().y), vec2(20.0, 20.0));
             if hr.top() >= self.area.top() - 1.0 {
-                let on = self.checked.contains(&t.id);
-                let rc = ui.interact(cb, ui.scope_id().with(("check", t.id)), Sense::click()).on_hover_text("트랙 체크: 체크한 트랙은 위의 '체크한 트랙 지우기'로 한 번에 지웁니다");
-                let bx = Rect::from_center_size(cb.center(), vec2(13.0, 13.0));
-                if on {
-                    hp.rect_filled(bx, 3.0, theme::ACCENT);
-                    hp.add(egui::Shape::line(vec![bx.center() + vec2(-3.5, 0.0), bx.center() + vec2(-1.0, 2.8), bx.center() + vec2(3.8, -3.0)], Stroke::new(1.8, Color32::WHITE)));
-                } else {
-                    hp.rect_stroke(bx, 3.0, Stroke::new(1.2, if rc.hovered() { theme::TEXT } else { theme::TEXT_DIM }), egui::StrokeKind::Inside);
-                }
+                let mut on = self.checked.contains(&t.id);
+                let was = on;
+                let rc = ttukttak_ui::controls::tick_box(ui, &hp, cb, ui.scope_id().with(("check", t.id)), &mut on).on_hover_text("트랙 체크: 체크한 트랙은 위의 '체크한 트랙 지우기'로 한 번에 지웁니다");
                 if rc.clicked() {
-                    if on {
+                    if was {
                         self.checked.retain(|x| *x != t.id);
                     } else {
                         self.checked.push(t.id);
@@ -718,8 +712,7 @@ impl Timeline {
             let b2 = Rect::from_center_size(pos2(hr.right() - 20.0, hr.center().y), vec2(24.0, 22.0));
             if ui.is_rect_visible(b1) && hr.top() >= self.area.top() - 1.0 {
                 let (on1, icon1, tip1) = if t.kind == TrackKind::Video { (!t.hidden, if t.hidden { Icon::EyeOff } else { Icon::Eye }, "트랙 보이기/숨기기") } else { (!t.muted, if t.muted { Icon::Mute } else { Icon::Speaker }, "소리 켜기/끄기") };
-                let r1 = ui.interact(b1, ui.scope_id().with(("vis", t.id)), Sense::click()).on_hover_text(tip1);
-                hp.rect_filled(b1, 4.0, if r1.hovered() { theme::HOVER } else { Color32::TRANSPARENT });
+                let r1 = ttukttak_ui::controls::spot(ui, &hp, b1, ui.scope_id().with(("vis", t.id))).on_hover_text(tip1);
                 icons::paint(&hp, b1.shrink(3.0), icon1, if on1 { theme::TEXT } else { theme::TEXT_DIM }, if on1 { theme::ACCENT } else { theme::WARN });
                 if r1.clicked() {
                     if t.kind == TrackKind::Video {
@@ -728,8 +721,7 @@ impl Timeline {
                         t.muted = !t.muted;
                     }
                 }
-                let r2 = ui.interact(b2, ui.scope_id().with(("lock", t.id)), Sense::click()).on_hover_text("트랙 잠그기");
-                hp.rect_filled(b2, 4.0, if r2.hovered() { theme::HOVER } else { Color32::TRANSPARENT });
+                let r2 = ttukttak_ui::controls::spot(ui, &hp, b2, ui.scope_id().with(("lock", t.id))).on_hover_text("트랙 잠그기");
                 icons::paint(&hp, b2.shrink(3.0), if t.locked { Icon::Lock } else { Icon::Unlock }, if t.locked { theme::WARN } else { theme::TEXT_DIM }, if t.locked { theme::WARN } else { theme::TEXT_DIM });
                 if r2.clicked() {
                     t.locked = !t.locked;

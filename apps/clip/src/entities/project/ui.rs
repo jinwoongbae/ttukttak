@@ -1,6 +1,6 @@
 //! The project's own controls: a value row, and the ways a movement runs.
 
-use eframe::egui::{self, Color32, Sense, Stroke, pos2, vec2};
+use eframe::egui::{self, Color32, Stroke, pos2, vec2};
 
 use super::anim::{Anim, Ease};
 use crate::shared::ui::theme;
@@ -38,9 +38,8 @@ pub fn ease_picker(ui: &mut egui::Ui, e: &mut Ease) {
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
         for x in Ease::ALL {
-            let (rect, r) = ui.allocate_exact_size(vec2(84.0, 26.0), Sense::click());
             let on = *e == x;
-            ui.painter().rect_filled(rect, 4.0, if on { theme::ACCENT_DIM } else if r.hovered() { theme::HOVER } else { theme::SURFACE });
+            let (rect, r) = ttukttak_ui::controls::card(ui, vec2(84.0, 26.0), on);
             let icon = egui::Rect::from_min_size(rect.min + vec2(7.0, 6.0), vec2(18.0, 14.0));
             let pts: Vec<_> = (0..=16)
                 .map(|i| {

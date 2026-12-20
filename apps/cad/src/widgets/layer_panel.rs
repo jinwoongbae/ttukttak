@@ -50,8 +50,9 @@ impl LayerPanel {
                 let row = ui.horizontal(|ui| {
                     ui.set_min_height(26.0);
                     // Current-layer marker.
-                    let (r, resp) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::click());
-                    let p = ui.painter();
+                    let (r, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+                    let p = ui.painter().clone();
+                    let resp = ttukttak_ui::controls::spot(ui, &p, r.expand(2.0), ui.scope_id().with(("current", i)));
                     if current {
                         p.circle_filled(r.center(), 4.5, theme::ACCENT);
                     } else {

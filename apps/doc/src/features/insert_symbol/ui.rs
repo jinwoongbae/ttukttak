@@ -1,6 +1,6 @@
 //! 특수 문자: symbols, circled numbers and units to put in.
 
-use eframe::egui::{self, Color32, Sense, Stroke};
+use eframe::egui::{self, Color32};
 
 use crate::shared::ui::theme;
 
@@ -32,12 +32,8 @@ pub fn symbol_panel(ui: &mut egui::Ui, tab: &mut usize, recent: &mut Vec<String>
         for row in items.chunks(COLS) {
             ui.horizontal(|ui| {
                 for t in row {
-                    let (r, resp) = ui.allocate_exact_size(egui::vec2(CELL, CELL), Sense::click());
+                    let (r, resp) = ttukttak_ui::controls::list_row(ui, CELL, CELL, false);
                     let p = ui.painter();
-                    if resp.hovered() {
-                        p.rect_filled(r.shrink(1.0), 4.0, theme::HOVER);
-                        p.rect_stroke(r.shrink(1.0), 4.0, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
-                    }
                     ttukttak_ui::controls::text_centered(p, r, t, egui::FontId::proportional(16.0), if resp.hovered() { Color32::WHITE } else { theme::TEXT });
                     let code = t.chars().next().map(|c| format!("U+{:04X}", c as u32)).unwrap_or_default();
                     if resp.on_hover_text(code).clicked() {

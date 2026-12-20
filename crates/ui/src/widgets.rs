@@ -360,3 +360,28 @@ impl DropDown<'_> {
         pop.show(add).map(|r| r.inner)
     }
 }
+
+/// Words to press that lead somewhere (설정, 내 서버 쓰기): quiet, lit and
+/// underlined under the pointer, deeper while held.
+pub fn link(ui: &mut Ui, text: &str, size: f32) -> Response {
+    use crate::theme;
+    let font = egui::FontId::proportional(size);
+    let g = ui.painter().layout_no_wrap(text.to_string(), font.clone(), theme::TEXT_DIM);
+    let (rect, resp) = ui.allocate_exact_size(g.size() + egui::vec2(0.0, 2.0), egui::Sense::click());
+    let on = ui.is_enabled();
+    let col = if !on {
+        theme::TEXT_OFF
+    } else if resp.is_pointer_button_down_on() {
+        theme::pressed(theme::TEXT)
+    } else if resp.hovered() {
+        theme::TEXT
+    } else {
+        theme::TEXT_DIM
+    };
+    let p = ui.painter();
+    crate::controls::text_left(p, rect, rect.left(), text, font, col);
+    if on && resp.hovered() {
+        p.hline(rect.x_range(), rect.bottom() - 0.5, Stroke::new(1.0, col));
+    }
+    resp
+}

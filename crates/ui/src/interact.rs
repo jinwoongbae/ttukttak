@@ -86,6 +86,34 @@ fn parts() -> Vec<(&'static str, Part)> {
             let mut c = [200, 60, 60, 255];
             r(crate::color::color_well(ui, &mut c, false))
         }),
+        ("controls::spot", |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(24.0, 22.0), egui::Sense::hover());
+            let p = ui.painter().clone();
+            r(c::spot(ui, &p, rect, egui::Id::unique("spot")))
+        }),
+        ("controls::tick_box", |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::hover());
+            let p = ui.painter().clone();
+            let mut on = false;
+            r(c::tick_box(ui, &p, rect, egui::Id::unique("tick"), &mut on))
+        }),
+        ("controls::star_toggle", |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), egui::Sense::hover());
+            r(c::star_toggle(ui, rect, egui::Id::unique("star"), false))
+        }),
+        ("controls::arrow_end", |ui| {
+            let (rect, _) = ui.allocate_exact_size(egui::vec2(18.0, 26.0), egui::Sense::hover());
+            r(c::arrow_end(ui, rect, egui::Id::unique("arrow"), false))
+        }),
+        ("controls::split_button face", |ui| {
+            let s = c::split_button(ui, egui::Id::unique("split"), egui::vec2(40.0, 26.0), 27.0, false);
+            r(s.main_resp)
+        }),
+        ("controls::split_button arrow", |ui| {
+            let s = c::split_button(ui, egui::Id::unique("split"), egui::vec2(40.0, 26.0), 27.0, false);
+            r(s.arrow_resp)
+        }),
+        ("widgets::link", |ui| r(w::link(ui, "설정", 12.0))),
         ("tabs::show", |ui| {
             use crate::tabs::{Badge, Tab};
             let tabs = [

@@ -1,6 +1,6 @@
 //! 한자 변환 on screen: the list by the caret, and reading the 한자 key.
 
-use eframe::egui::{self, Color32, Key, Pos2, Rect, Sense, Vec2};
+use eframe::egui::{self, Color32, Key, Pos2, Rect, Vec2};
 
 use crate::entities::editor::{Editor, Pos};
 use crate::shared::ui::theme;
@@ -198,7 +198,7 @@ fn read_keys(ctx: &egui::Context, list: &[String], sel: &mut usize) -> Asks {
 
 /// One line: its number, the letter, and its meaning (cut with "…" when too long).
 fn row(ui: &mut egui::Ui, n: usize, c: &str, gloss: String, idx: usize, sel: &mut usize, asks: &mut Asks) {
-    let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 32.0), Sense::click());
+    let (r, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), 32.0, idx == *sel);
     if resp.hovered() {
         *sel = idx;
     }
@@ -206,9 +206,6 @@ fn row(ui: &mut egui::Ui, n: usize, c: &str, gloss: String, idx: usize, sel: &mu
         asks.chosen = Some(c.to_string());
     }
     let p = ui.painter();
-    if idx == *sel {
-        p.rect_filled(r, 6.0, theme::ACCENT_DIM);
-    }
     let fg = if idx == *sel { Color32::WHITE } else { theme::TEXT };
     ttukttak_ui::controls::text_centered(p, Rect::from_center_size(r.left_center() + Vec2::new(12.0, 0.0), Vec2::new(16.0, r.height())), &(n + 1).to_string(), egui::FontId::proportional(12.0), if idx == *sel { fg } else { theme::TEXT_DIM });
     let big = p.text(r.left_center() + Vec2::new(28.0, 0.0), egui::Align2::LEFT_CENTER, c, egui::FontId::proportional(22.0), fg);

@@ -161,3 +161,24 @@ pub fn minus(p: &Painter, centre: Pos2, arm: f32, thick: f32, color: Color32) {
     let a = ((arm - t / 2.0) * ppp).round().max(1.0) / ppp + t / 2.0;
     p.rect_filled(Rect::from_center_size(pos2(cx, cy), vec2(2.0 * a, t)), 0.0, color);
 }
+
+/// A five-pointed star (★ favourites) of radius `r` at `c`, `filled` or
+/// just its outline.
+pub fn star(p: &Painter, c: Pos2, r: f32, filled: bool, color: Color32) {
+    let pts: Vec<Pos2> = (0..10)
+        .map(|i| {
+            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+            let rr = if i % 2 == 0 { r } else { r * 0.45 };
+            c + egui::vec2(a.cos(), a.sin()) * rr
+        })
+        .collect();
+    if filled {
+        // Concave, so fill the inner pentagon and the five points separately.
+        let inner: Vec<Pos2> = pts.iter().skip(1).step_by(2).copied().collect();
+        p.add(egui::Shape::convex_polygon(inner, color, Stroke::NONE));
+        for i in (0..10).step_by(2) {
+            p.add(egui::Shape::convex_polygon(vec![pts[(i + 9) % 10], pts[i], pts[i + 1]], color, Stroke::NONE));
+        }
+    }
+    p.add(egui::Shape::closed_line(pts, Stroke::new(1.2, color)));
+}

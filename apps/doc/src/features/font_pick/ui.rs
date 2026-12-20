@@ -126,14 +126,12 @@ impl FontPicker {
         let h = 32.0;
         let (rect, resp) = ttukttak_ui::controls::list_row(ui, width, h, current);
         let star_rect = Rect::from_min_size(rect.min + vec2(4.0, 6.0), vec2(20.0, 20.0));
-        let star_resp = ui.interact(star_rect, ui.scope_id().with(("star", name)), Sense::click());
+        let fav = self.is_fav(name);
+        let star_resp = ttukttak_ui::controls::star_toggle(ui, star_rect, ui.scope_id().with(("star", name)), fav);
         let p = ui.painter().clone();
         if resp.hovered() {
             self.hovered = Some(name.to_string());
         }
-        let fav = self.is_fav(name);
-        star(&p, star_rect.center(), 7.0, fav, if fav { theme::HIGHLIGHT } else if star_resp.hovered() { theme::TEXT } else { Color32::from_gray(90) });
-        let star_resp = star_resp.on_hover_text(if fav { "즐겨찾기에서 빼기" } else { "즐겨찾기에 넣기" });
         // The name drawn in its own font on a light chip, so dark text reads.
         let x0 = star_rect.right() + 8.0;
         if let Some((tex, size)) = self.preview(ui.ctx(), fonts, name, name, 14.0) {
@@ -272,12 +270,7 @@ impl FontPicker {
             for (c, label) in [(Cat::Fav, "★ 즐겨찾기"), (Cat::All, "모든 글꼴"), (Cat::Doc, "이 문서의 글꼴"), (Cat::Sans, "고딕"), (Cat::Serif, "명조·바탕"), (Cat::Fancy, "손글씨·꾸밈"), (Cat::Mono, "고정폭")] {
                 let n = count(c, self);
                 let on = self.cat == c;
-                let (r, resp) = ui.allocate_exact_size(vec2(150.0, 30.0), Sense::click());
-                if on {
-                    ui.painter().rect_filled(r, 6.0, theme::ACCENT_DIM);
-                } else if resp.hovered() {
-                    ui.painter().rect_filled(r, 6.0, theme::HOVER);
-                }
+                let (r, resp) = ttukttak_ui::controls::list_row(ui, 150.0, 30.0, on);
                 let col = if on { Color32::WHITE } else { theme::TEXT };
                 ttukttak_ui::controls::text_left(ui.painter(), r, r.left() + 10.0, label, egui::FontId::proportional(13.5), col);
                 ttukttak_ui::controls::text_right(ui.painter(), r, r.right() - 10.0, &n.to_string(), egui::FontId::proportional(12.0), if on { col } else { theme::TEXT_DIM });
@@ -357,14 +350,11 @@ impl FontPicker {
 
     /// One font card: name and star on top, a big sample below.
     fn card(&mut self, ui: &mut egui::Ui, fonts: &mut FontDb, name: &str, hangul: bool, current: bool, size: Vec2) -> (bool, bool) {
-        let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+        let (rect, resp) = ttukttak_ui::controls::card(ui, size, current);
         let star_rect = Rect::from_min_size(pos2(rect.right() - 32.0, rect.top() + 6.0), vec2(26.0, 26.0));
-        let star_resp = ui.interact(star_rect, ui.scope_id().with(("card-star", name)), Sense::click());
+        let fav = self.is_fav(name);
+        let star_resp = ttukttak_ui::controls::star_toggle(ui, star_rect, ui.scope_id().with(("card-star", name)), fav);
         let p = ui.painter().clone();
-        let bg = if resp.hovered() { theme::HOVER } else { theme::SURFACE };
-        p.rect_filled(rect, theme::radius::CARD, bg);
-        let stroke = if current { Stroke::new(2.0, theme::ACCENT) } else if resp.hovered() { Stroke::new(1.0, theme::BORDER_STRONG) } else { Stroke::new(1.0, theme::BORDER) };
-        p.rect_stroke(rect, theme::radius::CARD, stroke, egui::StrokeKind::Inside);
         // Name, and a tag for the one in use.
         let mut x = rect.left() + 12.0;
         let name_g = p.layout_no_wrap(name.to_string(), egui::FontId::proportional(12.0), if current { theme::ACCENT } else { theme::TEXT_DIM });
@@ -375,12 +365,6 @@ impl FontPicker {
             let mid = ttukttak_ui::controls::letters_middle(&p, &egui::FontId::proportional(12.0), rect.top() + 10.0);
             ttukttak_ui::controls::badge(&p, pos2(x, mid), "사용 중", theme::ACCENT_DIM, Color32::WHITE);
         }
-        let fav = self.is_fav(name);
-        if star_resp.hovered() {
-            p.rect_filled(star_rect, 6.0, theme::HOVER);
-        }
-        star(&p, star_rect.center(), 8.0, fav, if fav { theme::HIGHLIGHT } else if star_resp.hovered() || resp.hovered() { theme::TEXT } else { Color32::from_gray(85) });
-        let star_resp = star_resp.on_hover_text(if fav { "즐겨찾기에서 빼기" } else { "즐겨찾기에 넣기" });
         // The sample.
         let text = if !self.sample.trim().is_empty() {
             self.sample.trim().to_string()
@@ -400,6 +384,8 @@ impl FontPicker {
                 let mut mesh = egui::Mesh::default();
                 mesh.add_colored_rect(fade, Color32::TRANSPARENT);
                 let n = mesh.vertices.len();
+                // The card's own colour now, so the fade meets it.
+                let bg = if current { theme::ACCENT_DIM } else { ttukttak_ui::controls::hand_fill(&resp, theme::SURFACE, theme::HOVER) };
                 mesh.vertices[n - 3].color = bg;
                 mesh.vertices[n - 2].color = bg;
                 p.add(mesh);
@@ -429,22 +415,3 @@ struct Entry {
     class: FontClass,
 }
 
-/// A five-pointed star, filled or outlined.
-pub fn star(p: &egui::Painter, c: egui::Pos2, r: f32, filled: bool, color: Color32) {
-    let pts: Vec<egui::Pos2> = (0..10)
-        .map(|i| {
-            let a = -std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
-            let rr = if i % 2 == 0 { r } else { r * 0.45 };
-            c + vec2(a.cos(), a.sin()) * rr
-        })
-        .collect();
-    if filled {
-        // Concave, so fill the inner pentagon and the five points separately.
-        let inner: Vec<egui::Pos2> = pts.iter().skip(1).step_by(2).copied().collect();
-        p.add(egui::Shape::convex_polygon(inner, color, Stroke::NONE));
-        for i in (0..10).step_by(2) {
-            p.add(egui::Shape::convex_polygon(vec![pts[(i + 9) % 10], pts[i], pts[i + 1]], color, Stroke::NONE));
-        }
-    }
-    p.add(egui::Shape::closed_line(pts, Stroke::new(1.2, color)));
-}

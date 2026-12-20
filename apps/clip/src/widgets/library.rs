@@ -80,7 +80,8 @@ pub fn show(ui: &mut egui::Ui, tab: &mut Tab, p: &Project, strips: &HashMap<Id, 
 fn media_row(ui: &mut egui::Ui, m: &Media, strip: Option<&Strip>, busy: bool) {
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::hover());
     let hovered = ui.rect_contains_pointer(rect);
-    ttukttak_ui::controls::card_ground(ui.painter(), rect, hovered);
+    let held = hovered && ui.input(|i| i.pointer.primary_down());
+    ttukttak_ui::controls::card_ground_held(ui.painter(), rect, hovered, held);
     let thumb = egui::Rect::from_min_size(rect.min + vec2(4.0, 4.0), vec2(78.0, 44.0));
     ui.painter().rect_filled(thumb, 3.0, Color32::BLACK);
     match (strip, m.kind) {

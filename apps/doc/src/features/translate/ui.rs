@@ -147,7 +147,7 @@ impl Translate {
         ui.add_space(10.0);
         ui.horizontal(|ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add(egui::Label::new(egui::RichText::new("내 서버 쓰기 (Ollama 등)").size(11.5).color(theme::TEXT_DIM)).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                if ttukttak_ui::widgets::link(ui, "내 서버 쓰기 (Ollama 등)", 11.5).clicked() {
                     self.service = Service::Custom;
                     t.settings = true;
                 }
@@ -497,7 +497,7 @@ impl Translate {
         }
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            if ui.add(egui::Label::new(egui::RichText::new(format!("⚙ {} · 설정", sv.name())).size(12.0).color(theme::TEXT_DIM)).sense(Sense::click())).on_hover_text("번역 서비스, API 키, 모델 바꾸기").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+            if ttukttak_ui::widgets::link(ui, &format!("⚙ {} · 설정", sv.name()), 12.0).on_hover_text("번역 서비스, API 키, 모델 바꾸기").clicked() {
                 t.settings = true;
                 t.before = Some((self.service, self.setups.clone()));
             }
@@ -600,7 +600,7 @@ fn guide_button(ui: &mut egui::Ui, sv: api::Service, page: &str) {
     // Drawn here so the words sit in the middle and nothing moves on hover.
     let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 42.0), Sense::click());
     let resp = resp.on_hover_text(page).on_hover_cursor(egui::CursorIcon::PointingHand);
-    let fill = if resp.is_pointer_button_down_on() { theme::ACCENT_DIM.gamma_multiply(0.8) } else if resp.hovered() { theme::ACCENT_DIM.lerp_to_gamma(theme::ACCENT, 0.15) } else { theme::ACCENT_DIM };
+    let fill = ttukttak_ui::controls::hand_fill(&resp, theme::ACCENT_DIM, theme::ACCENT_DIM.lerp_to_gamma(theme::ACCENT, 0.15));
     ui.painter().rect(r, 6.0, fill, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
     // The words, then a drawn "opens in the browser" mark, centred together.
     let g = ui.painter().layout_no_wrap(format!("{} API 키 발급 방법 보기", sv.card().0), egui::FontId::proportional(15.0), Color32::WHITE);

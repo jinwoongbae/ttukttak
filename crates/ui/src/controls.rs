@@ -104,6 +104,86 @@ pub fn hand_fill(resp: &egui::Response, rest: Color32, hover: Color32) -> Color3
     }
 }
 
+/// A spot to press at `rect` (an icon in a row of a list or a track head):
+/// lit under the pointer, deeper while held, drawn on `p`. The caller
+/// paints what is in it on top.
+pub fn spot(ui: &mut egui::Ui, p: &egui::Painter, rect: Rect, id: egui::Id) -> egui::Response {
+    let resp = ui.interact(rect, id, Sense::click());
+    p.rect_filled(rect, theme::radius::BUTTON, hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
+    resp
+}
+
+/// A tick box at `rect` (a 13-wide box in its middle): ticked in the
+/// accent; the press flips `on`.
+pub fn tick_box(ui: &mut egui::Ui, p: &egui::Painter, rect: Rect, id: egui::Id, on: &mut bool) -> egui::Response {
+    let mut resp = ui.interact(rect, id, Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let a = accent(ui);
+    let bx = Rect::from_center_size(rect.center(), egui::vec2(13.0, 13.0));
+    if *on {
+        p.rect_filled(bx, 3.0, hand_fill(&resp, a.main, a.main));
+        let c = bx.center();
+        p.add(egui::Shape::line(vec![c + egui::vec2(-3.5, 0.0), c + egui::vec2(-1.0, 2.8), c + egui::vec2(3.8, -3.0)], Stroke::new(1.8, Color32::WHITE)));
+    } else {
+        p.rect_filled(bx, 3.0, hand_fill(&resp, Color32::TRANSPARENT, theme::HOVER));
+        p.rect_stroke(bx, 3.0, Stroke::new(1.2, if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM }), StrokeKind::Inside);
+    }
+    resp
+}
+
+/// The ★ that puts a thing in the favourites, at `rect`: filled in the
+/// highlight colour when `on`.
+pub fn star_toggle(ui: &mut egui::Ui, rect: Rect, id: egui::Id, on: bool) -> egui::Response {
+    let p = ui.painter().clone();
+    let resp = spot(ui, &p, rect, id);
+    let col = if on { theme::HIGHLIGHT } else if resp.hovered() { theme::TEXT } else { Color32::from_gray(90) };
+    crate::icons::star(&p, rect.center(), (rect.height() * 0.35).min(8.0), on, col);
+    resp.on_hover_text(if on { "즐겨찾기에서 빼기" } else { "즐겨찾기에 넣기" })
+}
+
+/// The ▾ end of a box that opens a list, at `rect` (the box's right end):
+/// lit under the pointer or while its list is `open`, deeper while held.
+pub fn arrow_end(ui: &mut egui::Ui, rect: Rect, id: egui::Id, open: bool) -> egui::Response {
+    let resp = ui.interact(rect, id, Sense::click());
+    let p = ui.painter();
+    let r = theme::radius::BUTTON as u8;
+    let fill = if resp.is_pointer_button_down_on() { theme::pressed(theme::HOVER_STRONG) } else if resp.hovered() || open { theme::HOVER_STRONG } else { Color32::TRANSPARENT };
+    p.rect_filled(rect, egui::CornerRadius { nw: 0, sw: 0, ne: r, se: r }, fill);
+    drop_arrow(p, rect.center(), if resp.hovered() || open { Color32::WHITE } else { theme::TEXT_DIM });
+    resp
+}
+
+/// A button of two parts, as in Word's colour buttons: the face (`main_w`
+/// wide) does the thing, the ▾ end opens a list. The caller paints the
+/// face's picture in `main`.
+pub struct Split {
+    pub main: Rect,
+    pub main_resp: egui::Response,
+    pub arrow_resp: egui::Response,
+}
+
+pub fn split_button(ui: &mut egui::Ui, id: egui::Id, size: egui::Vec2, main_w: f32, open: bool) -> Split {
+    let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
+    let main = Rect::from_min_max(rect.min, egui::pos2(rect.left() + main_w, rect.bottom()));
+    let arrow = Rect::from_min_max(egui::pos2(main.right(), rect.top()), rect.max);
+    let main_resp = ui.interact(main, id.with("main"), Sense::click());
+    let lit = ui.is_enabled() && (main_resp.hovered() || ui.rect_contains_pointer(arrow) || open);
+    if lit {
+        let p = ui.painter();
+        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
+        if main_resp.is_pointer_button_down_on() {
+            let r = theme::radius::BUTTON as u8;
+            p.rect_filled(main, egui::CornerRadius { nw: r, sw: r, ne: 0, se: 0 }, theme::pressed(theme::HOVER));
+        }
+        p.vline(main.right(), rect.y_range().shrink(4.0), Stroke::new(1.0, theme::BORDER_STRONG));
+    }
+    let arrow_resp = arrow_end(ui, arrow, id.with("arrow"), open);
+    Split { main, main_resp: main_resp.on_hover_cursor(egui::CursorIcon::PointingHand), arrow_resp: arrow_resp.on_hover_cursor(egui::CursorIcon::PointingHand) }
+}
+
 /// The close button of a window, panel or popup: an ✕ in a control-sized
 /// square that lights under the pointer.
 pub fn close_button(ui: &mut egui::Ui, tip: &str) -> egui::Response {
@@ -519,6 +599,14 @@ pub fn card(ui: &mut egui::Ui, size: egui::Vec2, selected: bool) -> (Rect, egui:
     };
     ui.painter().rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
     (rect, resp.on_hover_cursor(egui::CursorIcon::PointingHand))
+}
+
+/// A card's ground for a card whose pointer is handled elsewhere (a row
+/// that is also dragged): lit when `hovered`, deeper while `held`.
+pub fn card_ground_held(p: &egui::Painter, rect: Rect, hovered: bool, held: bool) {
+    let fill = if held { theme::pressed(theme::HOVER) } else if hovered { theme::HOVER } else { theme::SURFACE };
+    let line = if hovered || held { theme::BORDER_STRONG } else { theme::BORDER };
+    p.rect(rect, theme::radius::CARD, fill, Stroke::new(1.0, line), StrokeKind::Inside);
 }
 
 /// A card's ground where nothing is clicked (a tile of facts), or for a

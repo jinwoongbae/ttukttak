@@ -1,6 +1,6 @@
 //! 글자 색 and 형광펜: the button with its colour, and the palette under it.
 
-use eframe::egui::{self, Color32, Rect, Sense, Stroke};
+use eframe::egui::{self, Color32, Rect, Stroke};
 
 use crate::entities::document::model::Color;
 use crate::shared::ui::controls::*;
@@ -29,14 +29,11 @@ pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recen
         Ink::Text => "ink-text",
         Ink::Marker => "ink-marker",
     });
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(COLOR_W, BTN.y), Sense::hover());
-    let main = Rect::from_min_max(rect.min, egui::pos2(rect.left() + 27.0, rect.bottom()));
-    let arrow = Rect::from_min_max(egui::pos2(main.right(), rect.top()), rect.max);
-    let main_resp = ui.interact(main, id.with("main"), Sense::click());
-    let arrow_resp = ui.interact(arrow, id.with("arrow"), Sense::click());
     let open = egui::Popup::is_id_open(ui.ctx(), id.with("pop"));
+    let split = ttukttak_ui::controls::split_button(ui, id, egui::vec2(COLOR_W, BTN.y), 27.0, open);
+    let (main_resp, arrow_resp) = (split.main_resp, split.arrow_resp);
     let pen_col = pen.map(|c| Color32::from_rgb(c.0, c.1, c.2));
-    paint_face(ui, kind, rect, main, arrow, main_resp.hovered() || arrow_resp.hovered() || open, arrow_resp.hovered() || open, pen_col);
+    paint_face(ui, kind, split.main, pen_col);
     let what = match kind {
         Ink::Text => "글자 색",
         Ink::Marker => "형광펜",
@@ -87,15 +84,8 @@ pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recen
 /// The button's face: the letter with the pen's colour, the arrow, lit when
 /// pointed at or open.
 #[allow(clippy::too_many_arguments)]
-fn paint_face(ui: &egui::Ui, kind: Ink, rect: Rect, main: Rect, arrow: Rect, lit: bool, arrow_lit: bool, pen_col: Option<Color32>) {
+fn paint_face(ui: &egui::Ui, kind: Ink, main: Rect, pen_col: Option<Color32>) {
     let p = ui.painter();
-    if lit {
-        p.rect_filled(rect, 4.0, theme::HOVER);
-        p.vline(main.right(), rect.y_range().shrink(4.0), Stroke::new(1.0, theme::BORDER_STRONG));
-    }
-    if arrow_lit {
-        p.rect_filled(arrow, egui::CornerRadius { nw: 0, sw: 0, ne: 4, se: 4 }, theme::HOVER_STRONG);
-    }
     // Both buttons share one 18-wide footprint: the letter at the same size
     // and height, the colour under it (a bar) or around it (the marker).
     let mid = main.center() + egui::vec2(1.0, 0.0);
@@ -121,8 +111,6 @@ fn paint_face(ui: &egui::Ui, kind: Ink, rect: Rect, main: Rect, arrow: Rect, lit
             p.text(egui::pos2(mid.x, letter_y), egui::Align2::CENTER_CENTER, "가", font, if pen_col.is_some() { Color32::BLACK } else { theme::TEXT });
         }
     }
-    let c = arrow.center() + egui::vec2(0.0, 1.0);
-    ttukttak_ui::controls::drop_arrow(p, c, if arrow_lit { Color32::WHITE } else { theme::TEXT_DIM });
 }
 
 /// 글자 색: 자동 (black), the theme colours with their tints, the standard ones.
@@ -191,7 +179,7 @@ fn my_colors(ui: &mut egui::Ui, mine: &mut Vec<Color>, keep: Option<Color>, cur:
                         }
                     }
                     None => {
-                        let (r, resp) = ui.allocate_exact_size(egui::vec2(sz, sz), Sense::click());
+                        let (r, resp) = ttukttak_ui::controls::list_row(ui, sz, sz, false);
                         let p = ui.painter();
                         let hot = resp.hovered();
                         p.rect_stroke(r, 3.0, Stroke::new(1.0, if hot { theme::ACCENT } else { theme::TEXT_DIM }), egui::StrokeKind::Inside);

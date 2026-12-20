@@ -19,20 +19,15 @@ impl SizeBox {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(w, BTN.y), Sense::hover());
         let arrow = Rect::from_min_max(egui::pos2(rect.right() - 18.0, rect.top()), rect.max);
         let field = Rect::from_min_max(rect.min, egui::pos2(arrow.left(), rect.bottom()));
-        let arrow_resp = ui.interact(arrow, egui::Id::new("size-arrow"), Sense::click());
         let editing = ui.memory(|m| m.has_focus(egui::Id::new("size")));
         let open = egui::Popup::is_id_open(ui.ctx(), egui::Id::new("size-list"));
         let p = ui.painter();
         let field_hot = ui.rect_contains_pointer(field);
         p.rect_filled(rect, 4.0, if editing { theme::PANEL_DARK } else { ui.visuals().widgets.inactive.weak_bg_fill });
-        let edge = if editing { theme::ACCENT } else if field_hot || arrow_resp.hovered() || open { theme::BORDER_STRONG } else { Color32::TRANSPARENT };
+        let edge = if editing { theme::ACCENT } else if field_hot || ui.rect_contains_pointer(arrow) || open { theme::BORDER_STRONG } else { Color32::TRANSPARENT };
         p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
-        if arrow_resp.hovered() || open {
-            p.rect_filled(arrow.shrink(1.0), egui::CornerRadius { nw: 0, sw: 0, ne: 3, se: 3 }, theme::HOVER);
-        }
         p.vline(arrow.left(), rect.y_range().shrink(5.0), Stroke::new(1.0, theme::BORDER_STRONG));
-        let c = arrow.center();
-        ttukttak_ui::controls::drop_arrow(p, c, if arrow_resp.hovered() || open { Color32::WHITE } else { theme::TEXT_DIM });
+        let arrow_resp = ttukttak_ui::controls::arrow_end(ui, arrow.shrink(1.0), egui::Id::new("size-arrow"), open);
         if !editing {
             self.text = trim_num(current);
         }

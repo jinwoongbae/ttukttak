@@ -88,7 +88,7 @@ pub fn linetype_list(ui: &mut egui::Ui, doc: &crate::entities::drawing::model::D
 
 /// A layer's linetype as a small sample that opens the list.
 pub fn linetype_button(ui: &mut egui::Ui, doc: &crate::entities::drawing::model::Document, current: &str) -> Option<String> {
-    let (r, resp) = ui.allocate_exact_size(vec2(26.0, 14.0), Sense::click());
+    let (r, resp) = ttukttak_ui::controls::list_row(ui, 26.0, 14.0, false);
     let col = if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
     linetype_sample(ui, r.shrink2(vec2(1.0, 0.0)), doc.linetype(current).map(|l| l.dashes.as_slice()), col);
     let name = if crate::entities::drawing::linetype::is_continuous(current) { "Continuous" } else { current };
