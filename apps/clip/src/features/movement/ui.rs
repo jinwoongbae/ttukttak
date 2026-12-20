@@ -100,7 +100,7 @@ pub fn section_ui(ui: &mut egui::Ui, c: &mut Clip, local: f64, start: f64, fps: 
                     }
                 });
                 if parts.color {
-                    egui::CollapsingHeader::new("색 보정").id_salt("move_color").show(ui, |ui| {
+                    ttukttak_ui::controls::fold(ui, "move_color", "색 보정", false, false, |ui| {
                         egui::Grid::new("move_color_vals").num_columns(2).spacing([8.0, 5.0]).show(ui, |ui| {
                             let col = &mut c.color;
                             key_row(ui, "밝기", &mut col.brightness, t, 100.0, -100.0..=100.0, "");

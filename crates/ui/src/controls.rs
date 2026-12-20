@@ -312,6 +312,102 @@ pub fn progress(ui: &mut egui::Ui, fraction: f32, words: Option<&str>) -> egui::
     resp
 }
 
+/// A small button with an icon before its words (붙이기, 떼어내기).
+pub fn icon_text_button(ui: &mut egui::Ui, icon: impl Paint, label: &str, tip: &str) -> egui::Response {
+    const ICON: f32 = 16.0;
+    let font = egui::FontId::proportional(theme::size::BUTTON);
+    let text_w = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), theme::TEXT).size().x;
+    let pad = theme::space::M;
+    let size = egui::vec2(pad + ICON + theme::space::S + text_w + pad, theme::height::CONTROL);
+    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
+    let hot = resp.hovered();
+    let p = ui.painter();
+    p.rect(rect, theme::radius::BUTTON, if hot { theme::HOVER_STRONG } else { theme::WIDGET }, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
+    let col = if hot { Color32::WHITE } else { theme::TEXT };
+    let ir = Rect::from_center_size(egui::pos2(rect.left() + pad + ICON / 2.0, rect.center().y), egui::vec2(ICON, ICON));
+    icon.paint(p, ir, col, accent(ui).main);
+    text_left(p, rect, ir.right() + theme::space::S, label, font, col);
+    resp.on_hover_text(tip)
+}
+
+/// A pill that is on or off (그리드, 직교): pressing it flips `on`.
+pub fn toggle_chip(ui: &mut egui::Ui, on: &mut bool, label: &str, tip: &str) -> egui::Response {
+    let font = egui::FontId::proportional(theme::size::SMALL);
+    let text_w = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), theme::TEXT).size().x;
+    let size = egui::vec2(text_w + 2.0 * theme::space::M + 2.0, 20.0);
+    let (rect, mut resp) = ui.allocate_exact_size(size, Sense::click());
+    if resp.clicked() {
+        *on = !*on;
+        resp.mark_changed();
+    }
+    let a = accent(ui);
+    let hot = resp.hovered();
+    let (fill, edge, col) = if *on {
+        (a.dim, a.main, Color32::WHITE)
+    } else {
+        (if hot { theme::HOVER } else { Color32::TRANSPARENT }, if hot { theme::BORDER_STRONG } else { theme::BORDER }, if hot { theme::TEXT } else { theme::TEXT_DIM })
+    };
+    let p = ui.painter();
+    p.rect(rect, rect.height() / 2.0, fill, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
+    text_centered(p, rect, label, font, col);
+    resp.on_hover_text(tip)
+}
+
+/// A part of a panel that folds away under its title (▸ closed, ▾ open).
+/// `id` names it; it starts `open`. With `flat`, a plain title over a body
+/// that is always there.
+pub fn fold(ui: &mut egui::Ui, id: impl std::hash::Hash + std::fmt::Debug, title: &str, open: bool, flat: bool, body: impl FnOnce(&mut egui::Ui)) {
+    let font = egui::FontId::proportional(theme::size::BODY);
+    if flat {
+        ui.label(egui::RichText::new(title).font(font).strong().color(theme::TEXT));
+        ui.add_space(theme::space::XS);
+        body(ui);
+        ui.add_space(theme::space::M);
+        return;
+    }
+    let key = ui.id().with(("fold", id));
+    let mut is_open = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(open);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::height::ROW), Sense::click());
+    if resp.clicked() {
+        is_open = !is_open;
+        ui.data_mut(|d| d.insert_temp(key, is_open));
+    }
+    let hot = resp.hovered();
+    let p = ui.painter();
+    if hot {
+        p.rect_filled(rect, theme::radius::BUTTON, theme::HOVER);
+    }
+    let col = if hot { Color32::WHITE } else { theme::TEXT };
+    let c = egui::pos2(rect.left() + 8.0, rect.center().y);
+    let pts = if is_open { vec![c + egui::vec2(-4.0, -2.0), c + egui::vec2(4.0, -2.0), c + egui::vec2(0.0, 3.0)] } else { vec![c + egui::vec2(-2.0, -4.0), c + egui::vec2(3.0, 0.0), c + egui::vec2(-2.0, 4.0)] };
+    p.add(egui::Shape::convex_polygon(pts, theme::TEXT_DIM, Stroke::NONE));
+    text_left(p, rect, rect.left() + 20.0, title, egui::FontId::new(theme::size::BODY, egui::FontFamily::Proportional), col);
+    if is_open {
+        ui.add_space(theme::space::XS);
+        body(ui);
+        ui.add_space(theme::space::S);
+    }
+}
+
+/// A bar floating over the work, its top middle at `top`, in `tone` (the
+/// colour of what it is about: a warning amber while a block is open).
+pub fn overlay_bar<R>(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug, top: egui::Pos2, tone: Color32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    egui::Area::new(egui::Id::unique(("ttukttak-overlay-bar", id)))
+        .order(egui::Order::Foreground)
+        .fixed_pos(top)
+        .pivot(egui::Align2::CENTER_TOP)
+        .show(ctx, |ui| {
+            egui::Frame::new()
+                .fill(theme::PANEL_DARK.lerp_to_gamma(tone, 0.12).gamma_multiply(0.95))
+                .stroke(Stroke::new(1.0, tone))
+                .corner_radius(theme::radius::CARD as u8)
+                .inner_margin(egui::Margin::symmetric(theme::space::PANEL as i8, theme::space::S as i8 + 1))
+                .show(ui, |ui| ui.horizontal(|ui| add(ui)).inner)
+                .inner
+        })
+        .inner
+}
+
 /// The frame of the menu bar at the very top.
 pub fn menu_bar_frame() -> egui::Frame {
     egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(theme::space::M as i8, theme::space::XS as i8))

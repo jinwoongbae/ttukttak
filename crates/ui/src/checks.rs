@@ -186,10 +186,13 @@ fn shared_widgets_centre_their_words() {
         let mut v = 1080.0;
         ui.add(crate::widgets::number(&mut v).unit(" px"));
         crate::controls::progress(ui, 0.4, None);
+        let mut on = true;
+        crate::controls::toggle_chip(ui, &mut on, "객체 스냅", "");
+        crate::controls::icon_text_button(ui, crate::icons::Common::PopOut, "떼어내기 1080p", "");
     });
     let boxes = rects(&shapes, |r| r.fill != Color32::TRANSPARENT);
     let all = texts(&shapes);
-    assert_eq!(all.len(), 13, "every widget drew its words: {all:?}");
+    assert_eq!(all.len(), 15, "every widget drew its words: {all:?}");
     for (t, top, bottom) in all {
         if t == "파일" {
             continue; // a menu title has no frame until hovered

@@ -14,9 +14,9 @@ impl App {
                 let c = self.cursor.unwrap_or(DVec3::ZERO);
                 status::mono(ui, format!("{:>12}  {:>12}  {:>10}", fmt4(c.x), fmt4(c.y), fmt4(c.z)));
                 status::divider(ui);
-                chip(ui, &mut self.grid, "그리드", "F7");
-                chip(ui, &mut self.ortho, "직교", "F8");
-                chip(ui, &mut self.osnap, "객체 스냅", "F3");
+                ttukttak_ui::controls::toggle_chip(ui, &mut self.grid, "그리드", "그리드 켜기/끄기 (F7)");
+                ttukttak_ui::controls::toggle_chip(ui, &mut self.ortho, "직교", "직교 켜기/끄기 (F8)");
+                ttukttak_ui::controls::toggle_chip(ui, &mut self.osnap, "객체 스냅", "객체 스냅 켜기/끄기 (F3)");
                 status::divider(ui);
                 let l = &self.s.doc.layers[self.s.doc.current_layer];
                 swatch(ui, l.color);

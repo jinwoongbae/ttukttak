@@ -19,5 +19,6 @@ disallowed-methods = [
     { path = "egui::containers::menu::MenuButton::new", reason = "use ttukttak_ui::widgets::menu" },
     { path = "egui::DragValue::new", reason = "use ttukttak_ui::widgets::number" },
     { path = "egui::ProgressBar::new", reason = "use ttukttak_ui::controls::progress" },
+    { path = "egui::containers::collapsing_header::CollapsingHeader::new", reason = "use ttukttak_ui::controls::fold" },
     { path = "egui::containers::popup::Popup::from_toggle_button_response", reason = "use ttukttak_ui::widgets::drop_down" },
 ]

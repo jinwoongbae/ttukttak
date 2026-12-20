@@ -2,39 +2,22 @@
 //! buttons come from `ttukttak_ui::controls`; here are side-panel sections
 //! and rows, joined choice buttons, tabs, colour wells and labelled buttons.
 
-use eframe::egui::{self, Color32, Rect, Sense};
+use eframe::egui;
 
 pub use ttukttak_ui::controls::{group, panel_tabs as tabs, segmented, setting_row, small_icon, tool_button};
 
-use super::icons::{self, Icon};
-use super::theme;
+use super::icons::Icon;
 
 /// A small button with an icon before its words.
 pub fn icon_label_button(ui: &mut egui::Ui, icon: Icon, label: &str, tip: &str) -> egui::Response {
-    let font = egui::FontId::proportional(12.5);
-    let galley = ui.painter().layout_no_wrap(label.to_owned(), font, theme::TEXT);
-    let size = egui::vec2(6.0 + 16.0 + 4.0 + galley.size().x + 8.0, 22.0);
-    let (rect, resp) = ui.allocate_exact_size(size, Sense::click());
-    let p = ui.painter();
-    p.rect_filled(rect, 4.0, if resp.hovered() { theme::HOVER } else { theme::SURFACE });
-    let col = if resp.hovered() { Color32::WHITE } else { theme::TEXT };
-    let ir = Rect::from_center_size(egui::pos2(rect.left() + 6.0 + 8.0, rect.center().y), egui::vec2(16.0, 16.0));
-    icons::paint(p, ir, icon, col, theme::ACCENT);
-    p.galley(egui::pos2(ir.right() + 4.0, rect.center().y - galley.size().y / 2.0), galley, col);
-    resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(tip)
+    ttukttak_ui::controls::icon_text_button(ui, icon, label, tip)
 }
 
 /// A fold-away part of a side panel; on a page of its own (see `set_flat`)
 /// a plain heading over its body, always open.
 pub fn section(ui: &mut egui::Ui, title: &str, open: bool, body: impl FnOnce(&mut egui::Ui)) {
-    if ui.data(|d| d.get_temp::<bool>(flat_id())).unwrap_or(false) {
-        ui.label(egui::RichText::new(title).strong().color(theme::TEXT));
-        ui.add_space(2.0);
-        body(ui);
-        ui.add_space(6.0);
-    } else {
-        egui::CollapsingHeader::new(egui::RichText::new(title).strong()).default_open(open).show(ui, body);
-    }
+    let flat = ui.data(|d| d.get_temp::<bool>(flat_id())).unwrap_or(false);
+    ttukttak_ui::controls::fold(ui, title, title, open, flat, body);
 }
 
 fn flat_id() -> egui::Id {

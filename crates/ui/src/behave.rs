@@ -371,3 +371,40 @@ fn a_drop_down_list_opens_and_shuts_on_outside_clicks() {
     s.click(egui::pos2(700.0, 500.0), &mut st, f);
     assert!(st.list.is_none(), "a click outside shuts it");
 }
+
+#[derive(Default)]
+struct Parts {
+    on: bool,
+    chip: Rect,
+    head: Rect,
+    body_shown: bool,
+}
+
+/// A toggle chip flips on each press; a fold opens and shuts on its title.
+#[test]
+fn a_chip_flips_and_a_fold_opens_and_shuts() {
+    let mut s = Sim::new();
+    let mut st = Parts::default();
+    let f: fn(&mut egui::Ui, &mut Parts) = |ui, st| {
+        st.chip = crate::controls::toggle_chip(ui, &mut st.on, "그리드", "켜기/끄기").rect.into();
+        let top = ui.cursor().top();
+        st.body_shown = false;
+        let mut shown = false;
+        crate::controls::fold(ui, "f", "색 보정", false, false, |ui| {
+            shown = true;
+            ui.label("안");
+        });
+        st.body_shown = shown;
+        st.head = R::from_min_size(egui::pos2(0.0, top), egui::vec2(200.0, theme::height::ROW)).into();
+    };
+    s.frame(&mut st, f);
+    s.click(st.chip.center(), &mut st, f);
+    assert!(st.on, "on after one press");
+    s.click(st.chip.center(), &mut st, f);
+    assert!(!st.on, "off after another");
+    assert!(!st.body_shown, "a fold starts shut when asked");
+    s.click(st.head.center(), &mut st, f);
+    assert!(st.body_shown, "open after a press on its title");
+    s.click(st.head.center(), &mut st, f);
+    assert!(!st.body_shown, "shut again");
+}
