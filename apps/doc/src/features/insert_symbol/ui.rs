@@ -38,7 +38,7 @@ pub fn symbol_panel(ui: &mut egui::Ui, tab: &mut usize, recent: &mut Vec<String>
                         p.rect_filled(r.shrink(1.0), 4.0, theme::HOVER);
                         p.rect_stroke(r.shrink(1.0), 4.0, Stroke::new(1.0, theme::ACCENT), egui::StrokeKind::Inside);
                     }
-                    p.text(r.center(), egui::Align2::CENTER_CENTER, t, egui::FontId::proportional(16.0), if resp.hovered() { Color32::WHITE } else { theme::TEXT });
+                    ttukttak_ui::controls::text_centered(p, r, t, egui::FontId::proportional(16.0), if resp.hovered() { Color32::WHITE } else { theme::TEXT });
                     let code = t.chars().next().map(|c| format!("U+{:04X}", c as u32)).unwrap_or_default();
                     if resp.on_hover_text(code).clicked() {
                         out = Some(t.clone());

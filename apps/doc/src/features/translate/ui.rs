@@ -117,7 +117,7 @@ impl Translate {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(20.0, 20.0), Sense::hover());
                 ui.painter().circle_filled(r.center(), 10.0, theme::ACCENT_DIM);
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, n, egui::FontId::proportional(12.0), Color32::WHITE);
+                ttukttak_ui::controls::text_centered(ui.painter(), r, n, egui::FontId::proportional(12.0), Color32::WHITE);
                 ui.label(egui::RichText::new(title).size(14.0).strong().color(theme::TEXT));
             });
             ui.add_space(6.0);
@@ -167,12 +167,10 @@ impl Translate {
                 let on = self.service == sv;
                 let (r, resp) = ttukttak_ui::controls::card(ui, egui::vec2(w, 58.0), on);
                 let p = ui.painter();
-                p.text(r.left_top() + egui::vec2(14.0, 11.0), egui::Align2::LEFT_TOP, name, egui::FontId::proportional(15.0), theme::TEXT);
-                p.text(r.left_top() + egui::vec2(14.0, 34.0), egui::Align2::LEFT_TOP, blurb, egui::FontId::proportional(12.0), theme::TEXT_DIM);
+                let mid = ttukttak_ui::controls::title_and_hint(p, r, r.left() + 14.0, (name, 15.0, theme::TEXT), (blurb, 12.0, theme::TEXT_DIM));
                 // The tag, a pill at the top right.
                 let free = tag.contains("무료");
                 let w = ttukttak_ui::controls::badge_size(p, tag).x;
-                let mid = ttukttak_ui::controls::letters_middle(p, &egui::FontId::proportional(15.0), r.top() + 11.0);
                 ttukttak_ui::controls::badge(p, egui::pos2(r.right() - 12.0 - w, mid), tag, if on { theme::PANEL_DARK } else if free { theme::ACCENT_DIM } else { theme::HOVER_STRONG }, if free || on { Color32::WHITE } else { theme::TEXT });
                 if on {
                     let c = egui::pos2(r.right() - 16.0, r.bottom() - 16.0);

@@ -618,7 +618,7 @@ impl Timeline {
             cp.rect_stroke(Rect::from_min_max(pos2(x0, r.top()), pos2(x1, r.bottom())), 0.0, Stroke::new(1.5, theme::HIGHLIGHT), StrokeKind::Inside);
         } else if self.making == Some(c.id) {
             cp.rect_stroke(r, rad, Stroke::new(2.0, theme::HIGHLIGHT), StrokeKind::Outside);
-            cp.text(r.center(), Align2::CENTER_CENTER, "여기서 끌어 움직임 구간 정하기", FontId::proportional(12.0), Color32::WHITE);
+            ttukttak_ui::controls::text_centered(&cp, r, "여기서 끌어 움직임 구간 정하기", FontId::proportional(12.0), Color32::WHITE);
         }
 
         // The transition into this clip.
@@ -628,7 +628,7 @@ impl Timeline {
             tp.rect_filled(tr, 3.0, Color32::from_black_alpha(170));
             tp.rect_stroke(tr, 3.0, Stroke::new(1.0, Color32::WHITE), StrokeKind::Inside);
             let name = c.transition.map(|t| t.kind.label()).unwrap_or("");
-            tp.with_clip_rect(tr).text(tr.center(), Align2::CENTER_CENTER, name, FontId::proportional(10.5), Color32::WHITE);
+            ttukttak_ui::controls::text_centered(&tp.with_clip_rect(tr), tr, name, FontId::proportional(10.5), Color32::WHITE);
         }
 
         let stroke = if sel { Stroke::new(2.0, theme::ACCENT) } else { Stroke::new(1.0, base.gamma_multiply(1.3)) };
@@ -692,7 +692,7 @@ impl Timeline {
                 });
             }
             let col = if t.kind == TrackKind::Video { Color32::from_rgb(110, 150, 220) } else { Color32::from_rgb(100, 200, 150) };
-            hp.text(hr.left_center() + vec2(32.0, 0.0), Align2::LEFT_CENTER, &t.name, theme::title_font(14.0), col);
+            ttukttak_ui::controls::text_left(&hp, hr, hr.left() + 32.0, &t.name, theme::title_font(14.0), col);
             // The tick box, for removing several tracks at once.
             let cb = Rect::from_center_size(pos2(hr.left() + 16.0, hr.center().y), vec2(20.0, 20.0));
             if hr.top() >= self.area.top() - 1.0 {

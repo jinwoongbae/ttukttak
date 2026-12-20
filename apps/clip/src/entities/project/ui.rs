@@ -61,7 +61,7 @@ pub fn ease_picker(ui: &mut egui::Ui, e: &mut Ease) {
                 .collect();
             let col = if on { Color32::WHITE } else { theme::TEXT };
             ui.painter().add(egui::Shape::line(pts, Stroke::new(1.5, col)));
-            ui.painter().text(pos2(icon.right() + 7.0, rect.center().y), egui::Align2::LEFT_CENTER, x.label(), egui::FontId::proportional(12.5), col);
+            ttukttak_ui::controls::text_left(ui.painter(), rect, icon.right() + 7.0, x.label(), egui::FontId::proportional(12.5), col);
             let tip = match x {
                 Ease::Linear => "같은 빠르기로 움직입니다",
                 Ease::Smooth => "천천히 출발해 천천히 멈춥니다",

@@ -65,7 +65,7 @@ impl App {
                     LogKind::Error => theme::DANGER,
                 };
                 let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), ROW), Sense::hover());
-                ui.painter().with_clip_rect(r).text(r.left_center() + vec2(14.0, 0.0), Align2::LEFT_CENTER, line, font.clone(), c);
+                ttukttak_ui::controls::text_left(&ui.painter().with_clip_rect(r), r, r.left() + 14.0, line, font.clone(), c);
             }
         });
         ui.add_space(2.0);

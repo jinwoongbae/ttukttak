@@ -31,12 +31,20 @@ pub fn text_left(p: &egui::Painter, rect: Rect, left: f32, text: &str, font: egu
     p.galley(snap(p, egui::pos2(left, rect.center().y - (top + bottom) / 2.0)), g, color);
 }
 
+/// Words with their right at `right` and their ink's middle on `rect`'s.
+pub fn text_right(p: &egui::Painter, rect: Rect, right: f32, text: &str, font: egui::FontId, color: Color32) {
+    let g = p.layout_no_wrap(text.to_string(), font, color);
+    let (top, bottom) = ink_span(&g);
+    p.galley(snap(p, egui::pos2(right - g.size().x, rect.center().y - (top + bottom) / 2.0)), g, color);
+}
+
 /// One line of a [`title_and_hint`]: its words, size and colour.
 pub type Line<'a> = (&'a str, f32, Color32);
 
 /// A card's two lines: a title over a quieter hint, left at `left`, the
 /// pair (by their ink, `space::S` apart) in the middle of `rect`'s height.
-pub fn title_and_hint(p: &egui::Painter, rect: Rect, left: f32, title: Line, hint: Line) {
+/// Gives back the middle of the title's letters (for a badge beside it).
+pub fn title_and_hint(p: &egui::Painter, rect: Rect, left: f32, title: Line, hint: Line) -> f32 {
     let lay = |(t, size, col): Line| p.layout_no_wrap(t.to_string(), egui::FontId::proportional(size), col);
     let (gt, gh) = (lay(title), lay(hint));
     let ((tt, tb), (ht, hb)) = (ink_span(&gt), ink_span(&gh));
@@ -45,6 +53,7 @@ pub fn title_and_hint(p: &egui::Painter, rect: Rect, left: f32, title: Line, hin
     let top = rect.center().y - total / 2.0;
     p.galley(snap(p, egui::pos2(left, top - tt)), gt, title.2);
     p.galley(snap(p, egui::pos2(left, top + (tb - tt) + gap - ht)), gh, hint.2);
+    top + (tb - tt) / 2.0
 }
 
 /// Letters whose tails hang below the line; their tails are left out when

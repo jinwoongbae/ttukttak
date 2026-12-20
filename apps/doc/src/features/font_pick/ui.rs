@@ -143,7 +143,7 @@ impl FontPicker {
             let ink = if current || resp.hovered() { Color32::WHITE } else { theme::TEXT };
             p.image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(w / size.x, 1.0)), ink);
         } else {
-            p.text(pos2(x0, rect.center().y), egui::Align2::LEFT_CENTER, name, egui::FontId::proportional(13.0), theme::TEXT);
+            ttukttak_ui::controls::text_left(&p, rect, x0, name, egui::FontId::proportional(13.0), theme::TEXT);
         }
         (resp.clicked() && !star_resp.clicked(), star_resp.clicked())
     }
@@ -155,7 +155,7 @@ impl FontPicker {
         let v = ui.style().interact(&resp);
         ui.painter().rect(rect, 4.0, v.weak_bg_fill, v.bg_stroke, egui::StrokeKind::Inside);
         let text_rect = rect.shrink2(vec2(8.0, 0.0));
-        ui.painter().with_clip_rect(text_rect.with_max_x(rect.right() - 20.0)).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, current, egui::FontId::proportional(13.5), theme::TEXT);
+        ttukttak_ui::controls::text_left(&ui.painter().with_clip_rect(text_rect.with_max_x(rect.right() - 20.0)), text_rect, text_rect.left(), current, egui::FontId::proportional(13.5), theme::TEXT);
         let c = pos2(rect.right() - 11.0, rect.center().y);
         ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)], theme::TEXT_DIM, Stroke::NONE));
         let resp = resp.on_hover_text("글꼴");
@@ -279,8 +279,8 @@ impl FontPicker {
                     ui.painter().rect_filled(r, 6.0, theme::HOVER);
                 }
                 let col = if on { Color32::WHITE } else { theme::TEXT };
-                ui.painter().text(r.left_center() + vec2(10.0, 0.0), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(13.5), col);
-                ui.painter().text(r.right_center() - vec2(10.0, 0.0), egui::Align2::RIGHT_CENTER, n.to_string(), egui::FontId::proportional(12.0), if on { col } else { theme::TEXT_DIM });
+                ttukttak_ui::controls::text_left(ui.painter(), r, r.left() + 10.0, label, egui::FontId::proportional(13.5), col);
+                ttukttak_ui::controls::text_right(ui.painter(), r, r.right() - 10.0, &n.to_string(), egui::FontId::proportional(12.0), if on { col } else { theme::TEXT_DIM });
                 if resp.clicked() {
                     self.cat = c;
                 }

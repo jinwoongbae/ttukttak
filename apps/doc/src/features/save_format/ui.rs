@@ -63,11 +63,11 @@ pub fn ask_format(ctx: &egui::Context, name: &str, format: Option<Format>) -> Op
                 p.rect_filled(badge, 9.0, col);
                 ttukttak_ui::controls::text_centered(p, badge, letter, egui::FontId::proportional(22.0), Color32::WHITE);
                 use ttukttak_ui::controls::title_and_hint;
-                title_and_hint(p, badge, badge.right() + 12.0, (title, 16.0, Color32::WHITE), (ext, 13.0, theme::TEXT_DIM));
+                let title_mid = title_and_hint(p, badge, badge.right() + 12.0, (title, 16.0, Color32::WHITE), (ext, 13.0, theme::TEXT_DIM));
                 let below = Rect::from_x_y_ranges(r.x_range(), badge.bottom()..=r.bottom());
                 title_and_hint(p, below, r.left() + 16.0, ("여는 프로그램", 11.0, theme::TEXT_DIM), (note, 12.0, theme::TEXT));
                 if chosen {
-                    p.text(egui::pos2(r.right() - 14.0, r.top() + 14.0), egui::Align2::RIGHT_TOP, tag, egui::FontId::proportional(10.5), theme::ACCENT);
+                    ttukttak_ui::controls::text_right(p, Rect::from_center_size(egui::pos2(r.center().x, title_mid), egui::Vec2::ZERO), r.right() - 14.0, tag, egui::FontId::proportional(10.5), theme::ACCENT);
                 }
                 if resp.clicked() {
                     pick = Some(fmt);

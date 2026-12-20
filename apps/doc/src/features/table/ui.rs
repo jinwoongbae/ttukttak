@@ -120,7 +120,7 @@ fn edit_buttons(ui: &mut egui::Ui, ed: &mut Editor, width: f32) -> bool {
         } else {
             theme::TEXT
         };
-        p.text(egui::pos2(r.left() + 8.0, r.center().y), egui::Align2::LEFT_CENTER, label, egui::FontId::proportional(12.5), col);
+        ttukttak_ui::controls::text_left(p, r, r.left() + 8.0, label, egui::FontId::proportional(12.5), col);
         if inside && resp.clicked() {
             f(ed);
             changed = true;

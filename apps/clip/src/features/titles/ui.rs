@@ -30,7 +30,7 @@ pub fn list(ui: &mut egui::Ui, w: f32, h: f32) -> Option<Pick> {
             let br = egui::Rect::from_center_size(rect.center(), vec2(rect.width() * 0.7, 26.0));
             ui.painter().rect_filled(br, 4.0, Color32::from_rgba_unmultiplied(b[0], b[1], b[2], b[3]));
         }
-        ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, name, font, col);
+        ttukttak_ui::controls::text_centered(ui.painter(), rect, name, font, col);
         if r.clicked() {
             pick = Some(Pick::Title(st));
         }

@@ -11,7 +11,6 @@ use crate::features::project_settings;
 use crate::shared::ui::controls::icon_label_button;
 use crate::shared::ui::icons::Icon;
 use crate::widgets::inspector::{self, Page};
-use ttukttak_ui::widgets::button;
 
 /// A clip's settings in a window of their own.
 pub(super) struct ClipWindow {
@@ -117,7 +116,7 @@ impl App {
                     let page = self.insp_page;
                     self.windows.push(ClipWindow { id, page });
                 }
-                if ui.add(button("✕ 선택 해제").small()).on_hover_text("클립 고르기를 풉니다 (Esc, 또는 타임라인·미리보기의 빈 곳 클릭)\n풀면 여기에 프로젝트 설정이 나옵니다").clicked() {
+                if ttukttak_ui::controls::icon_text_button(ui, ttukttak_ui::icons::Common::Close, "선택 해제", "클립 고르기를 풉니다 (Esc, 또는 타임라인·미리보기의 빈 곳 클릭)\n풀면 여기에 프로젝트 설정이 나옵니다").clicked() {
                     self.selected.clear();
                 }
             });

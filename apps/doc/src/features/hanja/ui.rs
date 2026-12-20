@@ -210,7 +210,7 @@ fn row(ui: &mut egui::Ui, n: usize, c: &str, gloss: String, idx: usize, sel: &mu
         p.rect_filled(r, 6.0, theme::ACCENT_DIM);
     }
     let fg = if idx == *sel { Color32::WHITE } else { theme::TEXT };
-    p.text(r.left_center() + Vec2::new(12.0, 0.0), egui::Align2::CENTER_CENTER, (n + 1).to_string(), egui::FontId::proportional(12.0), if idx == *sel { fg } else { theme::TEXT_DIM });
+    ttukttak_ui::controls::text_centered(p, Rect::from_center_size(r.left_center() + Vec2::new(12.0, 0.0), Vec2::new(16.0, r.height())), &(n + 1).to_string(), egui::FontId::proportional(12.0), if idx == *sel { fg } else { theme::TEXT_DIM });
     let big = p.text(r.left_center() + Vec2::new(28.0, 0.0), egui::Align2::LEFT_CENTER, c, egui::FontId::proportional(22.0), fg);
     let room = r.right() - big.right() - 12.0;
     let font = egui::FontId::proportional(13.0);

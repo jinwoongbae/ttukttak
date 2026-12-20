@@ -22,6 +22,8 @@ pub enum Common {
     PopOut,
     /// Back into the panel.
     DockIn,
+    /// Let go / shut (✕).
+    Close,
 }
 
 /// Anything a button can show: a program's own icon set, or `Common`.
@@ -121,6 +123,10 @@ pub fn paint(p: &Painter, r: Rect, icon: Common, color: Color32, accent: Color32
             rect(3.0, 5.0, 21.0, 19.0, 1.0, st);
             p.rect_filled(Rect::from_min_max(at(14.0, 5.0), at(21.0, 19.0)), 0.0, accent.gamma_multiply(0.55));
             line(at(14.0, 5.0), at(14.0, 19.0), acc);
+        }
+        Common::Close => {
+            line(at(7.0, 7.0), at(17.0, 17.0), st);
+            line(at(17.0, 7.0), at(7.0, 17.0), st);
         }
     }
 }
