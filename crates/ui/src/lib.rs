@@ -13,6 +13,7 @@ pub mod color;
 pub mod controls;
 pub mod dialog;
 pub mod icons;
+pub mod status;
 pub mod tabs;
 pub mod text;
 pub mod theme;

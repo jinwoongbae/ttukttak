@@ -407,18 +407,22 @@ impl eframe::App for App {
         egui::Panel::top("toolbar").frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER)).inner_margin(egui::Margin::symmetric(4, 4))).show(ui, |ui| self.toolbar(ui));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
         egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(&self.status).small());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let busy = self.library.busy.len() + self.importer.pending;
+            use ttukttak_ui::status;
+            let busy = self.library.busy.len() + self.importer.pending;
+            let clips: usize = self.project.tracks.iter().map(|t| t.clips.len()).sum();
+            status::bar(
+                ui,
+                |ui| {
+                    status::text(ui, self.status.clone());
+                },
+                |ui| {
+                    status::dim(ui, format!("클립 {clips}개 · 트랙 {}개", self.project.tracks.len()));
                     if busy > 0 {
+                        status::dim(ui, format!("파일 {busy}개 읽는 중"));
                         ui.spinner();
-                        ui.label(RichText::new(format!("파일 {busy}개 읽는 중")).small());
                     }
-                    let clips: usize = self.project.tracks.iter().map(|t| t.clips.len()).sum();
-                    ui.label(RichText::new(format!("클립 {clips}개 · 트랙 {}개", self.project.tracks.len())).small().color(theme::TEXT_DIM));
-                });
-            });
+                },
+            );
         });
         let mut tl_out = None;
         egui::Panel::bottom("timeline").resizable(true).default_size(330.0).size_range(160.0..=900.0).frame(egui::Frame::new().fill(theme::PANEL).stroke(Stroke::new(1.0, theme::BORDER))).show(ui, |ui| {
