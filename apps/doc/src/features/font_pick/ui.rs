@@ -113,6 +113,14 @@ impl FontPicker {
                     px.extend_from_slice(&[a, a, a, a]);
                 }
             }
+            // Cut to the rows the letters' ink covers (a row to spare each
+            // way), so the picture's middle is the words' middle, as every
+            // label is centred.
+            let inked = |y: usize| px[y * pw * 4..(y + 1) * pw * 4].chunks_exact(4).any(|c| c[3] > 40);
+            let top = (0..ph).find(|&y| inked(y)).unwrap_or(0).saturating_sub(1);
+            let bottom = ((0..ph).rev().find(|&y| inked(y)).unwrap_or(ph - 1) + 2).min(ph);
+            let px = px[top * pw * 4..bottom * pw * 4].to_vec();
+            let ph = bottom - top;
             let img = egui::ColorImage::from_rgba_premultiplied([pw, ph], &px);
             let tex = ctx.load_texture(format!("font:{font}:{text}:{size}"), img, egui::TextureOptions::LINEAR);
             Some((tex, vec2(pw as f32, ph as f32) / ppp))
