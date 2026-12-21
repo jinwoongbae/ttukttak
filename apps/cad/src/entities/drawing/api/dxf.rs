@@ -788,6 +788,12 @@ impl<'a> Cursor<'a> {
     fn n(&mut self, code: i32) -> i64 {
         self.take(code).map(Pair::i).unwrap_or(0)
     }
+    /// A count read from the file, no more than the pairs left: each item
+    /// takes at least one, and a damaged count (1e12) would otherwise
+    /// reserve memory it cannot have or loop on nothing for hours.
+    fn count(&mut self, code: i32) -> usize {
+        (self.n(code).max(0) as usize).min(self.pairs.len().saturating_sub(self.i))
+    }
 }
 
 /// Points of a circle/ellipse arc in OCS 2D, in drawing order.
@@ -814,7 +820,7 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
     let pairs = &e.pairs;
     let start = pairs.iter().position(|p| p.code == 91)?;
     let mut c = Cursor { pairs, i: start + 1 };
-    let paths = pairs[start].i().max(0) as usize;
+    let paths = (pairs[start].i().max(0) as usize).min(pairs.len() - start);
     let mut loops: Vec<Vec<DVec3>> = Vec::new();
     for _ in 0..paths {
         let flags = c.n(92);
@@ -823,7 +829,7 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
             // Polyline path.
             let has_bulge = c.n(72) != 0;
             let _closed = c.n(73);
-            let count = c.n(93).max(0) as usize;
+            let count = c.count(93);
             let mut verts: Vec<(DVec2, f64)> = Vec::new();
             for _ in 0..count {
                 let x = c.f(10);
@@ -841,7 +847,7 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
                 }
             }
         } else {
-            let edges = c.n(93).max(0) as usize;
+            let edges = c.count(93);
             for _ in 0..edges {
                 let kind = c.n(72);
                 let seg: Vec<DVec2> = match kind {
@@ -870,8 +876,8 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
                         let degree = c.n(94).max(1) as usize;
                         let _rational = c.n(73);
                         let _periodic = c.n(74);
-                        let nk = c.n(95).max(0) as usize;
-                        let nc = c.n(96).max(0) as usize;
+                        let nk = c.count(95);
+                        let nc = c.count(96);
                         let knots: Vec<f64> = (0..nk).map(|_| c.f(40)).collect();
                         let mut ctrl = Vec::new();
                         let mut weights = Vec::new();
@@ -883,7 +889,7 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
                         }
                         // Fit data may follow.
                         if c.peek().is_some_and(|p| p.code == 97) {
-                            let nf = c.n(97).max(0) as usize;
+                            let nf = c.count(97);
                             for _ in 0..nf {
                                 c.f(11);
                                 c.f(21);
@@ -941,11 +947,11 @@ fn read_hatch(e: &RawEnt) -> Option<crate::entities::drawing::model::Hatch> {
     let mut lines = Vec::new();
     if let Some(k) = pairs.iter().position(|p| p.code == 78) {
         let mut c = Cursor { pairs, i: k + 1 };
-        for _ in 0..pairs[k].i().max(0) {
+        for _ in 0..(pairs[k].i().max(0) as usize).min(pairs.len() - k) {
             let line_angle = c.f(53).to_radians();
             let base = DVec2::new(c.f(43), c.f(44));
             let offset = DVec2::new(c.f(45), c.f(46));
-            let nd = c.n(79).max(0) as usize;
+            let nd = c.count(79);
             let dashes = (0..nd).map(|_| c.f(49) / scale).collect();
             lines.push(crate::entities::drawing::model::PatLine { angle: line_angle - angle, base: unrot(base), offset: unrot(offset), dashes });
         }
@@ -1524,8 +1530,10 @@ fn draw_picture(e: &RawEnt, data: Option<&[u8]>, blocks: &Blocks, ctx: &InsertCt
 /// followed by the bytes in 310s.
 fn proxy_graphics(e: &RawEnt) -> Option<Vec<u8>> {
     let k = e.pairs.windows(2).position(|w| matches!(w[0].code, 92 | 160) && w[1].code == 310)?;
+    // At most what the 310s hold (a damaged size asked for exabytes).
+    let held: usize = e.pairs[k + 1..].iter().take_while(|p| p.code == 310).map(|p| p.value.trim().len() / 2).sum();
     let size = e.pairs[k].i().max(0) as usize;
-    let mut data = Vec::with_capacity(size);
+    let mut data = Vec::with_capacity(size.min(held));
     for p in e.pairs[k + 1..].iter().take_while(|p| p.code == 310) {
         let hex = p.value.trim();
         data.extend((0..hex.len() / 2).filter_map(|i| u8::from_str_radix(hex.get(2 * i..2 * i + 2)?, 16).ok()));
@@ -1546,8 +1554,16 @@ fn emit_insert(e: &RawEnt, attribs: &[RawEnt], blocks: &Blocks, ctx: &InsertCtx,
     let ins_ocs = e.v3(10);
     let scale = DVec3::new(e.f(41, 1.0), e.f(42, 1.0), e.f(43, 1.0));
     let rot = e.f(50, 0.0).to_radians();
-    let cols = e.i(70, 1).max(1);
-    let rows = e.i(71, 1).max(1);
+    let mut cols = e.i(70, 1).max(1);
+    let mut rows = e.i(71, 1).max(1);
+    // An array of more than this many cells (up to 32767 × 32767 by the
+    // format; usually a damaged file) would take hours and all memory:
+    // only its first cell is shown, and the report says so.
+    const MAX_CELLS: i64 = 100_000;
+    if rows.saturating_mul(cols) > MAX_CELLS {
+        *report.unsupported.entry(format!("MINSERT ({rows}×{cols} 배열이 너무 커서 첫 칸만)")).or_default() += 1;
+        (rows, cols) = (1, 1);
+    }
     let (col_sp, row_sp) = (e.f(44, 0.0), e.f(45, 0.0));
     let tags: Vec<crate::entities::drawing::model::Attrib> = attribs
         .iter()
@@ -1736,7 +1752,7 @@ fn read_mesh(e: &RawEnt) -> Vec<MeshFace> {
     while c.peek().is_some_and(|p| p.code != 92) {
         c.i += 1;
     }
-    let count = c.n(92).max(0) as usize;
+    let count = c.count(92);
     let mut verts = Vec::with_capacity(count);
     for _ in 0..count {
         verts.push(read_point(&mut c, 10));
@@ -1744,7 +1760,7 @@ fn read_mesh(e: &RawEnt) -> Vec<MeshFace> {
     while c.peek().is_some_and(|p| p.code != 93) {
         c.i += 1;
     }
-    let size = c.n(93).max(0) as usize;
+    let size = c.count(93);
     let list: Vec<i64> = (0..size).map(|_| c.n(90)).collect();
     let mut faces = Vec::new();
     let mut i = 0;
@@ -1815,7 +1831,7 @@ fn read_point(c: &mut Cursor, base: i32) -> DVec3 {
 fn emit_mline(e: &RawEnt, ctx: &InsertCtx, doc: &mut Document) {
     let n = e.normal();
     let closed = e.i(71, 0) & 2 != 0;
-    let n_elems = e.i(73, 0).max(0) as usize;
+    let n_elems = (e.i(73, 0).max(0) as usize).min(e.pairs.len());
     let start = e.pairs.iter().position(|p| p.code == 11).unwrap_or(e.pairs.len());
     let mut c = Cursor { pairs: &e.pairs[start..], i: 0 };
     let mut lines: Vec<Vec<DVec3>> = vec![Vec::new(); n_elems];
@@ -1824,12 +1840,12 @@ fn emit_mline(e: &RawEnt, ctx: &InsertCtx, doc: &mut Document) {
         let _dir = read_point(&mut c, 12);
         let miter = read_point(&mut c, 13);
         for line in lines.iter_mut() {
-            let count = c.n(74).max(0) as usize;
+            let count = c.count(74);
             let mut params = Vec::with_capacity(count);
             for _ in 0..count {
                 params.push(c.f(41));
             }
-            let fills = c.n(75).max(0) as usize;
+            let fills = c.count(75);
             for _ in 0..fills {
                 c.f(42);
             }
@@ -1998,7 +2014,7 @@ fn emit_old_polyline(e: &RawEnt, verts: &[RawEnt], ctx: &InsertCtx, doc: &mut Do
         // Polygon mesh (M x N grid) -> quads.
         let (m, n) = (e.i(71, 0).max(0) as usize, e.i(72, 0).max(0) as usize);
         let pts: Vec<DVec3> = verts.iter().map(|v| v.v3(10)).collect();
-        if m * n == pts.len() && m > 1 && n > 1 {
+        if m.checked_mul(n) == Some(pts.len()) && m > 1 && n > 1 {
             let mut faces = Vec::new();
             for a in 0..m - 1 {
                 for b in 0..n - 1 {
@@ -2387,5 +2403,31 @@ mod tests {
             assert!((num(&saved, code) - num(&gone, code)).abs() < 1e-6, "{code}: {} vs {}", num(&saved, code), num(&gone, code));
         }
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Counts in a damaged file (1e12 mesh vertices, a 9e18-byte proxy
+    /// picture, 2e9 hatch paths and multiline elements, a 30000 × 30000
+    /// array) are not trusted: the file opens at once, without aborting on
+    /// memory or looping for hours.
+    #[test]
+    fn damaged_counts_do_not_hang_or_abort() {
+        let ents: &[&[(i32, &str)]] = &[
+            &[(0, "MESH"), (8, "0"), (100, "AcDbSubDMesh"), (71, "2"), (92, "1000000000000"), (10, "0"), (20, "0"), (30, "0")],
+            &[(0, "LINE"), (8, "0"), (10, "0"), (20, "0"), (11, "1"), (21, "1"), (160, "9000000000000000000"), (310, "0011223344556677")],
+            &[(0, "HATCH"), (8, "0"), (2, "SOLID"), (70, "1"), (91, "2000000000"), (92, "2"), (72, "0"), (73, "1"), (93, "2000000000"), (10, "0"), (20, "0")],
+            &[(0, "MLINE"), (8, "0"), (71, "1"), (72, "2"), (73, "2000000000"), (11, "0"), (21, "0"), (31, "0"), (12, "1"), (22, "0"), (32, "0"), (13, "0"), (23, "1"), (33, "0"), (74, "2000000000")],
+            &[(0, "INSERT"), (8, "0"), (2, "B"), (10, "0"), (20, "0"), (70, "30000"), (71, "30000"), (44, "1"), (45, "1")],
+        ];
+        let mut txt = String::from("0\nSECTION\n2\nBLOCKS\n0\nBLOCK\n2\nB\n70\n0\n10\n0\n20\n0\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n1\n21\n1\n0\nENDBLK\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n");
+        for e in ents {
+            for (c, v) in e.iter() {
+                txt.push_str(&format!("{c}\n{v}\n"));
+            }
+        }
+        txt.push_str("0\nENDSEC\n0\nEOF\n");
+        let t = std::time::Instant::now();
+        let (_, report) = load(txt.as_bytes()).unwrap();
+        assert!(t.elapsed() < std::time::Duration::from_secs(10), "{:?}", t.elapsed());
+        assert!(report.unsupported.keys().any(|k| k.starts_with("MINSERT")), "{report:?}");
     }
 }
