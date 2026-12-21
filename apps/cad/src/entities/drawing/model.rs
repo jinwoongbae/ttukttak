@@ -935,9 +935,20 @@ impl Document {
     }
 }
 
+/// Beyond this, a coordinate is not drawn into the view's extents.
+pub const FAR: f64 = 1e15;
+
 pub fn geom_bounds(g: &Geom) -> Option<(DVec3, DVec3)> {
     let mut lo = DVec3::splat(f64::INFINITY);
     let mut hi = DVec3::splat(f64::NEG_INFINITY);
+    // Points too far out to draw (1e300, or a damaged one) do not count:
+    // the view would be stretched until nothing at all showed.
+    let mut add = |p: DVec3| {
+        if p.is_finite() && p.abs().max_element() < FAR {
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+    };
     // Endless lines do not stretch the drawing: only their base counts.
     if let Geom::XLine { base, .. } = g {
         return Some((*base, *base));
@@ -959,21 +970,14 @@ pub fn geom_bounds(g: &Geom) -> Option<(DVec3, DVec3)> {
         _ => Vec::new(),
     };
     if !extra.is_empty() || matches!(g, Geom::Text(_) | Geom::AttDef(_) | Geom::Hatch(_) | Geom::Dim(_) | Geom::Tolerance(_)) {
-        for p in extra {
-            lo = lo.min(p);
-            hi = hi.max(p);
-        }
+        extra.into_iter().for_each(&mut add);
         return lo.x.is_finite().then_some((lo, hi));
     }
     for strip in crate::entities::drawing::geom::strips(g) {
-        for p in strip {
-            lo = lo.min(p);
-            hi = hi.max(p);
-        }
+        strip.into_iter().for_each(&mut add);
     }
     if let Geom::Point(p) = g {
-        lo = lo.min(*p);
-        hi = hi.max(*p);
+        add(*p);
     }
     lo.x.is_finite().then_some((lo, hi))
 }

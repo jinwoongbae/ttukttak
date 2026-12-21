@@ -50,8 +50,11 @@ struct Pair {
 }
 
 impl Pair {
+    /// A number; "nan", "inf" and overflowing ones (1e400) are taken as
+    /// unreadable, like any other bad number: one such point made the
+    /// whole drawing vanish.
     fn f(&self) -> f64 {
-        self.value.trim().parse().unwrap_or(0.0)
+        self.value.trim().parse().ok().filter(|v: &f64| v.is_finite()).unwrap_or(0.0)
     }
     fn i(&self) -> i64 {
         self.value.trim().parse().unwrap_or(0)
@@ -104,8 +107,11 @@ pub fn load_with(bytes: &[u8], extra: Extra) -> Result<(Document, LoadReport), S
         return Err("바이너리 DXF는 아직 지원하지 않습니다. ASCII DXF로 저장해 주세요.".into());
     }
     let (text, encoding) = decode(bytes);
-    let text = unescape_unicode(text);
-    let pairs = parse_pairs(&text)?;
+    // `\U+000A` decoded before the split into lines would break them.
+    let mut pairs = parse_pairs(&text)?;
+    for p in &mut pairs {
+        p.value = unescape_unicode(std::mem::take(&mut p.value));
+    }
     let mut report = LoadReport { encoding, ..Default::default() };
     let doc = build(&pairs, &mut report, extra);
     Ok((doc, report))
@@ -113,6 +119,11 @@ pub fn load_with(bytes: &[u8], extra: Extra) -> Result<(Document, LoadReport), S
 
 /// DXF before R2007 is stored in the drawing's ANSI code page; R2007+ is UTF-8.
 fn decode(bytes: &[u8]) -> (String, &'static str) {
+    // A byte-order mark (Notepad writes one) is not part of the text.
+    if let Some((enc, bom)) = encoding_rs::Encoding::for_bom(bytes) {
+        let (s, _) = enc.decode_without_bom_handling(&bytes[bom..]);
+        return (s.into_owned(), enc.name());
+    }
     if let Ok(s) = std::str::from_utf8(bytes) {
         return (s.to_string(), "UTF-8");
     }
@@ -2429,5 +2440,23 @@ mod tests {
         let (_, report) = load(txt.as_bytes()).unwrap();
         assert!(t.elapsed() < std::time::Duration::from_secs(10), "{:?}", t.elapsed());
         assert!(report.unsupported.keys().any(|k| k.starts_with("MINSERT")), "{report:?}");
+    }
+
+    /// A byte-order mark, `\U+000A` in a text, and "inf" or 1e300
+    /// coordinates: the file opens, and the far point does not stretch
+    /// the extents over the rest of the drawing.
+    #[test]
+    fn odd_but_valid_files() {
+        let body = "0\nSECTION\n2\nENTITIES\n0\nTEXT\n8\n0\n10\n0\n20\n0\n40\n2.5\n1\nline\\U+000Abreak\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\ninf\n21\n5\n0\nPOINT\n8\n0\n10\n1e300\n20\n0\n0\nLINE\n8\n0\n10\n0\n20\n0\n11\n100\n21\n50\n0\nENDSEC\n0\nEOF\n";
+        let mut bytes = b"\xEF\xBB\xBF".to_vec();
+        bytes.extend_from_slice(body.as_bytes());
+        let (doc, report) = load(&bytes).unwrap();
+        assert_eq!(report.encoding, "UTF-8");
+        let Geom::Text(t) = &doc.entities[0].geom else { panic!() };
+        assert_eq!(t.text, "line\nbreak");
+        let Geom::Line(_, b) = &doc.entities[1].geom else { panic!() };
+        assert!(b.x.is_finite());
+        let (lo, hi) = doc.bounds().unwrap();
+        assert!(hi.x <= 100.0 + 1e-9 && lo.x >= -1.0, "{lo:?} {hi:?}");
     }
 }
