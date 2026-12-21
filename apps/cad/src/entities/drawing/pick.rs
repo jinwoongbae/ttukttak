@@ -33,8 +33,24 @@ pub struct GeomCache {
     src: Vec<Entity>,
 }
 
-/// How far on an entity is looked for when it is not where it was.
-const LOOK_AHEAD: usize = 256;
+/// How many entries with the same fingerprint are compared before an
+/// entity is taken as new (many alike: say a thousand hatches).
+const LOOK_AHEAD: usize = 64;
+
+/// A cheap stand-in for an entity, to find where it was: its kind, layer,
+/// linetype scale and first grip point. Equal entities have equal ones;
+/// a match is still checked in full.
+fn fingerprint(e: &Entity) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::mem::discriminant(&e.geom).hash(&mut h);
+    e.layer.hash(&mut h);
+    e.ltscale.to_bits().hash(&mut h);
+    if let Some(p) = geom::grips(&e.geom).first() {
+        p.to_array().map(f64::to_bits).hash(&mut h);
+    }
+    h.finish()
+}
 
 /// What the whole drawing's lines are made with besides the entities.
 #[derive(Clone, PartialEq)]
@@ -251,15 +267,21 @@ impl GeomCache {
         }
         let mut c = GeomCache { key: self.key.take(), src: ents.to_vec(), ..Default::default() };
         let old = std::mem::take(&mut self.src);
-        // Walk both lists; an entity not where it was is looked for a little
-        // way on (others before it erased), and made new when not found.
-        let mut j = 0;
+        // Old entries by fingerprint, in order. Each entity takes the first
+        // unused equal one: found however many before it were erased (a
+        // window of the next 256 lost its place after a bigger gap, and
+        // then redid everything after it, slower than starting over).
+        let mut by_fp: std::collections::HashMap<u64, std::collections::VecDeque<usize>> = std::collections::HashMap::new();
+        for (k, o) in old.iter().enumerate() {
+            by_fp.entry(fingerprint(o)).or_default().push_back(k);
+        }
         for e in ents {
-            match old.get(j..(j + LOOK_AHEAD).min(old.len())).and_then(|w| w.iter().position(|o| o == e)) {
-                Some(k) => {
-                    c.take(self, j + k);
-                    j += k + 1;
-                }
+            let found = by_fp.get_mut(&fingerprint(e)).and_then(|q| {
+                let at = q.iter().take(LOOK_AHEAD).position(|&k| old[k] == *e)?;
+                q.remove(at)
+            });
+            match found {
+                Some(k) => c.take(self, k),
                 None => c.add(doc, e),
             }
         }
