@@ -104,7 +104,8 @@ pub fn from_markdown(text: &str, base: Option<&Path>, style: &Style) -> Document
         if t.starts_with('>') {
             let mut q = Vec::new();
             while i < lines.len() && lines[i].trim_start().starts_with('>') {
-                let body = lines[i].trim_start()[1..].trim();
+                // `>> 글` and `> > 글` (quotes in quotes) are quotes too.
+                let body = lines[i].trim_start().trim_start_matches(|c: char| c == '>' || c.is_whitespace()).trim_end();
                 if body.is_empty() {
                     if !q.is_empty() {
                         b.text_para(&std::mem::take(&mut q), Kind::Quote);
@@ -142,7 +143,8 @@ pub fn from_markdown(text: &str, base: Option<&Path>, style: &Style) -> Document
             i += 1;
             continue;
         }
-        para.push(line.trim_start().to_string());
+        // Trailing spaces kept: two of them break the line (text_para).
+        para.push(raw.trim_start().to_string());
         i += 1;
     }
     if !para.is_empty() {
@@ -263,6 +265,13 @@ fn inline(s: &str, base: Look) -> Vec<(String, Look)> {
         if toggle("**", look.bold) || toggle("__", look.bold) {
             push(&mut out, &mut cur, look);
             look.bold = !look.bold;
+            i += 2;
+            continue;
+        }
+        // A `**` never closed is just two stars (taken one by one, they
+        // made an empty 기울임 and vanished).
+        if rest.starts_with("**") {
+            cur.push_str("**");
             i += 2;
             continue;
         }
@@ -522,13 +531,24 @@ mod tests {
 
     #[test]
     fn headings_paragraphs_and_lists() {
-        let d = from_markdown_default("# 제목\n\n첫 줄\n이어지는 줄\n\n- 하나\n- 둘\n  - 안쪽\n1. 첫째\n\n> 인용\n", None);
-        assert_eq!(texts(&d), ["제목", "첫 줄 이어지는 줄", "• 하나", "• 둘", "• 안쪽", "1. 첫째", "인용"]);
+        let d = from_markdown_default("# 제목\n\n첫 줄\n이어지는 줄\n\n- 하나\n- 둘\n  - 안쪽\n1. 첫째\n\n> 인용\n>> 안쪽 인용\n", None);
+        assert_eq!(texts(&d), ["제목", "첫 줄 이어지는 줄", "• 하나", "• 둘", "• 안쪽", "1. 첫째", "인용 안쪽 인용"]);
         let Block::Para(h) = &d.sections[0].blocks[0] else { panic!() };
         let cs = &d.char_styles[h.runs[0].cs];
         assert!(cs.bold && cs.size == 20.0);
         let Block::Para(inner) = &d.sections[0].blocks[4] else { panic!() };
         assert_eq!(d.para_styles[inner.ps].left, LIST_HANG * 2.0);
+    }
+
+    /// Two spaces or a `\` at a line's end break the line there; other
+    /// lines join with a space.
+    #[test]
+    fn line_breaks_in_a_paragraph() {
+        let d = from_markdown_default("하나\n둘  \n셋\\\n넷 \n다섯\n", None);
+        let Block::Para(p) = &d.sections[0].blocks[0] else { panic!() };
+        let breaks = p.runs.iter().filter(|r| matches!(r.kind, RunKind::LineBreak)).count();
+        assert_eq!(breaks, 2, "{:?}", p.runs);
+        assert_eq!(p.plain_text().replace('\n', "/"), "하나 둘/셋/넷 다섯");
     }
 
     #[test]
@@ -540,6 +560,10 @@ mod tests {
         assert!(find("취소").strike);
         assert!(find("코드").code);
         assert!(!find("링크").bold);
+        // An unclosed `**` stays as it is.
+        let u = inline("끝 **안 닫힘", Look::default());
+        assert_eq!(u.iter().map(|(s, _)| s.as_str()).collect::<String>(), "끝 **안 닫힘");
+        assert!(u.iter().all(|(_, l)| !l.bold && !l.italic));
         // A lone star is just a star.
         assert!(v.iter().map(|(s, _)| s.as_str()).collect::<String>().ends_with("2*3"));
     }

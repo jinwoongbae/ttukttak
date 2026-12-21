@@ -31,6 +31,21 @@ pub const USAGE: &str = "뚝딱문서 (TtukttakDoc) — 무료 문서 편집기 
 ";
 
 /// The first arguments that mean the command line, not the window.
+
+/// Printing that does not panic when the reader stops early
+/// (`ttukttak-doc --text 문서 | head`): the rest is just not wanted.
+macro_rules! out {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = write!(std::io::stdout(), $($t)*);
+    }};
+}
+macro_rules! outln {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout(), $($t)*);
+    }};
+}
 pub const COMMANDS: [&str; 11] = ["--help", "-h", "/?", "--markdown", "--commands", "--info", "--text", "--convert", "--replace", "--shot", "--fonts"];
 
 /// The words that are not options, and the options.
@@ -67,20 +82,20 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
     let rest = rest.as_slice();
     Some(match cmd {
         "--help" | "-h" | "/?" => {
-            print!("{USAGE}");
+            out!("{USAGE}");
             Ok(())
         }
         "--markdown" | "--commands" => {
-            println!("Markdown으로 문서 쓰기 (ttukttak-doc --convert 글.md 결과.hwpx|docx|pdf [--font 글꼴] [--size 크기])\n\n{}", markdown::GUIDE);
+            outln!("Markdown으로 문서 쓰기 (ttukttak-doc --convert 글.md 결과.hwpx|docx|pdf [--font 글꼴] [--size 크기])\n\n{}", markdown::GUIDE);
             Ok(())
         }
         "--info" => info_cmd(rest),
         "--text" => match rest.first() {
-            Some(f) => open_any(Path::new(f), &Opts::default()).map(|d| print!("{}", d.plain_text())),
+            Some(f) => open_any(Path::new(f), &Opts::default()).map(|d| out!("{}", d.plain_text())),
             None => Err("사용법: --text <문서>".into()),
         },
         "--convert" => match rest {
-            [from, to, ..] => convert(Path::new(from), Path::new(to), &opts).map(|m| println!("{m}")),
+            [from, to, ..] => convert(Path::new(from), Path::new(to), &opts).map(|m| outln!("{m}")),
             _ => Err("사용법: --convert <원본> <결과>".into()),
         },
         "--replace" => replace_cmd(rest, &opts),
@@ -88,7 +103,7 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
             let q = rest.first().map(|q| q.to_lowercase());
             for f in FontDb::system().families() {
                 if q.as_ref().is_none_or(|q| f.to_lowercase().contains(q.as_str())) {
-                    println!("{f}");
+                    outln!("{f}");
                 }
             }
             Ok(())
@@ -96,7 +111,7 @@ pub fn run(args: &[String]) -> Option<Result<(), String>> {
         "--shot" => match rest {
             [from, to, more @ ..] => {
                 let page = more.first().and_then(|p| p.parse().ok()).unwrap_or(1);
-                shot(Path::new(from), Path::new(to), page).map(|m| println!("{m}"))
+                shot(Path::new(from), Path::new(to), page).map(|m| outln!("{m}"))
             }
             _ => Err("사용법: --shot <문서> <그림.png> [쪽]".into()),
         },
@@ -131,12 +146,12 @@ fn replace_cmd(args: &[String], o: &Opts) -> Result<(), String> {
             return Err("빈 글자는 찾을 수 없습니다".into());
         }
         let n = ed.replace_all(&pair[0], &pair[1]);
-        println!("'{}' → '{}': {n}곳", pair[0], pair[1]);
+        outln!("'{}' → '{}': {n}곳", pair[0], pair[1]);
         if n == 0 {
             missed += 1;
         }
     }
-    println!("{}", save_any(&ed.doc, Path::new(to))?);
+    outln!("{}", save_any(&ed.doc, Path::new(to))?);
     if missed > 0 {
         return Err(format!("못 찾은 글자 {missed}개"));
     }
@@ -147,7 +162,7 @@ fn info_cmd(args: &[String]) -> Result<(), String> {
     let f = args.first().ok_or("사용법: --info <문서> [--all]")?;
     let doc = open_any(Path::new(f), &Opts::default())?;
     let limit = if args.iter().any(|a| a == "--all") { usize::MAX } else { 200 };
-    println!("{}", serde_json::to_string_pretty(&describe::info(&doc, Path::new(f), limit)).unwrap_or_default());
+    outln!("{}", serde_json::to_string_pretty(&describe::info(&doc, Path::new(f), limit)).unwrap_or_default());
     Ok(())
 }
 
