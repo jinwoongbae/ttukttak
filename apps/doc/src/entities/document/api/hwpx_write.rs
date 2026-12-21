@@ -212,10 +212,10 @@ fn header(doc: &Document, sections: usize) -> String {
         );
         let _ = write!(h, r#"<hh:lineSpacing type="{lt}" value="{lv}" unit="HWPUNIT"/>"#);
         // A box around the paragraph: its border fill (ids from 1), the gap
-        // to the text, and joined with neighbours that have the same one.
+        // to the text, and whether it joins neighbours with the same one.
         let bf = p.border.map(|b| b + 1).unwrap_or(plain);
         let [gl, gr, gt, gb] = p.border_gap.map(u);
-        let _ = write!(h, r#"<hh:border borderFillIDRef="{bf}" offsetLeft="{gl}" offsetRight="{gr}" offsetTop="{gt}" offsetBottom="{gb}" connect="{}" ignoreMargin="0"/></hh:paraPr>"#, p.border.is_some() as u8);
+        let _ = write!(h, r#"<hh:border borderFillIDRef="{bf}" offsetLeft="{gl}" offsetRight="{gr}" offsetTop="{gt}" offsetBottom="{gb}" connect="{}" ignoreMargin="0"/></hh:paraPr>"#, (p.border.is_some() && p.border_link) as u8);
     }
     h.push_str("</hh:paraProperties>");
     h.push_str(r#"<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>"#);

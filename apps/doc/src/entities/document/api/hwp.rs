@@ -373,6 +373,8 @@ impl Ctx<'_> {
                         s.border = (u16_at(d, 32) as usize).checked_sub(1).filter(|&i| self.doc.border_fills.get(i).is_some_and(|b| !b.is_blank()));
                         if s.border.is_some() {
                             s.border_gap = [34, 36, 38, 40].map(|o| hwpunit(i16_at(d, o) as f32));
+                            // Bit 28: 문단 테두리 연결.
+                            s.border_link = p1 & (1 << 28) != 0;
                         }
                     }
                     self.doc.para_styles.push(s);
@@ -972,6 +974,57 @@ mod tests {
             let d = read(&b).unwrap();
             assert!(d.sections[0].blocks.iter().any(|b| matches!(b, Block::Table(t) if t.cells.len() == 1)));
         }
+    }
+
+    /// A paragraph box (문단 테두리/배경) in a real file: a sample with one
+    /// paragraph shape changed to use border fill 1 (given lines; every
+    /// shape points at fill 2), with gaps, and 문단 테두리 연결 on or off.
+    #[test]
+    fn reads_a_paragraph_box() {
+        let Some(b) = sample("hwplib/sample_hwp/basic/머리글꼬리글.hwp") else { return };
+        for link in [false, true] {
+            let read_all = |cf: &mut cfb::CompoundFile<Cursor<Vec<u8>>>, p: &str| {
+                let mut v = Vec::new();
+                std::io::Read::read_to_end(&mut cf.open_stream(p).unwrap(), &mut v).unwrap();
+                v
+            };
+            let mut cf = cfb::CompoundFile::open(Cursor::new(b.clone())).unwrap();
+            // Stored uncompressed, so the records can be changed in place.
+            assert_eq!(u32_at(&read_all(&mut cf, "/FileHeader"), 36) & 1, 0);
+            let mut info = read_all(&mut cf, "/DocInfo");
+            let spans: Vec<(u16, usize, usize)> = {
+                let base = info.as_ptr() as usize;
+                records(&info).iter().map(|r| (r.tag, r.data.as_ptr() as usize - base, r.data.len())).collect()
+            };
+            let at = |tag: u16, n: usize| spans.iter().filter(|s| s.0 == tag).nth(n).map(|s| s.1).unwrap();
+            let bf = at(BORDER_FILL, 0);
+            for k in 0..4 {
+                info[bf + 2 + k * 6] = 1; // solid
+                info[bf + 3 + k * 6] = 4; // 0.25 mm
+                info[bf + 4 + k * 6..bf + 8 + k * 6].copy_from_slice(&0x0000_B8F5u32.to_le_bytes());
+            }
+            let ps = at(PARA_SHAPE, 3);
+            info[ps + 32..ps + 34].copy_from_slice(&1u16.to_le_bytes());
+            for k in 0..4 {
+                info[ps + 34 + k * 2..ps + 36 + k * 2].copy_from_slice(&283i16.to_le_bytes());
+            }
+            let p1 = u32_at(&info, ps) & !(1 << 28) | (link as u32) << 28;
+            info[ps..ps + 4].copy_from_slice(&p1.to_le_bytes());
+            std::io::Write::write_all(&mut cf.create_stream("/DocInfo").unwrap(), &info).unwrap();
+            let bytes = cf.into_inner().into_inner();
+
+            let d = read(&bytes).unwrap();
+            let boxed: Vec<&ParaStyle> = d.para_styles.iter().filter(|s| s.border.is_some()).collect();
+            assert_eq!(boxed.len(), 1, "only the changed shape has a box");
+            let s = boxed[0];
+            let b = &d.border_fills[s.border.unwrap()];
+            assert_eq!((b.left.kind, b.left.color, b.fill), (LineKind::Solid, Color(0xF5, 0xB8, 0x00), None));
+            assert!(s.border_gap.iter().all(|g| (g - 2.83).abs() < 0.01), "{:?}", s.border_gap);
+            assert_eq!(s.border_link, link);
+        }
+        // The untouched sample has none: its paragraphs point at a fill
+        // with no colour (FFFFFFFF), which is not a box.
+        assert!(read(&b).unwrap().para_styles.iter().all(|s| s.border.is_none()));
     }
 
     /// Damaged records read as something or nothing, never a panic.

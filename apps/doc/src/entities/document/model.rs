@@ -128,11 +128,13 @@ pub struct ParaStyle {
     /// Tab stop interval.
     pub tab: f32,
     /// A box or background around the paragraph (문단 테두리/배경): an index
-    /// into `Document::border_fills`. Paragraphs next to each other with
-    /// the same one share a box, as Word and Hangul draw them.
+    /// into `Document::border_fills`.
     pub border: Option<usize>,
     /// Space between the box and the text: left, right, top, bottom.
     pub border_gap: [f32; 4],
+    /// 문단 테두리 연결: paragraphs next to each other with the same box
+    /// share it (Word always does; Hangul when this is on).
+    pub border_link: bool,
 }
 
 impl Default for ParaStyle {
@@ -151,6 +153,7 @@ impl Default for ParaStyle {
             tab: 40.0,
             border: None,
             border_gap: [0.0; 4],
+            border_link: false,
         }
     }
 }

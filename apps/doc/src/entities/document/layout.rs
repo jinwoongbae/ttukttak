@@ -388,7 +388,7 @@ impl<'a> Layouter<'a> {
         // Paragraphs next to each other with the same box share it.
         let doc = self.doc;
         let boxed = |i: usize| match blocks.get(i) {
-            Some(Block::Para(p)) => doc.para_styles.get(p.ps).and_then(|s| s.border.map(|b| (b, s.border_gap))),
+            Some(Block::Para(p)) => doc.para_styles.get(p.ps).and_then(|s| s.border.filter(|_| s.border_link).map(|b| (b, s.border_gap))),
             _ => None,
         };
         for (i, b) in blocks.iter().enumerate() {
@@ -1141,7 +1141,7 @@ mod tests {
         }
         let mut d = doc_with("하나");
         let bf = intern(&mut d.border_fills, BorderFill { top: Border::solid(1.0), fill: Some(Color(250, 240, 200)), ..Default::default() });
-        let ps = intern(&mut d.para_styles, ParaStyle { border: Some(bf), border_gap: [4.0; 4], after: 6.0, ..Default::default() });
+        let ps = intern(&mut d.para_styles, ParaStyle { border: Some(bf), border_gap: [4.0; 4], border_link: true, after: 6.0, ..Default::default() });
         for p in &mut d.sections[0].blocks {
             if let Block::Para(p) = p {
                 p.ps = ps;

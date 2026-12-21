@@ -250,6 +250,7 @@ impl Ctx<'_> {
                 s.border = b.attr("borderFillIDRef").and_then(|i| self.bf.get(i).copied()).filter(|&i| !self.doc.border_fills[i].is_blank());
                 if s.border.is_some() {
                     s.border_gap = ["offsetLeft", "offsetRight", "offsetTop", "offsetBottom"].map(|n| b.attr_f(n).map(hwpunit).unwrap_or(0.0));
+                    s.border_link = b.attr("connect") == Some("1");
                 }
             }
             self.doc.para_styles.push(s);

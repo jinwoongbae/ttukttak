@@ -387,6 +387,7 @@ fn paragraph_box_is_read_and_kept() {
         assert!((b.left.width - 3.0).abs() < 0.3, "{how}: {}", b.left.width);
         assert!(!b.top.visible() && !b.right.visible() && !b.bottom.visible(), "{how}");
         assert!(close(ps[0].border_gap[0], 8.0), "{how}: {:?}", ps[0].border_gap);
+        assert!(ps[0].border_link, "{how}: Word joins boxes");
         assert_eq!(ps[1].border, None, "{how}");
     };
     let r = read(&bytes).unwrap();

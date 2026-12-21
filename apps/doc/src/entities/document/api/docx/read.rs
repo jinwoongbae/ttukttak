@@ -792,6 +792,8 @@ impl Ctx {
             tab: self.tab,
             border,
             border_gap,
+            // Word joins paragraphs with the same borders.
+            border_link: true,
         }
     }
 
