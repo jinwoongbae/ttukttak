@@ -554,6 +554,9 @@ pub fn in_rect(doc: &Document, cache: &GeomCache, proj: &Projector, a: DVec2, b:
             Geom::Point(p) => vec![proj.to_screen(*p)],
             Geom::Text(_) | Geom::Hatch(_) | Geom::Tolerance(_) => cache.regions[i].iter().flatten().map(|p| proj.to_screen(*p)).collect(),
             Geom::Solid(sol) => sol.mesh.pos.iter().map(|p| proj.to_screen(*p)).collect(),
+            // A block's texts and fills are regions, not strips: a block of
+            // text alone could not be window-selected.
+            Geom::Insert(_) => cache.strips[i].iter().chain(&cache.regions[i]).flatten().map(|p| proj.to_screen(*p)).collect(),
             _ => cache.strips[i].iter().flatten().map(|p| proj.to_screen(*p)).collect(),
         };
         if pts.is_empty() {
@@ -901,5 +904,26 @@ mod tests {
                 assert_eq!(pick(&doc, &cache, &proj, s, 6.0), every.map(|b| b.1), "{projection:?} at {s}");
             }
         }
+    }
+
+    /// A block of text alone has an extent, and a window around it
+    /// selects it.
+    #[test]
+    fn a_block_of_text_alone_is_found() {
+        use crate::entities::drawing::model::{Block, Insert};
+        let st = TextStyle::default();
+        let text = Entity::new(0, EntColor::ByBlock, Geom::Text(Box::new(Text::new("표제란".to_string(), DVec3::ZERO, 5.0, &st))));
+        let block = std::sync::Arc::new(Block::new("TITLE", DVec3::ZERO, vec![text]));
+        let mut doc = Document::default();
+        doc.entities.push(Entity::new(0, EntColor::ByLayer, Geom::Line(DVec3::ZERO, DVec3::splat(10.0))));
+        doc.entities.push(Entity::new(0, EntColor::ByLayer, Geom::Insert(Box::new(Insert::new(block, DVec3::new(500.0, 300.0, 0.0))))));
+        let (_, hi) = doc.bounds().unwrap();
+        assert!(hi.x > 500.0 && hi.y > 300.0, "{hi:?}");
+        let cache = GeomCache::build(&doc);
+        let mut cam = Camera { target: DVec3::new(300.0, 200.0, 0.0), view_height: 600.0, ..Camera::default() };
+        cam.set_view(StdView::Top);
+        let proj = Projector::new(cam.view_proj(1.5, 2000.0), DVec2::ZERO, DVec2::new(900.0, 600.0));
+        let all = in_rect(&doc, &cache, &proj, DVec2::ZERO, DVec2::new(900.0, 600.0), false);
+        assert!(all.contains(&1), "{all:?}");
     }
 }

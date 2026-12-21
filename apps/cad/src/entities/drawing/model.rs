@@ -953,6 +953,17 @@ pub fn geom_bounds(g: &Geom) -> Option<(DVec3, DVec3)> {
     if let Geom::XLine { base, .. } = g {
         return Some((*base, *base));
     }
+    // A placed block: what its entities cover (texts and fills too, which
+    // have no strips: a title block of text alone had no extent at all).
+    if let Geom::Insert(ins) = g {
+        let mut out: Option<(DVec3, DVec3)> = None;
+        for l in crate::entities::drawing::block::leaves(ins) {
+            if let Some((a, b)) = geom_bounds(&l.geom) {
+                out = Some(out.map_or((a, b), |(lo, hi)| (lo.min(a), hi.max(b))));
+            }
+        }
+        return out;
+    }
     // Empty text has no size, as in AutoCAD: a stray one far from the
     // drawing must not stretch "zoom extents" over empty space.
     if let Geom::Text(t) = g
