@@ -236,6 +236,7 @@ struct Kept {
     ps: ParaStyle,
     styles: Vec<CharStyle>,
     width: f32,
+    join: (bool, bool),
     chunks: Vec<Chunk>,
     pass: u64,
 }
@@ -384,10 +385,20 @@ impl<'a> Layouter<'a> {
 
     fn blocks(&mut self, blocks: &[Block], prefix: &mut Vec<usize>, width: f32) -> Vec<Chunk> {
         let mut out = Vec::new();
+        // Paragraphs next to each other with the same box share it.
+        let doc = self.doc;
+        let boxed = |i: usize| match blocks.get(i) {
+            Some(Block::Para(p)) => doc.para_styles.get(p.ps).and_then(|s| s.border.map(|b| (b, s.border_gap))),
+            _ => None,
+        };
         for (i, b) in blocks.iter().enumerate() {
             prefix.push(i);
             match b {
-                Block::Para(p) => out.extend(self.para(p, prefix, width)),
+                Block::Para(p) => {
+                    let me = boxed(i);
+                    let join = (me.is_some() && i > 0 && boxed(i - 1) == me, me.is_some() && boxed(i + 1) == me);
+                    out.extend(self.para(p, prefix, width, join));
+                }
                 Block::Table(t) => out.extend(self.table(t, prefix, width)),
             }
             prefix.pop();
@@ -488,31 +499,28 @@ impl<'a> Layouter<'a> {
                 RunKind::Text(t) => atoms.extend(self.shape_text(t, &style, r.cs)),
                 RunKind::Tab => atoms.push(plain(AtomKind::Tab, 0.0)),
                 RunKind::LineBreak => atoms.push(plain(AtomKind::Break, 0.0)),
-                RunKind::Picture(pic) => {
-                    atoms.push(Atom { kind: AtomKind::Picture(pic.clone()), cs: r.cs, w: pic.width, ascent: pic.height, descent: 0.0, size: pic.height })
-                }
-                RunKind::Object { label, width, height } => atoms.push(Atom {
-                    kind: AtomKind::Object(label.clone(), *width, *height),
-                    cs: r.cs,
-                    w: *width,
-                    ascent: *height,
-                    descent: 0.0,
-                    size: *height,
-                }),
+                // Pictures and objects keep the letter metrics: the line's
+                // spacing is about the letters, and the line only grows by
+                // how much the object stands above the baseline (see
+                // line_metrics). Taking the picture's height as the letter
+                // size made a 160% line leave 60% of the picture blank below.
+                RunKind::Picture(pic) => atoms.push(plain(AtomKind::Picture(pic.clone()), pic.width)),
+                RunKind::Object { label, width, height } => atoms.push(plain(AtomKind::Object(label.clone(), *width, *height), *width)),
             }
         }
         atoms
     }
 
-    fn para(&mut self, p: &Para, path: &[usize], width: f32) -> Vec<Chunk> {
-        let Some(cache) = self.cache.as_deref_mut() else { return self.lay_para(p, path, width) };
+    /// `join`: the paragraph shares its box with the one above, below.
+    fn para(&mut self, p: &Para, path: &[usize], width: f32, join: (bool, bool)) -> Vec<Chunk> {
+        let Some(cache) = self.cache.as_deref_mut() else { return self.lay_para(p, path, width, join) };
         let doc = self.doc;
         let ps = doc.para_styles.get(p.ps).cloned().unwrap_or_default();
         let style = |cs: usize| doc.char_styles.get(cs).cloned().unwrap_or_default();
         let key = para_key(p, width);
         let pass = cache.pass;
         if let Some(k) = cache.paras.get_mut(&key).and_then(|v| {
-            v.iter_mut().find(|k| k.width == width && k.para == *p && k.ps == ps && k.styles.len() == p.runs.len() + 1 && k.styles.iter().zip(std::iter::once(0).chain(p.runs.iter().map(|r| r.cs))).all(|(s, cs)| *s == style(cs)))
+            v.iter_mut().find(|k| k.width == width && k.join == join && k.para == *p && k.ps == ps && k.styles.len() == p.runs.len() + 1 && k.styles.iter().zip(std::iter::once(0).chain(p.runs.iter().map(|r| r.cs))).all(|(s, cs)| *s == style(cs)))
         }) {
             k.pass = pass;
             let mut chunks = k.chunks.clone();
@@ -523,17 +531,23 @@ impl<'a> Layouter<'a> {
             }
             return chunks;
         }
-        let chunks = self.lay_para(p, path, width);
+        let chunks = self.lay_para(p, path, width, join);
         // Style 0 too: an empty paragraph takes its height from it.
         let styles = std::iter::once(0).chain(p.runs.iter().map(|r| r.cs)).map(style).collect();
         if let Some(cache) = self.cache.as_deref_mut() {
-            cache.paras.entry(key).or_default().push(Kept { para: p.clone(), ps, styles, width, chunks: chunks.clone(), pass });
+            cache.paras.entry(key).or_default().push(Kept { para: p.clone(), ps, styles, width, join, chunks: chunks.clone(), pass });
         }
         chunks
     }
 
-    fn lay_para(&mut self, p: &Para, path: &[usize], width: f32) -> Vec<Chunk> {
+    fn lay_para(&mut self, p: &Para, path: &[usize], width: f32, join: (bool, bool)) -> Vec<Chunk> {
         let ps = self.doc.para_styles.get(p.ps).cloned().unwrap_or_default();
+        let boxed = ps.border.and_then(|i| self.doc.border_fills.get(i)).filter(|b| !b.is_blank()).cloned();
+        // Room for the box's top and bottom lines and their gaps.
+        let (pad_top, pad_bottom) = match &boxed {
+            Some(b) => (if join.0 { 0.0 } else { ps.border_gap[2] + line_w(&b.top) }, if join.1 { 0.0 } else { ps.border_gap[3] + line_w(&b.bottom) }),
+            None => (0.0, 0.0),
+        };
         let mut atoms = self.atoms(p);
         let empty_style = p.runs.first().map(|r| r.cs).unwrap_or(0);
         let text: String = atoms
@@ -554,8 +568,21 @@ impl<'a> Layouter<'a> {
         for (li, &(a, b)) in lines.iter().enumerate() {
             let first = li == 0;
             let last = li + 1 == n_lines;
-            let (asc, desc, size) = self.line_metrics(&atoms, a, b, empty_style);
-            let (h, base) = line_height(&ps.line, size, asc, desc);
+            let (asc, desc, size, obj) = self.line_metrics(&atoms, a, b, empty_style);
+            let (mut h, mut base) = line_height(&ps.line, size, asc, desc);
+            if obj > base {
+                // A picture taller than the letters: it sits on the baseline,
+                // and the space below the baseline stays a text line's.
+                h += obj - base;
+                base = obj;
+            }
+            if first {
+                h += pad_top;
+                base += pad_top;
+            }
+            if last {
+                h += pad_bottom;
+            }
             let lead = ps.left + if first { ps.indent.max(0.0) } else { (-ps.indent).max(0.0) };
             let avail = width - ps.left - ps.right - if first { ps.indent.max(0.0) } else { (-ps.indent).max(0.0) };
             let (vis_end, x0, gap_space, gap_char) = alignment(&atoms, a, b, &ps.align, avail, last);
@@ -577,20 +604,50 @@ impl<'a> Layouter<'a> {
                 left: 0.0,
                 right: width,
             });
+            if let Some(b) = &boxed {
+                // Its piece of the box, under the text: a line's height
+                // (with the space between paragraphs when the box goes on).
+                let top = if first && join.0 { -ps.before } else { 0.0 };
+                let bottom = if last && join.1 { h + ps.after } else { h };
+                let (x1, x2) = (ps.left - ps.border_gap[0] - line_w(&b.left) / 2.0, width - ps.right + ps.border_gap[1] + line_w(&b.right) / 2.0);
+                let mut under = Vec::new();
+                if let Some(color) = b.fill {
+                    under.push(Item::Rect { x: x1, y: top, w: x2 - x1, h: bottom - top, color });
+                }
+                let mut edge = |side: &Border, (ax, ay): (f32, f32), (bx, by): (f32, f32)| {
+                    if side.kind != LineKind::None {
+                        under.push(Item::Line { x1: ax, y1: ay, x2: bx, y2: by, width: side.width, color: side.color, kind: side.kind });
+                    }
+                };
+                edge(&b.left, (x1, top), (x1, bottom));
+                edge(&b.right, (x2, top), (x2, bottom));
+                if first && !join.0 {
+                    edge(&b.top, (x1, top + line_w(&b.top) / 2.0), (x2, top + line_w(&b.top) / 2.0));
+                }
+                if last && !join.1 {
+                    edge(&b.bottom, (x1, bottom - line_w(&b.bottom) / 2.0), (x2, bottom - line_w(&b.bottom) / 2.0));
+                }
+                chunk.items.splice(0..0, under);
+            }
             chunks.push(chunk);
         }
         chunks
     }
 
-    /// A line's tallest ascent, descent and letter size; an empty line takes
-    /// the style at that point.
-    fn line_metrics(&mut self, atoms: &[Atom], a: usize, b: usize, empty_style: usize) -> (f32, f32, f32) {
+    /// A line's tallest ascent, descent and letter size, and its tallest
+    /// picture or object; an empty line takes the style at that point.
+    fn line_metrics(&mut self, atoms: &[Atom], a: usize, b: usize, empty_style: usize) -> (f32, f32, f32, f32) {
         let slice = &atoms[a..b];
-        let (mut asc, mut desc, mut size) = (0f32, 0f32, 0f32);
+        let (mut asc, mut desc, mut size, mut obj) = (0f32, 0f32, 0f32, 0f32);
         for at in slice {
             asc = asc.max(at.ascent);
             desc = desc.max(at.descent);
             size = size.max(at.size);
+            match &at.kind {
+                AtomKind::Picture(p) => obj = obj.max(p.height),
+                AtomKind::Object(_, _, h) => obj = obj.max(*h),
+                _ => {}
+            }
         }
         if slice.is_empty() || slice.iter().all(|a| matches!(a.kind, AtomKind::Break)) {
             // Empty line: the metrics of the style at that point.
@@ -602,7 +659,7 @@ impl<'a> Layouter<'a> {
             desc = desc.max(f.descent * style.size);
             size = size.max(style.size);
         }
-        (asc, desc, size)
+        (asc, desc, size, obj)
     }
 
     /// The things drawn on one line (glyph runs, highlights, pictures,
@@ -887,6 +944,11 @@ fn break_lines(atoms: &mut [Atom], can_break: &[bool], ps: &ParaStyle, width: f3
     lines
 }
 
+/// How much room a box line takes; none when it is not drawn.
+fn line_w(b: &Border) -> f32 {
+    if b.kind == LineKind::None { 0.0 } else { b.width }
+}
+
 /// A line's height and baseline, by the paragraph's line spacing.
 fn line_height(line: &LineSpacing, size: f32, asc: f32, desc: f32) -> (f32, f32) {
     match *line {
@@ -1048,5 +1110,54 @@ mod tests {
         let (p, off) = l.hit(0, first.xs[3] + 0.1, first.y + 2.0).unwrap();
         assert_eq!(p, first.path);
         assert_eq!(off, 3);
+    }
+
+    /// A picture on its own line in a 160% paragraph: the line is the
+    /// picture and a text line's space below it, not 160% of the picture.
+    #[test]
+    fn a_picture_line_is_not_spaced_by_its_height() {
+        let mut fonts = FontDb::system();
+        if fonts.get("맑은 고딕", false, false).is_none() {
+            return;
+        }
+        let mut d = Document::blank();
+        d.images.push(Image { bytes: Vec::new(), ext: "png".into() });
+        if let Block::Para(p) = &mut d.sections[0].blocks[0] {
+            p.runs.push(Run { kind: RunKind::Picture(Picture { image: 0, width: 300.0, height: 200.0 }), cs: 0 });
+        }
+        let l = Layouter::run(&d, &mut fonts);
+        let h = l.lines[0].h;
+        assert!(h >= 200.0 && h < 215.0, "{h}");
+        assert!((l.lines[0].baseline - l.lines[0].y - 200.0).abs() < 0.01, "{:?}", (l.lines[0].y, l.lines[0].baseline));
+    }
+
+    /// Paragraphs with the same box share one: a background under both
+    /// and the space between them, a top line only above the first.
+    #[test]
+    fn neighbours_with_the_same_box_share_it() {
+        let mut fonts = FontDb::system();
+        if fonts.get("맑은 고딕", false, false).is_none() {
+            return;
+        }
+        let mut d = doc_with("하나");
+        let bf = intern(&mut d.border_fills, BorderFill { top: Border::solid(1.0), fill: Some(Color(250, 240, 200)), ..Default::default() });
+        let ps = intern(&mut d.para_styles, ParaStyle { border: Some(bf), border_gap: [4.0; 4], after: 6.0, ..Default::default() });
+        for p in &mut d.sections[0].blocks {
+            if let Block::Para(p) = p {
+                p.ps = ps;
+            }
+        }
+        let mut second = Para::new(ps);
+        second.insert_text(0, "둘", 0);
+        d.sections[0].blocks.push(Block::Para(second));
+        let l = Layouter::run(&d, &mut fonts);
+        let items = &l.pages[0].items;
+        let rects: Vec<(f32, f32)> = items.iter().filter_map(|i| if let Item::Rect { y, h, .. } = i { Some((*y, *y + *h)) } else { None }).collect();
+        let tops = items.iter().filter(|i| matches!(i, Item::Line { y1, y2, .. } if y1 == y2)).count();
+        assert_eq!(rects.len(), 2, "{rects:?}");
+        assert!((rects[0].1 - rects[1].0).abs() < 0.01, "a gap between the two: {rects:?}");
+        assert_eq!(tops, 1);
+        // The first line is pushed down by the top line and its gap.
+        assert!(l.lines[0].baseline - l.lines[0].y > l.lines[1].baseline - l.lines[1].y + 4.0);
     }
 }

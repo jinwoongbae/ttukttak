@@ -356,3 +356,42 @@ fn embedded_fonts_are_obfuscated_and_listed() {
     // The file still reads.
     assert_eq!(read(&bytes).unwrap().plain_text(), doc.plain_text());
 }
+
+/// A paragraph's box (Word's pBdr and shd, Hangul's 문단 테두리/배경) is
+/// read from docx and kept through docx and hwpx.
+#[test]
+fn paragraph_box_is_read_and_kept() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pBdr><w:left w:val="single" w:sz="24" w:space="8" w:color="F5B800"/></w:pBdr><w:shd w:val="clear" w:fill="FFF6D6"/></w:pPr><w:r><w:t>강조</w:t></w:r></w:p><w:p><w:r><w:t>보통</w:t></w:r></w:p></w:body></w:document>"#;
+    let mut d = Document::blank();
+    d.format = Some(Format::Docx);
+    // Through our own writer's package, with the body swapped for the one above.
+    let bytes = write(&d).unwrap();
+    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).unwrap();
+        let name = f.name().unwrap().to_string();
+        let mut data = Vec::new();
+        std::io::Read::read_to_end(&mut f, &mut data).unwrap();
+        out.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut out, if name == "word/document.xml" { xml.as_bytes() } else { &data }).unwrap();
+    }
+    let bytes = out.finish().unwrap().into_inner();
+
+    let check = |d: &Document, how: &str| {
+        let ps = paras(&d.sections[0].blocks).iter().map(|p| d.para_styles[p.ps].clone()).collect::<Vec<_>>();
+        let b = &d.border_fills[ps[0].border.unwrap_or_else(|| panic!("{how}: no box"))];
+        assert_eq!(b.fill, Some(Color(0xFF, 0xF6, 0xD6)), "{how}");
+        assert_eq!((b.left.kind, b.left.color), (LineKind::Solid, Color(0xF5, 0xB8, 0x00)), "{how}");
+        // Hangul has fixed line widths: 3 pt becomes 1 mm.
+        assert!((b.left.width - 3.0).abs() < 0.3, "{how}: {}", b.left.width);
+        assert!(!b.top.visible() && !b.right.visible() && !b.bottom.visible(), "{how}");
+        assert!(close(ps[0].border_gap[0], 8.0), "{how}: {:?}", ps[0].border_gap);
+        assert_eq!(ps[1].border, None, "{how}");
+    };
+    let r = read(&bytes).unwrap();
+    check(&r, "docx");
+    check(&read(&write(&r).unwrap()).unwrap(), "docx → docx");
+    let h = crate::entities::document::api::hwpx::read(&crate::entities::document::api::hwpx_write::write(&r).unwrap()).unwrap();
+    check(&h, "docx → hwpx");
+}

@@ -415,6 +415,11 @@ fn rpr(s: &CharStyle, base: &CharStyle) -> String {
 }
 
 fn border_xml(tag: &str, b: &Border) -> String {
+    border_xml_spaced(tag, b, 0.0)
+}
+
+/// A border with `space` points between it and the text (paragraph boxes).
+fn border_xml_spaced(tag: &str, b: &Border, space: f32) -> String {
     if !b.visible() {
         return format!(r#"<w:{tag} w:val="nil"/>"#);
     }
@@ -425,7 +430,7 @@ fn border_xml(tag: &str, b: &Border) -> String {
         _ => "single",
     };
     let sz = (b.width * 8.0).round().clamp(2.0, 96.0) as i64;
-    format!(r#"<w:{tag} w:val="{v}" w:sz="{sz}" w:space="0" w:color="{}"/>"#, hex(b.color))
+    format!(r#"<w:{tag} w:val="{v}" w:sz="{sz}" w:space="{}" w:color="{}"/>"#, space.round().clamp(0.0, 31.0) as i64, hex(b.color))
 }
 
 fn styles(doc: &Document) -> String {
@@ -486,6 +491,20 @@ impl W<'_> {
         }
         if ps.page_break_before {
             out.push_str("<w:pageBreakBefore/>");
+        }
+        // The paragraph's box: its lines (with the gap to the text) and background.
+        if let Some(b) = ps.border.and_then(|i| self.doc.border_fills.get(i)) {
+            let sides = [("top", &b.top, ps.border_gap[2]), ("left", &b.left, ps.border_gap[0]), ("bottom", &b.bottom, ps.border_gap[3]), ("right", &b.right, ps.border_gap[1])];
+            if sides.iter().any(|(_, s, _)| s.visible()) {
+                out.push_str("<w:pBdr>");
+                for (tag, side, gap) in sides.into_iter().filter(|(_, s, _)| s.visible()) {
+                    out.push_str(&border_xml_spaced(tag, side, gap));
+                }
+                out.push_str("</w:pBdr>");
+            }
+            if let Some(f) = b.fill {
+                let _ = write!(out, r#"<w:shd w:val="clear" w:color="auto" w:fill="{}"/>"#, hex(f));
+            }
         }
         if !ps.keep_korean_words {
             out.push_str(r#"<w:wordWrap w:val="0"/>"#);

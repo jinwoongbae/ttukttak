@@ -366,6 +366,15 @@ impl Ctx<'_> {
                         3 => LineSpacing::AtLeast(hwpunit(v)),
                         _ => LineSpacing::Percent(if v > 0.0 { v } else { 160.0 }),
                     };
+                    // The box (문단 테두리/배경): a border fill id from 1, then
+                    // the gaps left, right, top, bottom. Most paragraphs
+                    // point at a plain fill: only a visible one is a box.
+                    if d.len() >= 42 {
+                        s.border = (u16_at(d, 32) as usize).checked_sub(1).filter(|&i| self.doc.border_fills.get(i).is_some_and(|b| !b.is_blank()));
+                        if s.border.is_some() {
+                            s.border_gap = [34, 36, 38, 40].map(|o| hwpunit(i16_at(d, o) as f32));
+                        }
+                    }
                     self.doc.para_styles.push(s);
                 }
                 _ => {}

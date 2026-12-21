@@ -82,6 +82,10 @@ pub struct App {
     status: String,
     picker: FontPicker,
     scroll_to_caret: bool,
+    /// A document just shown: its pages start at the top. The scroll
+    /// offset is kept between runs (and the first tab is always uid 1), so
+    /// without this a new document opened where the last one was left.
+    scroll_top: bool,
     blink: Instant,
     goal_x: Option<f32>,
     /// The caret is shown at the end of its line rather than the start of
@@ -196,6 +200,7 @@ impl App {
             status,
             picker,
             scroll_to_caret: false,
+            scroll_top: true,
             blink: Instant::now(),
             goal_x: None,
             eol: None,

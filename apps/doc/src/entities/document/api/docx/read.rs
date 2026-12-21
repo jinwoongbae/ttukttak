@@ -85,11 +85,20 @@ struct PPr {
     ilvl: Option<usize>,
     /// No space between paragraphs of the same style (lists use this).
     contextual: Option<bool>,
+    /// `w:pBdr`: left, right, top, bottom, each with its space from the text.
+    bdr: [Option<(Border, f32)>; 4],
+    /// `w:shd`: the paragraph's background.
+    shd: Option<Option<Color>>,
 }
 
 impl PPr {
     fn merge(&mut self, o: &PPr) {
-        over!(self, o, align, left, right, first, before, after, line, page_break, keep_next, word_wrap, num_id, ilvl, contextual);
+        over!(self, o, align, left, right, first, before, after, line, page_break, keep_next, word_wrap, num_id, ilvl, contextual, shd);
+        for i in 0..4 {
+            if o.bdr[i].is_some() {
+                self.bdr[i] = o.bdr[i];
+            }
+        }
     }
 }
 
@@ -278,10 +287,11 @@ pub fn read(bytes: &[u8]) -> Result<Document, String> {
     // new text fall back on.
     let (r0, p0) = ctx.para_layers(None);
     let cs0 = ctx.char_style(&r0);
+    // Border fill 0 is the plain one (cells start from it).
+    ctx.doc.border_fills.push(BorderFill::default());
     let ps0 = ctx.para_style(&p0);
     ctx.doc.char_styles.push(cs0);
     ctx.doc.para_styles.push(ps0);
-    ctx.doc.border_fills.push(BorderFill::default());
 
     let body = root.child("body").ok_or("docx 본문(w:body)이 비어 있습니다")?;
     ctx.body(body, &doc_rels);
@@ -584,6 +594,14 @@ impl Ctx {
                         });
                     }
                 }
+                "pBdr" => {
+                    for (i, names) in [["left", "start"], ["right", "end"], ["top", "top"], ["bottom", "bottom"]].iter().enumerate() {
+                        if let Some(b) = c.child(names[0]).or_else(|| c.child(names[1])) {
+                            p.bdr[i] = Some((border(b), b.attr_f("space").unwrap_or(0.0)));
+                        }
+                    }
+                }
+                "shd" => p.shd = Some(shading(c)),
                 "pageBreakBefore" => p.page_break = Some(on(c)),
                 "keepNext" => p.keep_next = Some(on(c)),
                 "contextualSpacing" => p.contextual = Some(on(c)),
@@ -751,9 +769,13 @@ impl Ctx {
         }
     }
 
-    fn para_style(&self, p: &PPr) -> ParaStyle {
+    fn para_style(&mut self, p: &PPr) -> ParaStyle {
         let left = p.left.unwrap_or(0.0);
         let first = p.first.unwrap_or(0.0);
+        let side = |i: usize| p.bdr[i].map(|(b, _)| b).unwrap_or_default();
+        let bf = BorderFill { left: side(0), right: side(1), top: side(2), bottom: side(3), fill: p.shd.flatten() };
+        let border = (!bf.is_blank()).then(|| intern(&mut self.doc.border_fills, bf));
+        let border_gap = [0, 1, 2, 3].map(|i| p.bdr[i].filter(|(b, _)| b.kind != LineKind::None).map(|(_, sp)| sp).unwrap_or(0.0));
         ParaStyle {
             align: p.align.unwrap_or(Align::Left),
             // The model hangs from `left`; Word hangs back from it.
@@ -768,6 +790,8 @@ impl Ctx {
             // Word keeps Korean words whole unless "wordWrap" is turned off.
             keep_korean_words: p.word_wrap.unwrap_or(true),
             tab: self.tab,
+            border,
+            border_gap,
         }
     }
 

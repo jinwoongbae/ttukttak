@@ -127,6 +127,12 @@ pub struct ParaStyle {
     pub keep_korean_words: bool,
     /// Tab stop interval.
     pub tab: f32,
+    /// A box or background around the paragraph (문단 테두리/배경): an index
+    /// into `Document::border_fills`. Paragraphs next to each other with
+    /// the same one share a box, as Word and Hangul draw them.
+    pub border: Option<usize>,
+    /// Space between the box and the text: left, right, top, bottom.
+    pub border_gap: [f32; 4],
 }
 
 impl Default for ParaStyle {
@@ -143,6 +149,8 @@ impl Default for ParaStyle {
             keep_with_next: false,
             keep_korean_words: false,
             tab: 40.0,
+            border: None,
+            border_gap: [0.0; 4],
         }
     }
 }
@@ -187,6 +195,13 @@ pub struct BorderFill {
     pub top: Border,
     pub bottom: Border,
     pub fill: Option<Color>,
+}
+
+impl BorderFill {
+    /// No line and no background: nothing to draw.
+    pub fn is_blank(&self) -> bool {
+        self.fill.is_none() && [self.left, self.right, self.top, self.bottom].iter().all(|b| b.kind == LineKind::None)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

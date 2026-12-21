@@ -184,6 +184,9 @@ impl App {
             let local = p - top;
             scroll = scroll.scroll_offset(((off + local) * k - local).max(Vec2::ZERO));
         }
+        if std::mem::take(&mut self.scroll_top) {
+            scroll = scroll.scroll_offset(Vec2::ZERO);
+        }
         if self.scroll_to_caret {
             // Done below with scroll_to_rect, once page rects are known.
             scroll = scroll.animated(false);

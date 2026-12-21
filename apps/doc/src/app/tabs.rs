@@ -134,6 +134,7 @@ impl App {
         self.goal_x = None;
         self.dragging = false;
         self.scroll_to_caret = true;
+        self.scroll_top = true;
         self.want_focus = true;
         self.relayout();
     }

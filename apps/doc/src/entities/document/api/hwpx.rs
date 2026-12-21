@@ -245,6 +245,13 @@ impl Ctx<'_> {
                     _ => LineSpacing::Percent(v),
                 };
             }
+            if let Some(b) = p.child("border") {
+                // Most paragraphs point at a plain fill: only a visible one is a box.
+                s.border = b.attr("borderFillIDRef").and_then(|i| self.bf.get(i).copied()).filter(|&i| !self.doc.border_fills[i].is_blank());
+                if s.border.is_some() {
+                    s.border_gap = ["offsetLeft", "offsetRight", "offsetTop", "offsetBottom"].map(|n| b.attr_f(n).map(hwpunit).unwrap_or(0.0));
+                }
+            }
             self.doc.para_styles.push(s);
             self.ps.insert(p.attr("id").unwrap_or("").to_string(), self.doc.para_styles.len() - 1);
         }

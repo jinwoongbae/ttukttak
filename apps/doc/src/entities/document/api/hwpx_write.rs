@@ -211,7 +211,11 @@ fn header(doc: &Document, sections: usize) -> String {
             u(p.after * 2.0)
         );
         let _ = write!(h, r#"<hh:lineSpacing type="{lt}" value="{lv}" unit="HWPUNIT"/>"#);
-        let _ = write!(h, r#"<hh:border borderFillIDRef="{plain}" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/></hh:paraPr>"#);
+        // A box around the paragraph: its border fill (ids from 1), the gap
+        // to the text, and joined with neighbours that have the same one.
+        let bf = p.border.map(|b| b + 1).unwrap_or(plain);
+        let [gl, gr, gt, gb] = p.border_gap.map(u);
+        let _ = write!(h, r#"<hh:border borderFillIDRef="{bf}" offsetLeft="{gl}" offsetRight="{gr}" offsetTop="{gt}" offsetBottom="{gb}" connect="{}" ignoreMargin="0"/></hh:paraPr>"#, p.border.is_some() as u8);
     }
     h.push_str("</hh:paraProperties>");
     h.push_str(r#"<hh:styles itemCnt="1"><hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/></hh:styles>"#);
@@ -503,9 +507,20 @@ fn fitted_row_heights(doc: &Document, t: &Table) -> Vec<f32> {
     rh
 }
 
+/// A letter's width in ems, on the narrow side: Hangul, Han and full-width
+/// forms 0.9 (most Korean fonts draw Hangul a little under an em), the rest
+/// half. Arrows and dots (→ ·) are narrow: counting all of U+1100 and up as
+/// wide wrapped a one-line cell into two and left its row twice as tall.
+fn letter_em(ch: char) -> f32 {
+    match ch as u32 {
+        0x1100..=0x11FF | 0x2E80..=0x9FFF | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0xFFE0..=0xFFE6 | 0x20000..=0x3FFFF => 0.9,
+        _ => 0.5,
+    }
+}
+
 /// Height of blocks laid at `width`, reckoned from font sizes and line
-/// spacing; letters are taken as narrow (Hangul and Han a full em, others
-/// half) so that wrapping is counted low rather than high.
+/// spacing; letters are taken as narrow (see `letter_em`) so that wrapping
+/// is counted low rather than high.
 fn blocks_height(doc: &Document, blocks: &[Block], width: f32) -> f32 {
     let mut h = 0.0;
     for b in blocks {
@@ -526,7 +541,7 @@ fn blocks_height(doc: &Document, blocks: &[Block], width: f32) -> f32 {
                     match &r.kind {
                         RunKind::Text(s) => {
                             for ch in s.chars() {
-                                let em = if (ch as u32) >= 0x1100 { 1.0 } else { 0.5 };
+                                let em = letter_em(ch);
                                 x += sz * em * ratio;
                                 if x > inner {
                                     lines += 1.0;
@@ -646,6 +661,20 @@ mod tests {
         // A height already set and big enough stays as it is.
         let t2 = Table { row_heights: vec![40.0, 40.0], ..t };
         assert_eq!(fitted_row_heights(&d, &t2), vec![40.0, 40.0]);
+    }
+
+    /// A line of Hangul with arrows that fits its cell is reckoned as one
+    /// line, not two (arrows were counted a full em wide).
+    #[test]
+    fn arrows_do_not_wrap_a_cell_that_fits() {
+        let mut d = Document::blank();
+        let cs = intern(&mut d.char_styles, CharStyle { size: 10.0, ..Default::default() });
+        let ps = intern(&mut d.para_styles, ParaStyle { line: LineSpacing::Multiple(1.0), ..Default::default() });
+        let mut p = Para::new(ps);
+        p.insert_text(0, "디자이너 → 시술 → 날짜·시간 4단계 예약, 다국어", cs);
+        let cell = Cell { row: 0, col: 0, rows: 1, cols: 1, blocks: vec![Block::Para(p)], bf: 0, valign: VAlign::Center, margin: [7.0, 7.0, 0.0, 0.0] };
+        let t = Table { col_widths: vec![245.0], row_heights: vec![22.0], cells: vec![cell], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false };
+        assert_eq!(fitted_row_heights(&d, &t), vec![22.0]);
     }
 
     #[test]
