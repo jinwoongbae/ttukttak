@@ -174,7 +174,9 @@ fn mtext(o: &mut Out, w: &mut W, owner: &str, layer: &str, color: EntColor, t: &
     o.g(71, row * 3 + t.halign.min(2) as i32 + 1);
     o.g(72, 1);
     // Group 3 carries 250-character chunks, group 1 the rest.
-    let content: Vec<char> = mtext_content(&t.text).chars().collect();
+    // The formatting read with it, unless the text has been changed since.
+    let content = if !t.raw.is_empty() && crate::entities::drawing::text::strip_mtext(&t.raw) == t.text { t.raw.clone() } else { mtext_content(&t.text) };
+    let content: Vec<char> = content.chars().collect();
     let mut chunks: Vec<String> = content.chunks(250).map(|c| c.iter().collect()).collect();
     let last = chunks.pop().unwrap_or_default();
     for c in chunks {
@@ -1748,5 +1750,24 @@ mod tests {
         let (Geom::Insert(top), Geom::Insert(pair)) = (&back.entities[0].geom, &back.entities[1].geom) else { panic!() };
         let Geom::Insert(inner) = &pair.block.ents[0].geom else { panic!() };
         assert!(Arc::ptr_eq(&top.block, &inner.block));
+    }
+
+    /// An MTEXT's fonts, colours, heights and fractions survive saving;
+    /// once its words are changed it is written as the plain text shown.
+    #[test]
+    fn mtext_formatting_is_kept() {
+        let code = r"{\fArial|b1;굵게} {\H2x;\C1;빨강}\P1\S1/2;";
+        let dxf = format!("0\nSECTION\n2\nENTITIES\n0\nMTEXT\n8\n0\n10\n0\n20\n0\n40\n2.5\n1\n{code}\n0\nENDSEC\n0\nEOF\n");
+        let (mut doc, _) = crate::entities::drawing::api::dxf::load(dxf.as_bytes()).unwrap();
+        let back = encoding_rs::EUC_KR.decode(&write(&doc)).0.into_owned();
+        assert!(back.contains(code), "{back}");
+        let (again, _) = crate::entities::drawing::api::dxf::load(&write(&doc)).unwrap();
+        let (Geom::Text(a), Geom::Text(b)) = (&doc.entities[0].geom, &again.entities[0].geom) else { panic!() };
+        assert_eq!(a.text, b.text);
+        assert_eq!(b.raw, code);
+        let Geom::Text(t) = &mut doc.entities[0].geom else { panic!() };
+        t.text = "고침".into();
+        let back = encoding_rs::EUC_KR.decode(&write(&doc)).0.into_owned();
+        assert!(back.contains("고침") && !back.contains("\\C1"), "{back}");
     }
 }

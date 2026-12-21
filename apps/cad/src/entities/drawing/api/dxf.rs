@@ -997,6 +997,9 @@ fn read_mtext(e: &RawEnt, doc: &Document) -> Text {
         h = if st.height > 0.0 { st.height } else { doc.text_height };
     }
     let mut t = Text::new(crate::entities::drawing::text::strip_mtext(&raw), e.v3(10), h, &st);
+    if raw.contains(['\\', '{']) {
+        t.raw = raw;
+    }
     t.mtext = true;
     t.normal = n;
     t.wrap = e.f(41, 0.0).max(0.0);

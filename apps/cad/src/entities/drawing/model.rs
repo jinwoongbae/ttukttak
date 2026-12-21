@@ -130,6 +130,10 @@ pub struct Text {
     /// Font files of the style, copied here so layout needs no lookup.
     pub font: String,
     pub bigfont: String,
+    /// An MTEXT's content as read, with its formatting codes (fonts,
+    /// colours, heights, stacked fractions): written back as it was while
+    /// `text` is still what it shows. Empty for other texts.
+    pub raw: String,
 }
 
 impl Text {
@@ -151,6 +155,7 @@ impl Text {
             style: style.name.clone(),
             font: style.font.clone(),
             bigfont: style.bigfont.clone(),
+            raw: String::new(),
         }
     }
 }
