@@ -85,18 +85,20 @@ impl App {
         }
     }
 
-    /// Middle drag pans, right drag (or Shift+middle) orbits, the wheel zooms
-    /// at the pointer; double-clicks fit, edit a text or open a block.
+    /// Right drag (or Shift+middle) pans, middle drag orbits, the wheel
+    /// zooms at the pointer; double-clicks fit, edit a text or open a block.
+    /// (Pan was on the middle button, as in AutoCAD, and orbit on the right;
+    /// swapped as the user found it the wrong way round.)
     /// True while the view is being moved.
     fn navigate(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: Rect, aspect: f64, now: f64) -> bool {
         let shift = ui.input(|i| i.modifiers.shift);
         let navigating = resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary);
-        if resp.dragged_by(egui::PointerButton::Middle) && !shift {
+        if resp.dragged_by(egui::PointerButton::Secondary) || (resp.dragged_by(egui::PointerButton::Middle) && shift) {
             let d = resp.drag_delta();
             self.anim = None;
             self.camera.pan(DVec2::new(d.x as f64, d.y as f64), rect.height() as f64);
         }
-        if resp.dragged_by(egui::PointerButton::Secondary) || (resp.dragged_by(egui::PointerButton::Middle) && shift) {
+        if resp.dragged_by(egui::PointerButton::Middle) && !shift {
             let d = resp.drag_delta();
             self.anim = None;
             self.camera.orbit(DVec2::new(d.x as f64, d.y as f64));
