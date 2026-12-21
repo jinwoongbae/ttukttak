@@ -187,7 +187,10 @@ impl Ctx<'_> {
             s.bold = c.child("bold").is_some();
             s.italic = c.child("italic").is_some();
             s.underline = c.child("underline").is_some_and(|u| u.attr("type").is_some_and(|t| t != "NONE"));
-            s.strike = c.child("strikeout").is_some_and(|u| u.attr("shape").is_some_and(|t| t != "NONE"));
+            // "3D" is what some Hangul versions write for no strikeout: a
+            // press release (hwpxlib's error/20241104/mot.hwpx) has it on
+            // every character shape, and is not struck through.
+            s.strike = c.child("strikeout").is_some_and(|u| u.attr("shape").is_some_and(|t| t != "NONE" && t != "3D"));
             s.vert = if c.child("supscript").is_some() {
                 1
             } else if c.child("subscript").is_some() {
@@ -596,5 +599,14 @@ mod tests {
         assert_eq!(t.col_widths.len(), 3);
         assert_eq!(t.rows(), 3);
         assert!(d.plain_text().contains('5'));
+    }
+
+    /// A Hangul press release whose character shapes all say
+    /// `strikeout shape="3D"` is not struck through.
+    #[test]
+    fn strikeout_3d_is_no_strikeout() {
+        let Some(b) = sample("hwpxlib/testFile/error/20241104/mot.hwpx") else { return };
+        let d = read(&b).unwrap();
+        assert!(d.char_styles.iter().all(|c| !c.strike));
     }
 }
