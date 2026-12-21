@@ -14,6 +14,9 @@
 #define ProgHwpx "TtukttakDoc.hwpx"
 #define ProgDocx "TtukttakDoc.docx"
 
+#define SetupPrefix "ttukttak-doc-"
+#define CleanExts "CleanExt('.hwp'); CleanExt('.hwpx'); CleanExt('.docx');"
+
 [Setup]
 ; 같은 프로그램으로 알아보는 값: 바꾸면 업데이트가 따로 설치됩니다.
 AppId={{B3E91C52-7A4D-4F0B-8E26-5C1D9A40F7E3}
@@ -48,9 +51,9 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "바탕화면에 바로가기 만들기"; GroupDescription: "바로가기:"
-Name: "assochwp"; Description: "HWP 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"; Flags: unchecked
-Name: "assochwpx"; Description: "HWPX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"; Flags: unchecked
-Name: "assocdocx"; Description: "DOCX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"; Flags: unchecked
+Name: "assochwp"; Description: "HWP 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
+Name: "assochwpx"; Description: "HWPX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
+Name: "assocdocx"; Description: "DOCX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
 
 [Files]
 Source: "{#SrcDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -88,3 +91,41 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; Val
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "뚝딱문서 실행"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ 예전에 "연결 프로그램"으로 설치 파일(...-setup.exe)을 골랐다면 Windows가
+  그 설치 파일을 계속 추천합니다. 설치하면서 그 흔적을 지워 실제 프로그램이
+  추천되게 합니다. }
+function IsOurSetup(const Name: String): Boolean;
+begin
+  Result := (Pos('{#SetupPrefix}', Lowercase(Name)) = 1) and (Pos('setup', Lowercase(Name)) > 0);
+end;
+
+procedure CleanExt(const Ext: String);
+var
+  Key, ProgId, V: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\' + Ext;
+  if RegQueryStringValue(HKCU, Key + '\UserChoice', 'ProgId', ProgId) and IsOurSetup(ExtractFileName(ProgId)) then
+    RegDeleteKeyIncludingSubkeys(HKCU, Key + '\UserChoice');
+  if RegGetValueNames(HKCU, Key + '\OpenWithList', Names) then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if RegQueryStringValue(HKCU, Key + '\OpenWithList', Names[I], V) and IsOurSetup(V) then
+        RegDeleteValue(HKCU, Key + '\OpenWithList', Names[I]);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Apps: TArrayOfString;
+  I: Integer;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+  if RegGetSubkeyNames(HKCU, 'Software\Classes\Applications', Apps) then
+    for I := 0 to GetArrayLength(Apps) - 1 do
+      if IsOurSetup(Apps[I]) then
+        RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Applications\' + Apps[I]);
+{#CleanExts}
+end;
