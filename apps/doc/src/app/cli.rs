@@ -30,8 +30,6 @@ pub const USAGE: &str = "뚝딱문서 (TtukttakDoc) — 무료 문서 편집기 
   ttukttak-doc --shot <문서> <그림.png> [쪽]   한 쪽을 그림으로 (기본 1쪽)
 ";
 
-/// The first arguments that mean the command line, not the window.
-
 /// Printing that does not panic when the reader stops early
 /// (`ttukttak-doc --text 문서 | head`): the rest is just not wanted.
 macro_rules! out {
@@ -46,6 +44,8 @@ macro_rules! outln {
         let _ = writeln!(std::io::stdout(), $($t)*);
     }};
 }
+
+/// The first arguments that mean the command line, not the window.
 pub const COMMANDS: [&str; 11] = ["--help", "-h", "/?", "--markdown", "--commands", "--info", "--text", "--convert", "--replace", "--shot", "--fonts"];
 
 /// The words that are not options, and the options.
