@@ -1,8 +1,10 @@
-# Builds the release exe and puts together the folder people get:
-#   dist\ttukttak-clip-<version>-windows-x64\  and a .zip of it.
+﻿# Builds the release exe and puts together the folder people get:
+#   dist\ttukttak-clip-<version>-windows-x64\, a .zip of it, and the
+#   installer when Inno Setup is there.
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File scripts\package.ps1
 #   -SkipBuild      use the exe already in the workspace's target\release
-param([switch]$SkipBuild)
+#   -SkipInstaller  stop after the folder and zip
+param([switch]$SkipBuild, [switch]$SkipInstaller)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -35,3 +37,21 @@ if (Test-Path $zip) { Remove-Item -Force $zip }
 if ($LASTEXITCODE -ne 0) { throw 'zip failed' }
 Write-Host "folder: $out"
 Write-Host "zip:    $zip"
+
+# The installer, when Inno Setup is there (per-user or for all users).
+$iscc = @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 7\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles} 'Inno Setup 7\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 7\ISCC.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe')
+) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+if ($SkipInstaller) {
+    # nothing more
+} elseif ($iscc) {
+    & $iscc /Q "/DAppVersion=$version" "/DSrcDir=$out" (Join-Path $root 'installer\ttukttak-clip.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
+    Write-Host "setup:  $(Join-Path $root "dist\ttukttak-clip-$version-setup.exe")"
+} else {
+    Write-Host 'Inno Setup이 없어 설치 파일은 건너뜁니다 (https://jrsoftware.org/isdl.php).'
+}
