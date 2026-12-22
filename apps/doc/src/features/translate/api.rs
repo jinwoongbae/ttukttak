@@ -314,8 +314,12 @@ pub fn start(setup: Setup, lang: usize, note: String, context: String, items: Ve
     Job { rx, done, total, cancel }
 }
 
+/// HTTPS by Windows itself (SChannel), trusting what Windows trusts — also a
+/// company's own certificate where one is put in between.
 fn agent() -> ureq::Agent {
-    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(300))).http_status_as_error(false).build().into()
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    let tls = TlsConfig::builder().provider(TlsProvider::NativeTls).root_certs(RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder().tls_config(tls).timeout_global(Some(Duration::from_secs(300))).http_status_as_error(false).build().into()
 }
 
 fn instructions(lang: &str, n: usize) -> String {
@@ -598,5 +602,15 @@ mod tests {
         let sealed = super::seal("AIza-test-key");
         assert!(!sealed.is_empty() && !sealed.contains("AIza"));
         assert_eq!(super::unseal(&sealed), "AIza-test-key");
+    }
+}
+
+#[cfg(test)]
+mod tls_check {
+    #[test]
+    #[ignore = "goes out to the internet"]
+    fn https_goes_through_windows_tls() {
+        let r = super::agent().get("https://www.microsoft.com/").call().unwrap();
+        assert!(r.status().as_u16() < 500, "{}", r.status());
     }
 }
