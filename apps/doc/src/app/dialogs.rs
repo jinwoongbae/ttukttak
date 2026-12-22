@@ -128,6 +128,21 @@ impl App {
         self.merging = Some(Job::start(ctx, vec![p], Dest::Caret));
     }
 
+    /// 파일에서 줄 이어 붙이기: an Excel sheet's, a CSV file's (or any
+    /// document's first table's) rows under the caret's table.
+    pub(super) fn append_rows(&mut self, ctx: &egui::Context) {
+        use crate::features::merge::model::{Dest, Job};
+        if self.merging.is_some() {
+            return;
+        }
+        if !self.ed.in_table() {
+            self.status = "줄을 이어 붙일 표 안을 먼저 누르세요".into();
+            return;
+        }
+        let Some(p) = crate::features::merge::ui::pick_file() else { return };
+        self.merging = Some(Job::start(ctx, vec![p], Dest::TableRows));
+    }
+
     /// Takes the joined files once they are read. `wait`: until they are.
     pub(super) fn poll_merge(&mut self, wait: bool) {
         use crate::features::merge::model::Dest;
@@ -149,6 +164,25 @@ impl App {
                 }
                 Dest::Caret => {
                     self.ed.insert_document(d);
+                    self.after_edit();
+                    self.want_focus = true;
+                }
+                Dest::TableRows => {
+                    self.status = match self.ed.append_rows_from(&d) {
+                        None if !self.ed.in_table() => "표 밖으로 나가서 줄을 이어 붙이지 못했습니다. 표 안을 누르고 다시 하세요".into(),
+                        None => "그 파일에는 가져올 표가 없습니다".into(),
+                        Some(a) if a.rows == 0 => "그 파일에는 이어 붙일 줄이 없습니다 (머리글뿐이거나 비어 있음)".into(),
+                        Some(a) => {
+                            let mut s = format!("표 아래에 {}줄을 이어 붙였습니다", a.rows);
+                            if a.header_skipped {
+                                s += " · 같은 머리글 줄은 뺐습니다";
+                            }
+                            if a.cols_dropped > 0 {
+                                s += &format!(" · 표보다 많은 칸 {}개는 뺐습니다", a.cols_dropped);
+                            }
+                            s
+                        }
+                    };
                     self.after_edit();
                     self.want_focus = true;
                 }

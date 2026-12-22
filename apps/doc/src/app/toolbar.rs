@@ -307,30 +307,13 @@ impl App {
         let mut changed = false;
         let resp = tool_button(ui, Icon::CellsAdd, "줄/칸 넣기", "줄이나 칸 넣기 (표의 마지막 칸에서 Tab: 아래에 줄)");
         ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cells-add")).show(|ui| {
-            ui.set_min_width(150.0);
-            for (label, f) in [
-                ("위에 줄 넣기", (|e| e.add_row(false)) as fn(&mut Editor)),
-                ("아래에 줄 넣기", |e| e.add_row(true)),
-                ("왼쪽에 칸 넣기", |e| e.add_col(false)),
-                ("오른쪽에 칸 넣기", |e| e.add_col(true)),
-            ] {
-                if menu_entry(ui, true, label, "").clicked() {
-                    f(&mut self.ed);
-                    changed = true;
-                    ui.close();
-                }
-            }
+            ui.set_min_width(190.0);
+            changed |= self.add_entries(ui);
         });
         let resp = tool_button(ui, Icon::CellsDelete, "지우기", "줄·칸·표 지우기 (고른 칸들의 줄이나 칸을 한꺼번에)");
         ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cells-delete")).show(|ui| {
             ui.set_min_width(150.0);
-            for (label, f) in [("줄 지우기", (|e| e.delete_row()) as fn(&mut Editor)), ("칸 지우기", |e| e.delete_col()), ("표 지우기", |e| e.delete_table())] {
-                if menu_entry(ui, true, label, "").clicked() {
-                    f(&mut self.ed);
-                    changed = true;
-                    ui.close();
-                }
-            }
+            changed |= self.delete_entries(ui);
         });
         if tool_button(ui, Icon::CellsMerge, "합치기", "칸 합치기: 고른 칸들을 한 칸으로\n(칸에서 칸으로 끌어서 고른 뒤)").clicked() {
             if self.ed.merge_cells() {

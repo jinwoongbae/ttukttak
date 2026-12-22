@@ -56,6 +56,8 @@ pub enum Dest {
     NewDoc,
     /// In at the caret (파일 끼워 넣기).
     Caret,
+    /// Its first table's rows under the caret's table (파일에서 줄 이어 붙이기).
+    TableRows,
 }
 
 /// The files being read and joined.
@@ -102,6 +104,7 @@ impl Job {
         let what = match self.into {
             Dest::NewDoc => "문서를 합치는 중",
             Dest::Caret => "파일을 끼워 넣는 중",
+            Dest::TableRows => "표에 줄을 이어 붙이는 중",
         };
         let on = self.on.lock().unwrap().clone();
         ttukttak_ui::dialog::busy(ctx, "merging", what, &on, None, self.since.elapsed().as_secs_f64());

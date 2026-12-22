@@ -9,6 +9,7 @@ pub mod mcp;
 mod document_view;
 mod files;
 mod keys;
+mod table_menu;
 mod table_mouse;
 mod tabs;
 mod toolbar;
@@ -328,7 +329,8 @@ fn skipped_message(d: &Document) -> String {
 }
 
 impl eframe::App for App {
-    /// `--capture` checks: TTDOC_POINTER=x,y puts the mouse there.
+    /// `--capture` checks: TTDOC_POINTER=x,y puts the mouse there, and
+    /// with TTDOC_RCLICK right-clicks there (frames 8 and 9).
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         if let Some(p) = &mut self.perf {
             p.input(raw);
@@ -338,7 +340,11 @@ impl eframe::App for App {
             && let Some((x, y)) = v.split_once(',')
             && let (Ok(x), Ok(y)) = (x.parse::<f32>(), y.parse::<f32>())
         {
-            raw.events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
+            let pos = egui::pos2(x, y);
+            raw.events.push(egui::Event::PointerMoved(pos));
+            if std::env::var("TTDOC_RCLICK").is_ok() && (self.frames == 8 || self.frames == 9) {
+                raw.events.push(egui::Event::PointerButton { pos, button: egui::PointerButton::Secondary, pressed: self.frames == 8, modifiers: Default::default() });
+            }
         }
     }
 

@@ -370,6 +370,21 @@ impl App {
         if resp.drag_stopped() {
             self.dragging = false;
         }
+        // A right-click outside what is selected moves the caret there first
+        // (inside it, the menu works on it), as in Word.
+        if resp.secondary_clicked()
+            && let Some(pos) = resp.interact_pointer_pos()
+            && let Some((pi, pr)) = self.page_rects.iter().enumerate().min_by(|a, b| dist(a.1, pos).total_cmp(&dist(b.1, pos)))
+            && let Some((path, off)) = self.layout.hit(pi, (pos.x - pr.left()) / s, (pos.y - pr.top()) / s)
+        {
+            let p = Pos { path, off };
+            if !self.ed.holds(&p) {
+                self.ed.set_caret(p, false);
+                self.goal_x = None;
+                self.blink = Instant::now();
+            }
+        }
+        self.context_menu(resp);
         // 모양 복사: the style picked up goes on what was just selected.
         if (resp.drag_stopped() || resp.double_clicked() || resp.triple_clicked())
             && self.ed.selection().is_some()

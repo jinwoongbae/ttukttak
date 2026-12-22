@@ -315,6 +315,23 @@ impl Editor {
         Some(t.wrap.then_some(if t.align == Align::Right { Align::Right } else { Align::Left }))
     }
 
+    /// Whether `p` is in what is picked (cells) or selected (text): a
+    /// right-click there keeps it, as in Word.
+    pub fn holds(&mut self, p: &Pos) -> bool {
+        if self.cells.is_some() {
+            let Some((tp, b)) = self.picked() else { return false };
+            let path = &p.path.0;
+            if path.len() < tp.len() + 2 || path[..tp.len()] != tp[..] {
+                return false;
+            }
+            let Some(t) = table_in(&mut self.doc, &tp) else { return false };
+            return t.cells.get(path[tp.len()]).is_some_and(|c| inside(c, b));
+        }
+        let Some((a, z)) = self.selection() else { return false };
+        let k = self.key(p);
+        self.key(&a) <= k && k <= self.key(&z)
+    }
+
     /// The rows and columns the picked cells span (or the caret's cell's).
     pub(super) fn picked_box(&self) -> Option<(Vec<usize>, [usize; 4])> {
         self.cells_here().map(|(tp, _, b)| (tp, b))
