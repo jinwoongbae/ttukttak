@@ -14,6 +14,9 @@ const BOLD_WIDEN: f32 = 0.045;
 #[derive(Default)]
 pub struct Renderer {
     glyphs: HashMap<(usize, u16), Option<tiny_skia::Path>>,
+    /// Each font's hinting at a size (pixels per em × 64): its own
+    /// instructions run once (None: the font cannot be hinted).
+    hinters: HashMap<(usize, u32), Option<skrifa::outline::HintingInstance>>,
     images: HashMap<usize, Option<Pixmap>>,
     /// Glyphs already filled, as small pictures to stamp: filling every
     /// outline again made drawing a page slow.
@@ -48,6 +51,30 @@ const STAMPS_MAX: usize = 30_000;
 
 struct Outline(PathBuilder);
 
+/// skrifa hands outlines in pixels, y up.
+impl skrifa::outline::OutlinePen for Outline {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.0.move_to(x, -y);
+    }
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.0.line_to(x, -y);
+    }
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.0.quad_to(x1, -y1, x, -y);
+    }
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.0.cubic_to(x1, -y1, x2, -y2, x, -y);
+    }
+    fn close(&mut self) {
+        self.0.close();
+    }
+}
+
+/// Up to this many pixels per em, letters are drawn hinted: below it
+/// their strokes are a pixel or two thick, and where they fall between
+/// pixels decides whether they read (ㅊ's short top stroke, say).
+const HINT_BELOW_PX: f32 = 48.0;
+
 impl ttf_parser::OutlineBuilder for Outline {
     fn move_to(&mut self, x: f32, y: f32) {
         self.0.move_to(x, -y);
@@ -66,17 +93,21 @@ impl ttf_parser::OutlineBuilder for Outline {
     }
 }
 
-/// A glyph filled into its own small picture, its origin `qx`, `qy`
-/// quarter pixels into the first pixel.
-#[allow(clippy::too_many_arguments)]
-fn stamp(path: &tiny_skia::Path, k: f32, size: f32, scale: f32, scale_x: f32, italic: bool, bold: bool, color: Color, qx: u8, qy: u8) -> Option<Stamp> {
+/// The transform from a glyph's outline in font units to pixels.
+fn unhinted(k: f32, scale: f32, scale_x: f32, italic: bool) -> Transform {
     let mut t = Transform::from_row(k * scale_x, 0.0, 0.0, k, 0.0, 0.0);
     if italic {
         t = t.pre_concat(Transform::from_row(1.0, 0.0, -0.2, 1.0, 0.0, 0.0));
     }
-    let t = t.post_concat(Transform::from_scale(scale, scale)).post_concat(Transform::from_translate(qx as f32 / 4.0, qy as f32 / 4.0));
-    // Made-up bold: overstruck sideways (see BOLD_WIDEN).
-    let shifts: Vec<f32> = if bold { (0..=3).map(|s| size * BOLD_WIDEN * s as f32 / 3.0 * scale).collect() } else { vec![0.0] };
+    t.post_concat(Transform::from_scale(scale, scale))
+}
+
+/// A glyph filled into its own small picture: `path` through `t` into
+/// pixels, its origin `qx`, `qy` quarter pixels into the first pixel;
+/// `bold`: overstruck sideways by up to that many pixels (a made-up bold).
+fn stamp(path: &tiny_skia::Path, t: Transform, bold: f32, color: Color, qx: u8, qy: u8) -> Option<Stamp> {
+    let t = t.post_concat(Transform::from_translate(qx as f32 / 4.0, qy as f32 / 4.0));
+    let shifts: Vec<f32> = if bold > 0.0 { (0..=3).map(|s| bold * s as f32 / 3.0).collect() } else { vec![0.0] };
     let b = path.bounds().transform(t)?;
     let widen = shifts.last().copied().unwrap_or(0.0);
     let left = b.left().floor() as i32 - 1;
@@ -88,7 +119,28 @@ fn stamp(path: &tiny_skia::Path, k: f32, size: f32, scale: f32, scale_x: f32, it
     for dx in shifts {
         pm.fill_path(path, &p, FillRule::Winding, t.post_concat(Transform::from_translate(dx - left as f32, -top as f32)), None);
     }
+    darken(&mut pm, color);
     Some(Stamp { pm, left, top })
+}
+
+/// How much a glyph's half-covered edge pixels are darkened (a power of
+/// their coverage; 1 is none). Small letters filled exactly come out
+/// greyer and softer than Windows draws them (it fits their stems to the
+/// pixels); this gives them back the weight, as FreeType's and Skia's
+/// stem darkening do.
+const EDGE_GAMMA: f32 = 0.75;
+
+/// Darkens a filled glyph's edges by EDGE_GAMMA (its pixels are `color`
+/// at their coverage, premultiplied).
+fn darken(pm: &mut Pixmap, color: Color) {
+    let lut: [u8; 256] = std::array::from_fn(|a| ((a as f32 / 255.0).powf(EDGE_GAMMA) * 255.0).round() as u8);
+    for px in pm.data_mut().as_chunks_mut::<4>().0 {
+        let a = lut[px[3] as usize] as u16;
+        px[0] = ((color.0 as u16 * a + 127) / 255) as u8;
+        px[1] = ((color.1 as u16 * a + 127) / 255) as u8;
+        px[2] = ((color.2 as u16 * a + 127) / 255) as u8;
+        px[3] = a as u8;
+    }
 }
 
 fn paint(c: Color) -> Paint<'static> {
@@ -108,6 +160,29 @@ impl Renderer {
                 b.0.finish()
             })
             .as_ref()
+    }
+
+    /// The glyph's outline in pixels at `ppem`, hinted by the font's own
+    /// instructions (or the automatic hinter) up and down only, so it is
+    /// as wide as unhinted and lines are laid out the same.
+    fn hinted(&mut self, fonts: &FontDb, font: usize, g: u16, ppem: f32) -> Option<tiny_skia::Path> {
+        use skrifa::MetadataProvider;
+        use skrifa::outline::{DrawSettings, HintingInstance, HintingOptions, SmoothMode, Target};
+        let f = &fonts.fonts[font];
+        let sf = skrifa::FontRef::from_index(f.data, f.index).ok()?;
+        let outlines = sf.outline_glyphs();
+        let inst = self
+            .hinters
+            .entry((font, (ppem * 64.0).round() as u32))
+            .or_insert_with(|| {
+                let target = Target::Smooth { mode: SmoothMode::Light, symmetric_rendering: false, preserve_linear_metrics: true };
+                HintingInstance::new(&outlines, skrifa::instance::Size::new(ppem), skrifa::instance::LocationRef::default(), HintingOptions::from(target)).ok()
+            })
+            .as_ref()?;
+        let glyph = outlines.get(skrifa::GlyphId::new(g as u32))?;
+        let mut b = Outline(PathBuilder::new());
+        glyph.draw(DrawSettings::hinted(inst, false), &mut b).ok()?;
+        b.0.finish()
     }
 
     /// Drops a decoded picture so the next draw decodes it again.
@@ -152,9 +227,13 @@ impl Renderer {
         match item {
             Item::Glyphs { font, size, color, x, y, glyphs, fake_bold, fake_italic, scale_x } => {
                 let upem = fonts.fonts[*font].upem;
+                let ppem = size * scale;
+                // Small, upright, unstretched letters: hinted, on whole-pixel baselines.
+                let hint = ppem < HINT_BELOW_PX && !*fake_italic && (*scale_x - 1.0).abs() < 0.001;
                 for &(g, dx, dy) in glyphs {
                     let ox = (x + dx) * scale;
                     let oy = (y - dy) * scale;
+                    let oy = if hint { oy.round() } else { oy };
                     let (ix, iy) = (ox.floor(), oy.floor());
                     let q = |f: f32| ((f * 4.0).round() as u8).min(4);
                     let (qx, qy) = (q(ox - ix), q(oy - iy));
@@ -172,7 +251,12 @@ impl Renderer {
                         if self.stamps.len() >= STAMPS_MAX {
                             self.stamps.clear();
                         }
-                        let stamp = self.glyph(fonts, *font, g).cloned().and_then(|path| stamp(&path, size / upem, *size, scale, *scale_x, *fake_italic, *fake_bold, *color, qx, qy));
+                        let bold = if *fake_bold { size * BOLD_WIDEN * scale } else { 0.0 };
+                        let hinted = if hint { self.hinted(fonts, *font, g, ppem) } else { None };
+                        let stamp = match hinted {
+                            Some(path) => stamp(&path, Transform::identity(), bold, *color, qx, qy),
+                            None => self.glyph(fonts, *font, g).cloned().and_then(|path| stamp(&path, unhinted(size / upem, scale, *scale_x, *fake_italic), bold, *color, qx, qy)),
+                        };
                         self.stamps.insert(key, stamp);
                     }
                     if let Some(st) = &self.stamps[&key] {

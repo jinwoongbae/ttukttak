@@ -219,8 +219,11 @@ impl App {
         for (i, page) in self.layout.pages.iter().enumerate() {
             let w = page.width * s;
             let h = page.height * s;
+            // On whole screen pixels: a page drawn half a pixel off is
+            // blended into its neighbours, and every letter and line blurs.
+            let px = |v: f32| (v * ppp).round() / ppp;
             let x = area.left() + (avail - w) / 2.0;
-            let r = Rect::from_min_size(Pos2::new(x, y), Vec2::new(w, h));
+            let r = Rect::from_min_size(Pos2::new(px(x), px(y)), Vec2::new(w, h));
             self.page_rects.push(r);
             y += h + GAP;
             if !r.intersects(clip) {
@@ -256,7 +259,10 @@ impl App {
                 self.textures[i] = Some(PageTex { tex, scale: want, version: self.laid.0 });
             }
             if let Some(t) = &self.textures[i] {
-                painter.image(t.tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                // Drawn at the scale it was made for: pixel for pixel, at its
+                // own size (whole pixels, a little more than the page's).
+                let size = if (t.scale - want).abs() <= 0.01 { Vec2::new(t.tex.resolution()[0] as f32, t.tex.resolution()[1] as f32) / ppp } else { r.size() };
+                painter.image(t.tex.id(), Rect::from_min_size(r.min, size), Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
             }
         }
     }

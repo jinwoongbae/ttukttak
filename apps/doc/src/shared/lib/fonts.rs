@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 
 pub struct Font {
     pub face: rustybuzz::Face<'static>,
+    /// The font file and the face's place in it (a collection holds several).
+    pub data: &'static [u8],
+    pub index: u32,
     pub upem: f32,
     /// Above and below the baseline, as fractions of the size.
     pub ascent: f32,
@@ -263,7 +266,7 @@ impl FontDb {
                 desc = wd.abs();
             }
         }
-        self.fonts.push(Font { face, upem, ascent: asc / upem, descent: desc / upem });
+        self.fonts.push(Font { face, data, index: f.index, upem, ascent: asc / upem, descent: desc / upem });
         let id = self.fonts.len() - 1;
         self.loaded.insert((f.path.clone(), f.index), id);
         Some(id)

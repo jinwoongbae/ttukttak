@@ -4201,6 +4201,7 @@ dependencies = [
  "rfd",
  "rustybuzz",
  "serde_json",
+ "skrifa 0.50.0",
  "tiny-skia 0.12.0",
  "ttf-parser",
  "ttukttak-app",
