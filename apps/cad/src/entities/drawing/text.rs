@@ -423,8 +423,13 @@ fn octant_spec(b: u8) -> (u8, u8, bool) {
 
 pub struct TtfFont {
     face: ttf_parser::Face<'static>,
-    /// Font units per text-height unit for Latin and Hangul glyphs.
+    /// Font units per text-height unit: the capitals' height, for every
+    /// glyph, as AutoCAD sizes a TrueType style's text (its Hangul comes out
+    /// taller than the height, and a mark drawn around a word in AutoCAD
+    /// sits on it only so).
     latin_unit: f64,
+    /// The same with Hangul as tall as the height, for the stand-in font
+    /// that fills in for a font with no Hangul, as a Korean big font would.
     cjk_unit: f64,
     glyphs: Mutex<HashMap<char, Option<Arc<TtfGlyph>>>>,
 }
@@ -482,7 +487,8 @@ impl TtfFont {
         self.face.glyph_index(c).is_some()
     }
 
-    fn unit(&self, c: char) -> f64 {
+    /// Font units per text-height unit, standing in for another font.
+    fn stand_in_unit(&self, c: char) -> f64 {
         if is_wide(c) { self.cjk_unit } else { self.latin_unit }
     }
 
@@ -762,7 +768,7 @@ impl FontPair {
                 if f.has(c)
                     && let Some(g) = f.glyph(c)
                 {
-                    return GlyphRef::Ttf(g, 1.0 / f.unit(c));
+                    return GlyphRef::Ttf(g, 1.0 / f.latin_unit);
                 }
             }
             None => {}
@@ -776,15 +782,19 @@ impl FontPair {
         if let Some(f) = &self.ttf {
             let c2 = if c == '⌀' && !f.has(c) { 'Ø' } else { c };
             if let Some(g) = f.glyph(c2) {
-                return GlyphRef::Ttf(g, 1.0 / f.unit(c2));
+                return GlyphRef::Ttf(g, 1.0 / f.stand_in_unit(c2));
             }
         }
         GlyphRef::Space(if is_wide(c) { 1.0 } else { 0.6 })
     }
 }
 
+/// One line of glyphs (where each starts, which, for what character) and
+/// how wide it is.
+type ShapedLine = (Vec<(f64, GlyphRef, char)>, f64);
+
 /// Lines of glyphs after word wrapping, in text-height units.
-fn shape_lines(fonts: &FontPair, t: &Text) -> Vec<(Vec<(f64, GlyphRef, char)>, f64)> {
+fn shape_lines(fonts: &FontPair, t: &Text) -> Vec<ShapedLine> {
     let w = t.width.max(1e-6);
     let wrap = if t.wrap > 0.0 { t.wrap / t.height.max(1e-12) } else { f64::INFINITY };
     let mut out = Vec::new();
@@ -1094,5 +1104,24 @@ mod tests {
         assert_eq!(decode_text_codes("%%c100 %%d %%p5 50%%%"), "⌀100 ° ±5 50%");
         assert_eq!(strip_mtext("{\\fArial|b0;제목}\\P둘째 줄\\~끝 \\S1^2;"), "제목\n둘째 줄 끝 1/2");
         assert_eq!(cp949_code('가'), Some(0xB0A1));
+    }
+
+    /// A TrueType style's Hangul is as large as AutoCAD draws it: in a
+    /// 작업일보 drawn in AutoCAD, "주간" (맑은 고딕, height 3) has a circle
+    /// drawn round it 69.32 from where the line starts. With Hangul shrunk
+    /// to the text height it came 3.5 short, and the circle sat to its right.
+    #[test]
+    fn truetype_hangul_sits_where_autocad_put_it() {
+        let windir = std::env::var_os("WINDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Windows"));
+        if !windir.join("Fonts").join("malgun.ttf").is_file() {
+            return; // no 맑은 고딕 here
+        }
+        let fonts = FontPair::new("malgun.ttf", "");
+        let line = "○ 공사일자 : 2025 .  06.  24~26.( 주간 : 야간 : 휴일 )";
+        let at = line.find("주간").unwrap();
+        let before: f64 = line[..at].chars().map(|c| fonts.glyph(c).advance()).sum();
+        let word: f64 = "주간".chars().map(|c| fonts.glyph(c).advance()).sum();
+        let middle = (before + word / 2.0) * 3.000019234908426;
+        assert!((middle - 69.3158).abs() < 0.5, "주간 at {middle}, circle at 69.32");
     }
 }
