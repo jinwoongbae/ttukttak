@@ -100,7 +100,7 @@ pub fn from_rows(rows: Vec<Vec<String>>) -> Document {
     // In 11pt 맑은 고딕 a digit or Latin letter is about 6pt and a Hangul
     // syllable twice that; plus the cell's margins and a little room.
     let col_widths = units.iter().enumerate().map(|(c, u)| (c, u.clamp(4.0, 40.0) * 6.1 + 8.0)).collect();
-    let sheet = Sheet { cells, merges: Vec::new(), col_widths, hidden_cols: Vec::new(), row_heights: HashMap::new(), hidden_rows: Vec::new(), default_col: col_points(8.43), default_row: 16.5, grid: true, landscape: false, margins: None };
+    let sheet = Sheet { cells, merges: Vec::new(), col_widths, hidden_cols: Vec::new(), row_heights: HashMap::new(), hidden_rows: Vec::new(), default_col: col_points(8.43), default_row: 16.5, grid: true, screen_grid: true, soft_grid: false, landscape: false, margins: None };
     let mut doc = Document::blank();
     doc.sections.clear();
     let section = sheet.into_section(&mut doc, &styles, None);
@@ -745,6 +745,13 @@ struct CellIn {
     style: usize,
 }
 
+/// A cell's room from its left and right lines: as on Excel's screen, and
+/// as given on paper (pt). Word gives 5.4.
+const PAD_EXCEL: f32 = 1.5;
+const PAD_ROOMY: f32 = 4.0;
+/// A cell's room above and below its text (pt); the row grows for it.
+const PAD_TOP: f32 = 2.0;
+
 struct Sheet {
     cells: HashMap<(usize, usize), CellIn>,
     merges: Vec<(usize, usize, usize, usize)>,
@@ -754,7 +761,13 @@ struct Sheet {
     hidden_rows: Vec<usize>,
     default_col: f32,
     default_row: f32,
+    /// Lines around every cell: printed gridlines (Page Setup), or, for a
+    /// sheet that draws no borders of its own, the ones Excel shows on screen.
     grid: bool,
+    /// Excel shows its gridlines on screen (View > 눈금선; on unless turned off).
+    screen_grid: bool,
+    /// The grid stands in for Excel's screen gridlines: light grey, not black.
+    soft_grid: bool,
     landscape: bool,
     /// Left, right, top, bottom, in points.
     margins: Option<[f32; 4]>,
@@ -838,12 +851,13 @@ impl Sheet {
             })
             .collect();
         let grid = ws.child("printOptions").is_some_and(|p| matches!(p.attr("gridLines"), Some("1" | "true")));
+        let screen_grid = !ws.child("sheetViews").and_then(|v| v.child("sheetView")).is_some_and(|v| matches!(v.attr("showGridLines"), Some("0" | "false")));
         let landscape = ws.child("pageSetup").is_some_and(|p| p.attr("orientation") == Some("landscape"));
         let margins = ws.child("pageMargins").map(|m| {
             let at = |n: &str, d: f32| m.attr_f(n).unwrap_or(d) * 72.0;
             [at("left", 0.7), at("right", 0.7), at("top", 0.75), at("bottom", 0.75)]
         });
-        Sheet { cells, merges, col_widths, hidden_cols, row_heights, hidden_rows, default_col, default_row, grid, landscape, margins }
+        Sheet { cells, merges, col_widths, hidden_cols, row_heights, hidden_rows, default_col, default_row, grid, screen_grid, soft_grid: false, landscape, margins }
     }
 
     /// Rows and columns past the limits in a sheet.
@@ -908,9 +922,26 @@ impl Sheet {
         xf.fill.is_some() || !xf.border.is_blank()
     }
 
-    fn into_section(self, doc: &mut Document, styles: &Styles, title: Option<&str>) -> Section {
+    fn into_section(mut self, doc: &mut Document, styles: &Styles, title: Option<&str>) -> Section {
         // The printed area: from the first to the last cell that shows.
         let used: Vec<(usize, usize)> = self.cells.iter().filter(|(_, c)| self.shows(c, styles)).map(|(k, _)| *k).collect();
+        // A sheet that draws (almost) no borders of its own is read on
+        // Excel's screen by its gridlines: without them its table would be
+        // bare. A sheet with its own lines keeps just those (its author drew
+        // what is to be printed).
+        if !self.grid && self.screen_grid {
+            let lined = used
+                .iter()
+                .filter(|k| {
+                    let b = styles.xf(self.cells[*k].style).border;
+                    [b.left, b.right, b.top, b.bottom].iter().any(|x| x.visible())
+                })
+                .count();
+            if lined * 10 < used.len() {
+                self.grid = true;
+                self.soft_grid = true;
+            }
+        }
         let mut page = Page::default();
         if self.landscape {
             std::mem::swap(&mut page.width, &mut page.height);
@@ -955,11 +986,20 @@ impl Sheet {
         }
         let mut widths: Vec<f32> = cols.iter().map(|c| self.col_widths.get(c).copied().unwrap_or(self.default_col)).collect();
         let mut heights: Vec<f32> = rows.iter().map(|r| self.row_heights.get(r).copied().unwrap_or(self.default_row)).collect();
-        // Too wide for the paper: sideways, then shrunk (letters too).
-        let total: f32 = widths.iter().sum();
-        if total > page.text_width() && page.width < page.height {
+        // Too wide for the paper as Excel has it: sideways.
+        if widths.iter().sum::<f32>() > page.text_width() && page.width < page.height {
             std::mem::swap(&mut page.width, &mut page.height);
         }
+        // Excel's cells keep about two pixels from their lines, tight on
+        // paper: more room each side, the columns that much wider so their
+        // text has the room it had (a sheet that then no longer fits is
+        // shrunk a little more for it, below).
+        let pad = PAD_ROOMY;
+        for w in &mut widths {
+            *w += 2.0 * (pad - PAD_EXCEL);
+        }
+        // Still too wide: shrunk (letters too).
+        let total: f32 = widths.iter().sum();
         let k = (page.text_width() / total).min(1.0);
         for w in &mut widths {
             *w *= k;
@@ -969,7 +1009,9 @@ impl Sheet {
         }
         let row_at: HashMap<usize, usize> = rows.iter().enumerate().map(|(i, r)| (*r, i)).collect();
         let col_at: HashMap<usize, usize> = cols.iter().enumerate().map(|(i, c)| (*c, i)).collect();
-        let grid_bf = BorderFill { left: Border::solid(0.25), right: Border::solid(0.25), top: Border::solid(0.25), bottom: Border::solid(0.25), fill: None };
+        // Printed gridlines are black hairlines; screen ones a light grey.
+        let g = if self.soft_grid { Border { color: Color(191, 191, 191), ..Border::solid(0.5) } } else { Border::solid(0.25) };
+        let grid_bf = BorderFill { left: g, right: g, top: g, bottom: g, fill: None };
         let mut covered = std::collections::HashSet::new();
         let mut cells = Vec::new();
         for &r in &rows {
@@ -1021,7 +1063,7 @@ impl Sheet {
                 bf.fill = xf.fill;
                 let bf = intern(&mut doc.border_fills, bf);
                 let para = cell_para(doc, cell, &xf, styles, k);
-                cells.push(Cell { row: row_at[&r], col: col_at[&c], rows: span_r, cols: span_c, blocks: vec![Block::Para(para)], bf, valign: xf.valign, margin: [1.5 * k, 1.5 * k, 1.0 * k, 1.0 * k] });
+                cells.push(Cell { row: row_at[&r], col: col_at[&c], rows: span_r, cols: span_c, blocks: vec![Block::Para(para)], bf, valign: xf.valign, margin: [pad * k, pad * k, PAD_TOP * k, PAD_TOP * k] });
             }
         }
         blocks.push(Block::Table(Table { col_widths: widths, row_heights: heights, cells, align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false, wrap: false }));
@@ -1142,6 +1184,48 @@ pub(crate) mod tests {
         z.finish().unwrap().into_inner()
     }
 
+    /// One sheet of plain numbers and words, no borders, with `view` as
+    /// its sheetView's attributes.
+    fn plain_sheet(view: &str) -> Vec<u8> {
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let o = zip::write::SimpleFileOptions::default();
+        let mut put = |name: &str, s: &str| {
+            z.start_file(name, o).unwrap();
+            z.write_all(s.as_bytes()).unwrap();
+        };
+        put("xl/workbook.xml", r#"<workbook xmlns:r="r"><sheets><sheet name="가계부" sheetId="1" r:id="rId1"/></sheets></workbook>"#);
+        put("xl/_rels/workbook.xml.rels", r#"<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>"#);
+        put("xl/styles.xml", r#"<styleSheet><fonts><font><sz val="10"/></font></fonts><fills><fill/></fills><borders><border/></borders><cellXfs><xf/></cellXfs></styleSheet>"#);
+        put(
+            "xl/worksheets/sheet1.xml",
+            &format!(
+                r#"<worksheet><sheetViews><sheetView {view} workbookViewId="0"/></sheetViews><sheetData>
+                <row r="1"><c r="A1" t="inlineStr"><is><t>식비</t></is></c><c r="B1"><v>600000</v></c></row>
+                <row r="2"><c r="A2" t="inlineStr"><is><t>통신비</t></is></c><c r="B2"><v>150000</v></c></row>
+                </sheetData></worksheet>"#
+            ),
+        );
+        z.finish().unwrap().into_inner()
+    }
+
+    /// A sheet with no borders of its own gets Excel's screen gridlines, in
+    /// grey; not when the sheet has them turned off; a sheet with its own
+    /// borders keeps just those (the 견적 sheet: its bare cells stay bare).
+    #[test]
+    fn a_sheet_without_borders_gets_its_screen_grid() {
+        let lines = |d: &Document| {
+            let t = d.sections[0].blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).unwrap();
+            t.cells.iter().map(|c| d.border_fills[c.bf].left).collect::<Vec<_>>()
+        };
+        let d = read(&plain_sheet("")).unwrap();
+        let l = lines(&d);
+        assert!(l.iter().all(|b| b.visible() && b.color != Color::BLACK), "{l:?}");
+        let d = read(&plain_sheet(r#"showGridLines="0""#)).unwrap();
+        assert!(lines(&d).iter().all(|b| !b.visible()));
+        let d = read(&workbook()).unwrap();
+        assert!(lines(&d).iter().any(|b| !b.visible()));
+    }
+
     fn cell_text(c: &Cell) -> String {
         let Block::Para(p) = &c.blocks[0] else { panic!() };
         p.plain_text()
@@ -1158,7 +1242,9 @@ pub(crate) mod tests {
         // B..D with C hidden: two columns; rows 2..4.
         assert_eq!(t.col_widths.len(), 2);
         assert_eq!(t.rows(), 3);
-        assert!((t.col_widths[0] - 105.0).abs() < 0.01, "{}", t.col_widths[0]);
+        // Excel's 105, and the room its cell is given on paper each side.
+        assert!((t.col_widths[0] - (105.0 + 2.0 * (PAD_ROOMY - PAD_EXCEL))).abs() < 0.01, "{}", t.col_widths[0]);
+        assert_eq!(t.cells[0].margin, [PAD_ROOMY, PAD_ROOMY, PAD_TOP, PAD_TOP]);
         assert_eq!(t.row_heights[0], 30.0);
         let at = |r: usize, c: usize| t.cells.iter().find(|x| x.row == r && x.col == c).unwrap();
         let top = at(0, 0);

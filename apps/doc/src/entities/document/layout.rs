@@ -569,7 +569,31 @@ impl<'a> Layouter<'a> {
             atoms.extend(self.shape_piece(&chars[i..j], fref, style, cs));
             i = j;
         }
+        // Every line is as tall as the style's Korean and its Latin letters
+        // both, whichever it holds: as Excel sizes a cell by its font and
+        // Word a run by its fonts, so cells and lines of numbers sit level
+        // with those of Korean text.
+        let (asc, desc) = self.style_metrics(style);
+        for a in &mut atoms {
+            a.ascent = a.ascent.max(asc);
+            a.descent = a.descent.max(desc);
+        }
         atoms
+    }
+
+    /// The tallest ascent and descent of the fonts the style's letters are
+    /// drawn in: its Korean font (or what stands in when that has none,
+    /// Arial in an Excel sheet, say) and its Latin one.
+    fn style_metrics(&mut self, style: &CharStyle) -> (f32, f32) {
+        let (mut asc, mut desc) = (0f32, 0f32);
+        for (script, c) in [(Script::Hangul, '가'), (Script::Latin, 'A')] {
+            let fr = self.font_for(style, script);
+            let id = self.fonts.for_char(fr.id, c);
+            let f = &self.fonts.fonts[id];
+            asc = asc.max(f.ascent * style.size);
+            desc = desc.max(f.descent * style.size);
+        }
+        (asc, desc)
     }
 
     fn font_for(&mut self, style: &CharStyle, s: Script) -> FontRef {
@@ -626,11 +650,7 @@ impl<'a> Layouter<'a> {
         let mut atoms = Vec::new();
         for r in &p.runs {
             let style = self.doc.char_styles.get(r.cs).cloned().unwrap_or_default();
-            let fr = self.font_for(&style, Script::Hangul);
-            let (asc, desc) = {
-                let f = &self.fonts.fonts[fr.id];
-                (f.ascent * style.size, f.descent * style.size)
-            };
+            let (asc, desc) = self.style_metrics(&style);
             let plain = |kind, w| Atom { kind, cs: r.cs, w, ascent: asc, descent: desc, size: style.size };
             match &r.kind {
                 RunKind::Text(t) => atoms.extend(self.shape_text(t, &style, r.cs)),
@@ -790,10 +810,9 @@ impl<'a> Layouter<'a> {
             // Empty line: the metrics of the style at that point.
             let cs = if a > 0 { atoms[a - 1].cs } else { empty_style };
             let style = self.doc.char_styles.get(cs).cloned().unwrap_or_default();
-            let fr = self.font_for(&style, Script::Hangul);
-            let f = &self.fonts.fonts[fr.id];
-            asc = asc.max(f.ascent * style.size);
-            desc = desc.max(f.descent * style.size);
+            let (a, d) = self.style_metrics(&style);
+            asc = asc.max(a);
+            desc = desc.max(d);
             size = size.max(style.size);
         }
         (asc, desc, size, obj)
@@ -1141,6 +1160,52 @@ use Align as AlignPos;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In one style, a line of digits, of Latin letters, of Korean and of
+    /// both is equally tall with its letters on the same baseline, whatever
+    /// the Korean and Latin fonts (also a Latin font with no Korean, as
+    /// Excel sheets use, and a Latin font taller than the Korean one), and
+    /// in every kind of line spacing.
+    #[test]
+    fn lines_sit_level_whatever_they_hold() {
+        let mut fonts = FontDb::system();
+        let wanted = ["맑은 고딕", "굴림", "돋움", "바탕", "궁서", "Arial", "Times New Roman", "Calibri", "Segoe UI", "함초롬바탕", "나눔고딕"];
+        let have: Vec<&str> = wanted.iter().copied().filter(|f| fonts.get(f, false, false).is_some()).collect();
+        if have.len() < 3 {
+            return;
+        }
+        let texts = ["3,975,093", "Total", "월 실수령액", "월세 700,000원"];
+        let spacings = [LineSpacing::Multiple(1.0), LineSpacing::Percent(160.0), LineSpacing::AtLeast(8.0)];
+        for &ko in &have {
+            for &la in &have {
+                for line in spacings {
+                    let mut d = Document::blank();
+                    let cs = intern(&mut d.char_styles, CharStyle { font: ko.into(), latin: la.into(), size: 10.0, ..Default::default() });
+                    let ps = intern(&mut d.para_styles, ParaStyle { line, ..Default::default() });
+                    d.sections[0].blocks = texts
+                        .iter()
+                        .map(|t| {
+                            let mut p = Para::new(ps);
+                            p.insert_text(0, t, cs);
+                            Block::Para(p)
+                        })
+                        .collect();
+                    let l = Layouter::run(&d, &mut fonts);
+                    let first = &l.lines[0];
+                    for (t, x) in texts.iter().zip(&l.lines) {
+                        assert!(
+                            (x.h - first.h).abs() < 0.01 && ((x.baseline - x.y) - (first.baseline - first.y)).abs() < 0.01,
+                            "{ko} / {la} / {line:?}: {t:?} {} {} vs {} {}",
+                            x.h,
+                            x.baseline - x.y,
+                            first.h,
+                            first.baseline - first.y
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     fn doc_with(text: &str) -> Document {
         let mut d = Document::blank();
