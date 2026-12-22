@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use eframe::egui;
 
-use super::{App, Then};
+use super::App;
 use crate::entities::project::api;
 use crate::features::history::model::History;
 use crate::features::import::model::{EXTENSIONS, Place};
@@ -111,14 +111,6 @@ impl App {
                 self.importer.add(media, place);
                 self.status = format!("파일 {n}개를 읽는 중…");
             }
-        }
-        // Closing the window: each project with changes is shown and asked about in turn.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.capture.is_none()
-            && let Some(i) = self.first_dirty()
-        {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.switch_to(i);
-            self.ask_save = Some(Then::Close);
         }
     }
 }

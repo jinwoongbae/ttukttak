@@ -476,6 +476,18 @@ impl eframe::App for App {
         }
     }
 
+    /// Runs whether or not the window shows (minimized, only this): so a
+    /// close asked for then still asks about each project with changes.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let ask = !self.allow_close && self.capture.is_none() && self.first_dirty().is_some();
+        if ttukttak_app::closing::hold(ctx, ask)
+            && let Some(i) = self.first_dirty()
+        {
+            self.switch_to(i);
+            self.ask_save = Some(Then::Close);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.window.watch(&ctx, self.capture.is_some());

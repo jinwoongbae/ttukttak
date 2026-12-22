@@ -364,6 +364,19 @@ impl eframe::App for App {
         self.recent.save(storage);
     }
 
+    /// Runs whether or not the window shows (minimized, only this): so a
+    /// close asked for then still asks about unsaved work first.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let ask = !self.allow_close && !self.confirm_close && self.first_dirty().is_some();
+        if ttukttak_app::closing::hold(ctx, ask)
+            && let Some(i) = self.first_dirty()
+        {
+            self.switch_to(i);
+            self.pending = Some(Pending::Close);
+            self.confirm_close = true;
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.window.watch(&ctx, self.capture.is_some());
@@ -449,12 +462,6 @@ impl App {
             for p in dropped {
                 self.open(p);
             }
-        }
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && !self.confirm_close && let Some(i) = self.first_dirty() {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.switch_to(i);
-            self.pending = Some(Pending::Close);
-            self.confirm_close = true;
         }
         // A click anywhere while a syllable is being composed finishes it where it is.
         if !self.preedit.is_empty() && ctx.input(|i| i.pointer.any_pressed()) {

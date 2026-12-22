@@ -219,6 +219,19 @@ impl eframe::App for App {
         }
     }
 
+    /// Runs whether or not the window shows (minimized, only this): so a
+    /// close asked for then still asks about unsaved changes first, each
+    /// drawing in turn.
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let ask = self.pending.is_none() && self.first_dirty().is_some();
+        if ttukttak_app::closing::hold(ctx, ask)
+            && let Some(i) = self.first_dirty()
+        {
+            self.switch_to(i);
+            self.pending = Some(Pending::Close);
+        }
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.window.watch(&ctx, self.capture.is_some());
@@ -270,15 +283,6 @@ impl eframe::App for App {
         // is up, another drop is ignored.
         if let Some(p) = dropped.filter(|_| self.pending.is_none()) {
             self.request(Pending::OpenPath(p));
-        }
-        // Closing with unsaved changes asks first, each drawing in turn.
-        if ctx.input(|i| i.viewport().close_requested())
-            && self.pending.is_none()
-            && let Some(i) = self.first_dirty()
-        {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.switch_to(i);
-            self.pending = Some(Pending::Close);
         }
         if self.close_confirmed {
             // That drawing is dealt with: try again (the next one asks, or the window closes).
