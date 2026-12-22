@@ -174,11 +174,18 @@ pub struct Combo<'a> {
     text: WidgetText,
     width: Option<f32>,
     height: Option<f32>,
+    fit: bool,
 }
 
 impl Combo<'_> {
     pub fn from_id_salt(salt: impl egui::AsIdSalt) -> Self {
-        Self { combo: egui::ComboBox::from_id_salt(salt), text: WidgetText::default(), width: None, height: None }
+        Self { combo: egui::ComboBox::from_id_salt(salt), text: WidgetText::default(), width: None, height: None, fit: false }
+    }
+    /// As wide as the chosen words need, not cut short (where the field
+    /// sits in a row that makes room for it).
+    pub fn fit(mut self) -> Self {
+        self.fit = true;
+        self
     }
     pub fn selected_text(mut self, text: impl Into<WidgetText>) -> Self {
         self.text = text.into();
@@ -194,9 +201,16 @@ impl Combo<'_> {
         self
     }
     pub fn show_ui<R>(self, ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<Option<R>> {
-        let width = self.width.unwrap_or(ui.spacing().combo_width);
+        let arrow = ui.spacing().icon_width + ui.spacing().icon_spacing + 2.0 * ui.spacing().button_padding.x;
+        let width = if self.fit {
+            let font = TextStyle::Button.resolve(ui.style());
+            let text = self.text.text().to_owned();
+            ui.fonts_mut(|f| f.layout_no_wrap(text, font, egui::Color32::WHITE).size().x) + arrow + 2.0
+        } else {
+            self.width.unwrap_or(ui.spacing().combo_width)
+        };
         // The words get the field's room less the arrow's.
-        let room = width - ui.spacing().icon_width - ui.spacing().icon_spacing - 2.0 * ui.spacing().button_padding.x;
+        let room = width - arrow;
         let w = words(ui, self.text, TextStyle::Button, Some(room.max(10.0)));
         let mut c = self.combo.width(width).selected_text(w);
         if let Some(h) = self.height {

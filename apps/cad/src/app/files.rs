@@ -9,15 +9,27 @@ impl App {
     }
 
     /// Opens a drawing in its own tab (the empty one on screen is used; a
-    /// drawing already open is shown).
+    /// drawing already open is shown). It is read in the background while
+    /// the window says so (a big DWG takes seconds); more drawings wait
+    /// their turn.
     pub(super) fn open_path(&mut self, path: &Path) {
         if let Some(i) = self.tab_of(path) {
             self.switch_to(i);
             self.s.info(format!("이미 열려 있습니다: {}", path.display()));
             return;
         }
-        crate::entities::drawing::text::set_drawing_dir(path.parent());
-        let result = crate::entities::drawing::api::dwg::load_path(path);
+        self.opener.open(path.to_path_buf());
+    }
+
+    /// Takes a drawing read in the background, once it is. `wait`: until
+    /// it is (a check run that goes on with the drawing).
+    pub(super) fn poll_open(&mut self, wait: bool) {
+        while let Some((path, got)) = self.opener.take(wait) {
+            self.finish_open(&path, got);
+        }
+    }
+
+    fn finish_open(&mut self, path: &Path, result: Result<(crate::entities::drawing::model::Document, LoadReport), String>) {
         if result.is_ok() && !self.untouched() {
             self.new_tab();
             crate::entities::drawing::text::set_drawing_dir(path.parent());

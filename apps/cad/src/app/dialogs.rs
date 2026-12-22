@@ -1,5 +1,5 @@
 //! Windows over the drawing: changing a text's words, "save changes?",
-//! a file that would not open, the command list.
+//! a drawing being opened, a file that would not open, the command list.
 
 use super::*;
 
@@ -9,6 +9,7 @@ impl App {
         if let Some(what) = self.pending.clone() {
             self.unsaved_window(ctx, what);
         }
+        self.opener.show(ctx);
         if let Some((name, why)) = self.open_error.clone() {
             self.open_error_window(ctx, &name, &why);
         }

@@ -37,6 +37,7 @@ use crate::widgets::library::{self, Tab};
 use crate::widgets::timeline::Timeline;
 use crate::widgets::viewer::{Picture, Viewer};
 use crate::widgets::inspector;
+use ttukttak_ui::controls::reveal;
 use ttukttak_ui::widgets::{Combo, button, choose};
 
 /// What waits for the "save first?" answer.
@@ -51,6 +52,8 @@ enum Then {
 pub struct App {
     /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
     perf: Option<ttukttak_ui::perf::Perf>,
+    /// Where the window was, without a minimized window's place.
+    window: ttukttak_app::window::WindowMemory,
     project: Project,
     path: Option<PathBuf>,
     /// The project as last saved (or opened), to tell whether it changed.
@@ -83,6 +86,8 @@ pub struct App {
     /// sending it makes the window draw again.
     shown_title: String,
     capture: Option<PathBuf>,
+    /// Projects being read in the background (ttukttak_app::opening).
+    opener: ttukttak_app::opening::Opener<crate::entities::project::model::Project>,
     /// The frame to take the --capture screenshot on.
     shot_at: Option<u64>,
     /// Every open project; the one on screen is None (its state is in the fields above).
@@ -106,6 +111,7 @@ impl App {
         let project = Project::new();
         let mut app = App {
             perf: ttukttak_ui::perf::Perf::from_env(),
+            window: ttukttak_app::window::WindowMemory::load(cc.storage.and_then(|st| st.get_string(ttukttak_app::window::KEY))),
             saved: project.clone(),
             history: History::new(&project),
             shared: Arc::new(project.clone()),
@@ -131,6 +137,7 @@ impl App {
             frames: 0,
             shown_title: String::new(),
             capture,
+            opener: ttukttak_app::opening::Opener::new(&cc.egui_ctx, "프로젝트를 여는 중", |path, _| crate::entities::project::api::load(path)),
             shot_at: None,
             tabs: vec![None],
             cur: 0,
@@ -246,49 +253,117 @@ impl App {
         }
     }
 
+    /// The row under the preview. When it is too narrow for all of it, the
+    /// least needed go first: the frame size (also in the project panel),
+    /// the length, the preview quality's words, the quality, the grid. The
+    /// buttons and the time stay.
     fn transport(&mut self, ui: &mut egui::Ui) {
+        // How wide each part was when last drawn (a guess before that).
+        let id = ui.scope_id().with("transport widths");
+        let mut w: [f32; 6] = ui.data(|d| d.get_temp(id)).unwrap_or([280.0, 100.0, 110.0, 130.0, 70.0, 50.0]);
+        const CORE: usize = 0;
+        const LENGTH: usize = 1;
+        const SIZE: usize = 2;
+        const QUALITY: usize = 3;
+        const QUALITY_SHORT: usize = 4;
+        const GRID: usize = 5;
+        let gap = 12.0;
+        // In that order, and once one does not fit none after it shows:
+        // a later one in the room an earlier one left would come and go
+        // out of order as the window is sized.
+        let mut room = ui.available_width() - w[CORE];
+        let mut full = false;
+        let mut fits = |need: f32| {
+            full = full || need + gap > room;
+            if !full {
+                room -= need + gap;
+            }
+            !full
+        };
+        let grid = fits(w[GRID]);
+        let quality = fits(w[QUALITY_SHORT]);
+        // The long words take only what is left once the short ones fit.
+        let quality_words = quality && fits(w[QUALITY] - w[QUALITY_SHORT] - gap);
+        let length = fits(w[LENGTH]);
+        let size = fits(w[SIZE]);
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             let dur = self.project.duration();
-            if small_icon(ui, Icon::ToStart, false, "처음으로 (Home)").clicked() {
-                self.seek(0.0);
+            let core = ui.scope(|ui| {
+                ui.spacing_mut().item_spacing.x = 4.0;
+                if small_icon(ui, Icon::ToStart, false, "처음으로 (Home)").clicked() {
+                    self.seek(0.0);
+                }
+                if small_icon(ui, Icon::PrevFrame, false, "한 프레임 뒤로 (←, Shift: 1초)").clicked() {
+                    self.seek(self.playhead - self.project.frame_dur());
+                }
+                let playing = self.player.playing();
+                if small_icon(ui, if playing { Icon::Pause } else { Icon::Play }, true, "재생 / 멈춤 (Space)").clicked() {
+                    self.toggle_play();
+                }
+                if small_icon(ui, Icon::NextFrame, false, "한 프레임 앞으로 (→, Shift: 1초)").clicked() {
+                    self.seek(self.playhead + self.project.frame_dur());
+                }
+                if small_icon(ui, Icon::ToEnd, false, "끝으로 (End)").clicked() {
+                    self.seek(dur);
+                }
+                ui.add_space(10.0);
+                ui.label(RichText::new(timecode::timecode(self.playhead, self.project.fps)).monospace().size(15.0).color(theme::TEXT));
+            });
+            w[CORE] = core.response.rect.width();
+            // Parts come and go smoothly (ttukttak_ui::controls::reveal).
+            let length_w = reveal(ui, id.with("length"), length, |ui| {
+                ui.label(RichText::new(format!("/ {}", timecode::timecode(dur, self.project.fps))).monospace().color(theme::TEXT_DIM));
+            });
+            if let Some(lw) = length_w {
+                w[LENGTH] = lw + ui.spacing().item_spacing.x;
             }
-            if small_icon(ui, Icon::PrevFrame, false, "한 프레임 뒤로 (←, Shift: 1초)").clicked() {
-                self.seek(self.playhead - self.project.frame_dur());
-            }
-            let playing = self.player.playing();
-            if small_icon(ui, if playing { Icon::Pause } else { Icon::Play }, true, "재생 / 멈춤 (Space)").clicked() {
-                self.toggle_play();
-            }
-            if small_icon(ui, Icon::NextFrame, false, "한 프레임 앞으로 (→, Shift: 1초)").clicked() {
-                self.seek(self.playhead + self.project.frame_dur());
-            }
-            if small_icon(ui, Icon::ToEnd, false, "끝으로 (End)").clicked() {
-                self.seek(dur);
-            }
-            ui.add_space(10.0);
-            ui.label(RichText::new(timecode::timecode(self.playhead, self.project.fps)).monospace().size(15.0).color(theme::TEXT));
-            ui.label(RichText::new(format!("/ {}", timecode::timecode(dur, self.project.fps))).monospace().color(theme::TEXT_DIM));
+            // The right-hand parts slide under the left-hand ones, never over.
+            let left_end = ui.min_rect().right() + 6.0;
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                Combo::from_id_salt("quality")
-                    .selected_text(match self.quality {
-                        q if q >= 1.0 => "미리보기: 선명",
-                        q if q >= 0.5 => "미리보기: 1/2",
-                        _ => "미리보기: 1/4",
-                    })
-                    .show_ui(ui, |ui| {
-                        choose(ui, &mut self.quality, 1.0, "선명");
-                        choose(ui, &mut self.quality, 0.5, "1/2 (빠름)");
-                        choose(ui, &mut self.quality, 0.25, "1/4 (가장 빠름)");
-                    });
-                if ui.add(button(RichText::new(format!("{}×{} · {}fps", self.project.width, self.project.height, (self.project.fps * 100.0).round() / 100.0)).small().color(theme::TEXT)).frame(false)).on_hover_text("프로젝트 화면 모양·화질·프레임 바꾸기").on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                let clip = ui.clip_rect();
+                ui.set_clip_rect(egui::Rect::from_x_y_ranges(left_end.max(clip.left())..=clip.right(), clip.y_range()));
+                let quality_w = reveal(ui, id.with("quality"), quality, |ui| {
+                    let (long, short) = match self.quality {
+                        q if q >= 1.0 => ("미리보기: 선명", "선명"),
+                        q if q >= 0.5 => ("미리보기: 1/2", "1/2"),
+                        _ => ("미리보기: 1/4", "1/4"),
+                    };
+                    Combo::from_id_salt("quality")
+                        .fit()
+                        .selected_text(if quality_words { long } else { short })
+                        .show_ui(ui, |ui| {
+                            choose(ui, &mut self.quality, 1.0, "선명");
+                            choose(ui, &mut self.quality, 0.5, "1/2 (빠름)");
+                            choose(ui, &mut self.quality, 0.25, "1/4 (가장 빠름)");
+                        })
+                        .response
+                        .on_hover_text("미리보기 화질");
+                });
+                if let Some(qw) = quality_w {
+                    w[if quality_words { QUALITY } else { QUALITY_SHORT }] = qw;
+                }
+                let mut clicked = false;
+                let size_w = reveal(ui, id.with("size"), size, |ui| {
+                    clicked = ui.add(button(RichText::new(format!("{}×{} · {}fps", self.project.width, self.project.height, (self.project.fps * 100.0).round() / 100.0)).small().color(theme::TEXT)).frame(false)).on_hover_text("프로젝트 화면 모양·화질·프레임 바꾸기").on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+                });
+                if let Some(sw) = size_w {
+                    w[SIZE] = sw;
+                }
+                if clicked {
                     self.selected.clear();
                 }
-                ui.add_space(8.0);
-                ui.spacing_mut().item_spacing.x = 2.0;
-                grid_snap::ui::controls(ui, &mut self.grid);
+                let grid_w = reveal(ui, id.with("grid"), grid, |ui| {
+                    ui.add_space(8.0);
+                    ui.spacing_mut().item_spacing.x = 2.0;
+                    grid_snap::ui::controls(ui, &mut self.grid);
+                });
+                if let Some(gw) = grid_w {
+                    w[GRID] = gw;
+                }
             });
         });
+        ui.data_mut(|d| d.insert_temp(id, w));
     }
 
     fn timeline_bar(&mut self, ui: &mut egui::Ui) {
@@ -388,6 +463,13 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        match self.window.keep(storage.get_string(ttukttak_app::window::KEY), self.capture.is_some()) {
+            Some(v) => storage.set_string(ttukttak_app::window::KEY, v),
+            None => storage.remove_string(ttukttak_app::window::KEY),
+        }
+    }
+
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         if let Some(p) = &mut self.perf {
             p.input(raw);
@@ -396,10 +478,13 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.window.watch(&ctx, self.capture.is_some());
         if let Some(p) = &mut self.perf {
             p.begin();
         }
         self.frames += 1;
+        // A check run pictures the project, not the wait for it.
+        self.poll_open(self.capture.is_some());
         let title = self.title();
         if title != self.shown_title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
@@ -537,6 +622,7 @@ impl eframe::App for App {
             self.export = None;
         }
         self.ask_save_window(&ctx);
+        self.opener.show(&ctx);
 
         // Undo steps once an edit is finished.
         if !self.busy && !ctx.input(|i| i.pointer.any_down()) && !ctx.egui_wants_keyboard_input() {

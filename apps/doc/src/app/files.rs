@@ -76,7 +76,19 @@ impl App {
             self.switch_to(i);
             return;
         }
-        match crate::entities::document::api::open(&p) {
+        self.opener.open(p);
+    }
+
+    /// Takes a document read in the background, once it is. `wait`: until
+    /// it is (a check run).
+    pub(super) fn poll_open(&mut self, wait: bool) {
+        while let Some((p, got)) = self.opener.take(wait) {
+            self.finish_open(p, got);
+        }
+    }
+
+    fn finish_open(&mut self, p: PathBuf, got: Result<Document, String>) {
+        match got {
             Ok(d) => {
                 self.recent.remember(&p);
                 let status = skipped_message(&d);

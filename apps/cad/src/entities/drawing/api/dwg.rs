@@ -44,14 +44,25 @@ pub(super) fn find_tool(name: &str) -> Option<PathBuf> {
 
 /// Reads any drawing file: DXF directly, DWG through the converter.
 pub fn load_path(path: &Path) -> Result<(Document, LoadReport), String> {
-    let (mut doc, report) = load_file(path)?;
+    load_path_with(path, &|_| {})
+}
+
+/// [`load_path`], saying each step as it starts (for the window to show
+/// while a big DWG takes seconds).
+pub fn load_path_with(path: &Path, step: &dyn Fn(&'static str)) -> Result<(Document, LoadReport), String> {
+    let (mut doc, report) = load_file(path, step)?;
     // Linked images are also looked for next to the drawing.
     doc.folder = path.parent().map(Path::to_path_buf);
     Ok((doc, report))
 }
 
-fn load_file(path: &Path) -> Result<(Document, LoadReport), String> {
+pub const STEP_CONVERT: &str = "DWG를 DXF로 바꾸는 중";
+pub const STEP_EXTRA: &str = "동적 블록·입체 정보를 읽는 중";
+pub const STEP_READ: &str = "도면을 읽는 중";
+
+fn load_file(path: &Path, step: &dyn Fn(&'static str)) -> Result<(Document, LoadReport), String> {
     if !is_dwg(path) {
+        step(STEP_READ);
         let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
         return crate::entities::drawing::api::dxf::load(&bytes);
     }
@@ -67,6 +78,7 @@ fn load_file(path: &Path) -> Result<(Document, LoadReport), String> {
         let src = dir.join("in.dwg");
         std::fs::copy(path, &src).map_err(|e| format!("{}: {e}", path.display()))?;
         let out = dir.join("out.dxf");
+        step(STEP_CONVERT);
         let err = run(&tool, &["-y", "--as", "r2000", "-o", "out.dxf", "in.dwg"], &dir)?;
         if !out.is_file() {
             let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim().to_string();
@@ -80,6 +92,7 @@ fn load_file(path: &Path) -> Result<(Document, LoadReport), String> {
         let solids = contains(&bytes, b"\n3DSOLID") || contains(&bytes, b"\nREGION") || contains(&bytes, b"\nBODY");
         let dump = || {
             let r = reader()?;
+            step(STEP_EXTRA);
             run(&r, &["-O", "json", "-o", "dump.json", "in.dwg"], &dir).ok()?;
             std::fs::read(dir.join("dump.json")).ok()
         };
@@ -95,6 +108,7 @@ fn load_file(path: &Path) -> Result<(Document, LoadReport), String> {
                 fill(&mut extra, j);
             }
         }
+        step(STEP_READ);
         let first = crate::entities::drawing::api::dxf::load_with(&bytes, extra)?;
         // Something left undrawn: what the dump has may draw it (surfaces'
         // ACIS data, custom objects' pictures).
@@ -105,6 +119,7 @@ fn load_file(path: &Path) -> Result<(Document, LoadReport), String> {
             Some(j) => {
                 let mut extra = crate::entities::drawing::api::dxf::Extra::default();
                 fill(&mut extra, &j);
+                step(STEP_READ);
                 crate::entities::drawing::api::dxf::load_with(&bytes, extra)
             }
             None => Ok(first),

@@ -67,6 +67,10 @@ fn run() -> Result<(), String> {
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon.png"))).unwrap_or_default()),
         ..Default::default()
     };
+    // A settings file half written when the computer went off comes back.
+    if let Some(dir) = eframe::storage_dir("뚝딱캐드") {
+        ttukttak_app::storage::mend(&dir.join("app.ron"));
+    }
     eframe::run_native("뚝딱캐드", options, Box::new(move |cc| {
         let mut app = app::App::new(cc, open);
         // More drawings after the first open in tabs of their own.

@@ -397,7 +397,7 @@ pub fn progress(ui: &mut egui::Ui, fraction: f32, words: Option<&str>) -> egui::
     p.rect_filled(rect, r, theme::SUNKEN);
     if f > 0.0 {
         let mut fill = rect;
-        fill.set_width((rect.width() * f).max(r as f32 * 2.0));
+        fill.set_width((rect.width() * f).max(r * 2.0));
         p.rect_filled(fill, r, accent(ui).dim);
     }
     p.rect_stroke(rect, r, Stroke::new(1.0, theme::BORDER), egui::StrokeKind::Inside);
@@ -636,7 +636,6 @@ const TAB_SLIDE: f32 = 0.18;
 /// A panel's pages (미디어 · 글자 · 전환): one row across the panel, the open
 /// one in bright words over an accent line, which slides when another is
 /// chosen. The words never move.
-
 pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[(T, &str)]) {
     let a = accent(ui);
     let h = 26.0;
@@ -677,6 +676,38 @@ pub fn panel_tabs<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: &mut T, items: &[
         p.rect_filled(Rect::from_min_max(egui::pos2(l, row.bottom() - 2.0), egui::pos2(rr, row.bottom())), 0.0, a.main);
     }
     ui.add_space(theme::space::S + theme::space::XS);
+}
+
+/// A part of a row that comes and goes as there is room for it. When
+/// `show` turns on it grows from nothing and fades in; when it turns off it
+/// shrinks and fades out, instead of jumping. Its full width, as drawn, is
+/// the answer (none while it is gone), to tell next time whether it fits.
+pub fn reveal(ui: &mut egui::Ui, id: egui::Id, show: bool, add: impl FnOnce(&mut egui::Ui)) -> Option<f32> {
+    let t = ui.ctx().animate_bool_with_time_and_easing(id, show, TAB_SLIDE, egui::emath::easing::cubic_out);
+    if t <= 0.0 {
+        return None;
+    }
+    let known: Option<f32> = ui.data(|d| d.get_temp(id));
+    let room = ui.available_rect_before_wrap();
+    // Only the part grown so far shows, from the side the row starts at.
+    let grown = known.unwrap_or(0.0) * t;
+    let shown = if ui.layout().main_dir() == egui::Direction::RightToLeft {
+        Rect::from_x_y_ranges(room.right() - grown..=room.right(), room.y_range())
+    } else {
+        Rect::from_x_y_ranges(room.left()..=room.left() + grown, room.y_range())
+    };
+    let mut child = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(room).layout(*ui.layout()));
+    child.set_clip_rect(child.clip_rect().intersect(shown));
+    child.multiply_opacity(t);
+    add(&mut child);
+    let full = child.min_rect().width();
+    ui.data_mut(|d| d.insert_temp(id, full));
+    if known.is_none() {
+        // Measured unseen this frame; it grows from the next.
+        ui.ctx().request_repaint();
+    }
+    ui.allocate_space(egui::vec2(grown, child.min_rect().height()));
+    Some(full)
 }
 
 /// One choice out of a few, as joined buttons across the room left. Each
@@ -741,6 +772,14 @@ fn joined<T: PartialEq + Copy>(ui: &mut egui::Ui, cur: Option<T>, items: &[(T, &
         }
     }
     picked
+}
+
+/// The cursor while the view itself is being dragged (panned or turned), so
+/// it is plain that the drawing is held and moves with the mouse: the
+/// grabbing hand (on Windows, which has no such cursor, the four arrows).
+/// Call it on each frame of the drag.
+pub fn holding_view(ctx: &egui::Context) {
+    ctx.set_cursor_icon(egui::CursorIcon::Grabbing);
 }
 
 #[cfg(test)]

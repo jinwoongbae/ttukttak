@@ -12,8 +12,7 @@ use crate::shared::lib::format::*;
 use ttukttak_ui::widgets::{Combo, check, choice, choose, number};
 
 /// What is selected and its properties, or the drawing's when nothing is.
-/// `view_height` sets how fast values change when dragged.
-pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
+pub fn show(ui: &mut egui::Ui, s: &mut Session) {
     ttukttak_ui::text::panel_title(ui, "속성");
     ui.add_space(2.0);
     ui.separator();
@@ -37,7 +36,7 @@ pub fn show(ui: &mut egui::Ui, s: &mut Session, view_height: f64) {
         if sel.len() == 1 {
             ui.add_space(8.0);
             ttukttak_ui::text::caption(ui, "형상");
-            geometry::props(ui, s, view_height, sel[0]);
+            geometry::props(ui, s, sel[0]);
         }
     });
 }

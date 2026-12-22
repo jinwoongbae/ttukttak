@@ -4090,6 +4090,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ttukttak-app"
+version = "0.1.0"
+dependencies = [
+ "egui",
+ "egui-winit",
+ "ron",
+ "ttukttak-ui",
+]
+
+[[package]]
 name = "ttukttak-cad"
 version = "0.4.2"
 dependencies = [
@@ -4109,6 +4119,7 @@ dependencies = [
  "spade",
  "tiny-skia 0.12.0",
  "ttf-parser",
+ "ttukttak-app",
  "ttukttak-ui",
  "winresource",
 ]
@@ -4125,6 +4136,7 @@ dependencies = [
  "serde_json",
  "tiny-skia 0.12.0",
  "ttf-parser",
+ "ttukttak-app",
  "ttukttak-ui",
  "winresource",
 ]
@@ -4145,6 +4157,7 @@ dependencies = [
  "serde_json",
  "tiny-skia 0.12.0",
  "ttf-parser",
+ "ttukttak-app",
  "ttukttak-ui",
  "unicode-linebreak",
  "ureq",

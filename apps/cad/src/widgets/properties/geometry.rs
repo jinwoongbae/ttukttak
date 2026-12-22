@@ -11,9 +11,9 @@ use glam::{DVec2, DVec3};
 use crate::shared::lib::format::*;
 use ttukttak_ui::widgets::{Combo, check, choice, choose, number};
 
-pub(super) fn props(ui: &mut egui::Ui, s: &mut Session, view_height: f64, i: usize) {
+pub(super) fn props(ui: &mut egui::Ui, s: &mut Session, i: usize) {
     let mut g = s.doc.entities[i].geom.clone();
-    let mut f = Rows { speed: (view_height / 400.0).max(1e-6), field: 0, changed: None };
+    let mut f = Rows { field: 0, changed: None };
     let styles = &s.doc.styles;
     egui::Grid::new(("geom_props", i)).num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| match &mut g {
         Geom::Insert(ins) => insert(ui, &mut f, ins, i),
@@ -56,10 +56,9 @@ pub(super) fn props(ui: &mut egui::Ui, s: &mut Session, view_height: f64, i: usi
     }
 }
 
-/// The rows' shared state: how fast numbers drag, and which value changed
-/// (numbered in order, so one drag is one undo step).
+/// The rows' shared state: which value changed (numbered in order, so one
+/// edit is one undo step).
 struct Rows {
-    speed: f64,
     field: u64,
     changed: Option<u64>,
 }

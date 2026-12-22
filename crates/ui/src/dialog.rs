@@ -34,6 +34,37 @@ pub fn open<R>(ctx: &egui::Context, id: &str, add: impl FnOnce(&mut egui::Ui) ->
     egui::Modal::new(egui::Id::unique(("ttukttak-dialog", id))).frame(frame()).show(ctx, add)
 }
 
+/// Says the program is at work (opening a file) so nobody wonders whether
+/// it is: a turning mark, what it is doing (`what`), on what (`on`, the
+/// file's name), the step it is at when the work says (`step`), and how
+/// long so far once that is a second or more. It keeps the rest out of
+/// reach and has no buttons: the program stops calling it when the work is
+/// done.
+pub fn busy(ctx: &egui::Context, id: &str, what: &str, on: &str, step: Option<&str>, seconds: f64) {
+    open(ctx, id, |ui| {
+        ui.set_min_width(320.0);
+        ui.set_max_width(520.0);
+        ui.horizontal(|ui| {
+            ui.add(egui::Spinner::new().size(22.0).color(accent(ui).main));
+            ui.add_space(space::L);
+            ui.vertical(|ui| {
+                title(ui, what);
+                message(ui, on);
+                let time = (seconds >= 1.0).then(|| format!("{}초", seconds as u64));
+                let line = match (step, time) {
+                    (Some(s), Some(t)) => Some(format!("{s}… {t}")),
+                    (Some(s), None) => Some(format!("{s}…")),
+                    (None, t) => t,
+                };
+                if let Some(line) = line {
+                    ui.add_space(space::S);
+                    ui.label(RichText::new(line).size(size::BODY).color(theme::TEXT));
+                }
+            });
+        });
+    });
+}
+
 /// The dialog's title, in 뚝딱체.
 pub fn title(ui: &mut egui::Ui, text: &str) {
     ui.label(RichText::new(text).font(theme::title_font(size::TITLE)).color(theme::TEXT));
@@ -126,7 +157,7 @@ pub fn confirm_save(ctx: &egui::Context, name: &str) -> Option<SaveChoice> {
 pub fn object_particle(word: &str) -> &'static str {
     match word.chars().last() {
         Some(c @ '가'..='힣') => {
-            if (c as u32 - '가' as u32) % 28 == 0 {
+            if (c as u32 - '가' as u32).is_multiple_of(28) {
                 "를"
             } else {
                 "을"

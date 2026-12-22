@@ -65,6 +65,8 @@ struct PageTex {
 pub struct App {
     /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
     perf: Option<ttukttak_ui::perf::Perf>,
+    /// Where the window was, without a minimized window's place.
+    window: ttukttak_app::window::WindowMemory,
     ed: Editor,
     fonts: FontDb,
     layout: Layout,
@@ -144,6 +146,8 @@ pub struct App {
     size_box: crate::features::font_size::ui::SizeBox,
     /// `--capture`: save a frame here, then quit.
     pub capture: Option<PathBuf>,
+    /// Documents being read in the background (ttukttak_app::opening).
+    opener: ttukttak_app::opening::Opener<Document>,
     /// `--type`: text typed in at the start (for checking).
     pub script: Option<String>,
     frames: u32,
@@ -168,25 +172,15 @@ impl App {
         let fonts = FontDb::system();
         theme::apply(&cc.egui_ctx, &fonts);
         let picker = FontPicker::new(&fonts, cc.storage.and_then(|st| st.get_string("font_favorites")));
-        let mut status = String::new();
-        let doc = match path {
-            Some(p) => match crate::entities::document::api::open(&p) {
-                Ok(d) => {
-                    status = skipped_message(&d);
-                    d
-                }
-                Err(e) => {
-                    status = e;
-                    Document::blank()
-                }
-            },
-            None => Document::blank(),
-        };
+        // The document given is read once the window is up (`open`).
+        let status = String::new();
+        let doc = Document::blank();
         crate::features::hanja::lib::warm_up();
         // Ctrl+=/- zoom the page, not the whole interface.
         cc.egui_ctx.options_mut(|o| o.zoom_with_keyboard = false);
         let mut app = App {
             perf: ttukttak_ui::perf::Perf::from_env(),
+            window: ttukttak_app::window::WindowMemory::load(cc.storage.and_then(|st| st.get_string(ttukttak_app::window::KEY))),
             ed: Editor::new(doc),
             fonts,
             layout: Layout::default(),
@@ -232,6 +226,7 @@ impl App {
             page_rects: Vec::new(),
             size_box: Default::default(),
             capture: None,
+            opener: ttukttak_app::opening::Opener::new(&cc.egui_ctx, "문서를 여는 중", |path, _| crate::entities::document::api::open(path)),
             script: None,
             frames: 0,
             shown_title: String::new(),
@@ -244,6 +239,9 @@ impl App {
             next_uid: 2,
         };
         app.relayout();
+        if let Some(p) = path {
+            app.open(p);
+        }
         app
     }
 
@@ -335,6 +333,10 @@ impl eframe::App for App {
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        match self.window.keep(storage.get_string(ttukttak_app::window::KEY), self.capture.is_some()) {
+            Some(v) => storage.set_string(ttukttak_app::window::KEY, v),
+            None => storage.remove_string(ttukttak_app::window::KEY),
+        }
         // Checking runs leave the user's settings alone.
         if self.capture.is_some() {
             return;
@@ -348,6 +350,7 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.window.watch(&ctx, self.capture.is_some());
         if let Some(p) = &mut self.perf {
             p.begin();
         }
@@ -358,19 +361,21 @@ impl eframe::App for App {
             self.shown_title = title;
         }
         self.frames += 1;
+        // A check run pictures the document, not the wait for it.
+        self.poll_open(self.capture.is_some());
         self.checks(&ctx);
         if self.capture.is_some() {
             self.capture_frame(&ctx);
         }
 
-        let doc_id = egui::Id::new("document");
+        let doc_id = egui::Id::unique("document");
         if ctx.memory(|m| m.has_focus(doc_id)) {
             self.doc_focus = true;
         }
         egui::Panel::top("toolbar").frame(ttukttak_ui::controls::toolbar_frame()).show(ui, |ui| self.toolbar(ui));
         egui::Panel::top("tabs").frame(ttukttak_ui::tabs::panel_frame()).show(ui, |ui| self.tab_bar(ui));
         // File shortcuts work wherever the focus is.
-        if !ctx.memory(|m| m.has_focus(egui::Id::new("document"))) {
+        if !ctx.memory(|m| m.has_focus(egui::Id::unique("document"))) {
             self.file_shortcuts(&ctx);
         }
         if self.find.is_some() {
@@ -400,6 +405,7 @@ impl eframe::App for App {
         self.recover_window(&ctx);
         self.autosave();
         self.page_window(&ctx);
+        self.opener.show(&ctx);
         if self.confirm_close {
             self.close_window(&ctx);
         }
@@ -433,14 +439,14 @@ impl App {
         // composed is finished first, so the input method's own list stays shut.
         if hanja_key_pressed()
             && ctx.input(|i| i.viewport().focused) != Some(false)
-            && ctx.memory(|m| m.has_focus(egui::Id::new("document")))
+            && ctx.memory(|m| m.has_focus(egui::Id::unique("document")))
             && !self.hanja.is_open()
         {
             self.commit_preedit();
             self.open_hanja();
         }
         if std::mem::take(&mut self.want_focus) {
-            ctx.memory_mut(|m| m.request_focus(egui::Id::new("document")));
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique("document")));
         }
     }
 
@@ -505,7 +511,7 @@ impl App {
         let in_doc = self.doc_fonts();
         if let Some(f) = self.picker.window(ctx, &mut self.fonts, &current, &in_doc) {
             self.set_font(f);
-            ctx.memory_mut(|m| m.request_focus(egui::Id::new("document")));
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique("document")));
         }
     }
 
@@ -517,7 +523,7 @@ impl App {
                 self.want_focus = true;
             }
             Some(crate::features::translate::ui::Outcome::NewDoc(doc, msg)) => {
-                self.new_tab(doc, msg);
+                self.new_tab(*doc, msg);
                 self.ed.mark_unsaved();
                 self.want_focus = true;
             }

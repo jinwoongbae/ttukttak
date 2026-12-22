@@ -20,32 +20,43 @@ impl App {
                 self.status = format!("이미 열려 있습니다: {}", path.display());
                 return;
             }
-            let loaded = api::load(&path);
-            if loaded.is_ok() && !self.untouched() {
-                self.new_tab();
-            }
-            match loaded {
-                Ok(p) => {
-                    self.player.pause();
-                    self.project = p;
-                    self.saved = self.project.clone();
-                    self.history = History::new(&self.project);
-                    self.path = Some(path.clone());
-                    self.playhead = 0.0;
-                    self.selected.clear();
-                    self.strips.clear();
-                    for m in self.project.media.clone() {
-                        self.library.ensure(&m);
-                    }
-                    let missing: Vec<String> = self.project.media.iter().filter(|m| !m.path.exists()).map(|m| m.name()).collect();
-                    self.status = if missing.is_empty() { format!("열었습니다: {}", path.display()) } else { format!("찾을 수 없는 파일 {}개: {}", missing.len(), missing.join(", ")) };
-                    self.timeline.scroll = 0.0;
-                    self.timeline.fit_later = true;
-                }
-                Err(e) => self.status = e,
-            }
+            self.opener.open(path);
         } else {
             self.importer.add(vec![path], Place::Library);
+        }
+    }
+
+    /// Takes a project read in the background, once it is. `wait`: until
+    /// it is (a check run).
+    pub(super) fn poll_open(&mut self, wait: bool) {
+        while let Some((path, got)) = self.opener.take(wait) {
+            self.finish_open(path, got);
+        }
+    }
+
+    fn finish_open(&mut self, path: PathBuf, loaded: Result<crate::entities::project::model::Project, String>) {
+        if loaded.is_ok() && !self.untouched() {
+            self.new_tab();
+        }
+        match loaded {
+            Ok(p) => {
+                self.player.pause();
+                self.project = p;
+                self.saved = self.project.clone();
+                self.history = History::new(&self.project);
+                self.path = Some(path.clone());
+                self.playhead = 0.0;
+                self.selected.clear();
+                self.strips.clear();
+                for m in self.project.media.clone() {
+                    self.library.ensure(&m);
+                }
+                let missing: Vec<String> = self.project.media.iter().filter(|m| !m.path.exists()).map(|m| m.name()).collect();
+                self.status = if missing.is_empty() { format!("열었습니다: {}", path.display()) } else { format!("찾을 수 없는 파일 {}개: {}", missing.len(), missing.join(", ")) };
+                self.timeline.scroll = 0.0;
+                self.timeline.fit_later = true;
+            }
+            Err(e) => self.status = e,
         }
     }
 

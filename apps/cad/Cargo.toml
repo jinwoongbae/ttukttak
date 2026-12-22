@@ -7,6 +7,7 @@ license = "GPL-3.0-or-later"
 
 [dependencies]
 ttukttak-ui = { path = "../../crates/ui" }
+ttukttak-app = { path = "../../crates/app" }
 boolmesh = "0.2.3"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 cfb = "0.17.0"

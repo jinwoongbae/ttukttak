@@ -47,6 +47,10 @@ fn main() {
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")).unwrap_or_default()),
         ..Default::default()
     };
+    // A settings file half written when the computer went off comes back.
+    if let Some(dir) = eframe::storage_dir("뚝딱문서") {
+        ttukttak_app::storage::mend(&dir.join("app.ron"));
+    }
     let r = eframe::run_native(
         "뚝딱문서",
         options,

@@ -93,6 +93,9 @@ impl App {
     fn navigate(&mut self, ui: &egui::Ui, resp: &egui::Response, rect: Rect, aspect: f64, now: f64) -> bool {
         let shift = ui.input(|i| i.modifiers.shift);
         let navigating = resp.dragged_by(egui::PointerButton::Middle) || resp.dragged_by(egui::PointerButton::Secondary);
+        if navigating {
+            ttukttak_ui::controls::holding_view(ui.ctx());
+        }
         if resp.dragged_by(egui::PointerButton::Secondary) || (resp.dragged_by(egui::PointerButton::Middle) && shift) {
             let d = resp.drag_delta();
             self.anim = None;
@@ -145,7 +148,7 @@ impl App {
             let mut p = proj.on_plane(sp, DVec3::ZERO, normal);
             let base = self.s.base();
             if self.s.wants_point() && self.osnap {
-                self.snap = pick::snap(&self.s.doc, &self.s.cache, &proj, sp, APERTURE, base);
+                self.snap = pick::snap(&self.s.doc, &self.s.cache, proj, sp, APERTURE, base);
                 if let Some(sn) = self.snap {
                     p = Some(sn.p);
                 }
@@ -160,7 +163,7 @@ impl App {
             }
             cursor = p;
             if !self.s.wants_point() || self.s.cmd.is_none() {
-                self.hover = pick::pick(&self.s.doc, &self.s.cache, &proj, sp, APERTURE * 0.7);
+                self.hover = pick::pick(&self.s.doc, &self.s.cache, proj, sp, APERTURE * 0.7);
             }
             if self.s.cmd.is_none() && !self.s.sel.is_empty() && self.s.sel.len() <= 400 {
                 'outer: for &i in &self.s.sel {
@@ -201,7 +204,7 @@ impl App {
             if let (Some(a), Some(b)) = (self.window_start.take(), ui.input(|i| i.pointer.interact_pos())) {
                 let crossing = b.x < a.x;
                 let to = |p: Pos2| DVec2::new(p.x as f64, p.y as f64);
-                let items = pick::in_rect(&self.s.doc, &self.s.cache, &proj, to(a), to(b), crossing);
+                let items = pick::in_rect(&self.s.doc, &self.s.cache, proj, to(a), to(b), crossing);
                 let remove = ui.input(|i| i.modifiers.shift);
                 self.s.select(items, remove);
             }
@@ -213,7 +216,7 @@ impl App {
                 }
             } else if self.s.wants_pick() {
                 let sp = resp.interact_pointer_pos().map(|p| DVec2::new(p.x as f64, p.y as f64));
-                let on = self.hover.zip(sp).and_then(|(i, sp)| pick::entity_distance(&self.s.doc, &self.s.cache, &proj, i, sp)).map(|(_, p)| p);
+                let on = self.hover.zip(sp).and_then(|(i, sp)| pick::entity_distance(&self.s.doc, &self.s.cache, proj, i, sp)).map(|(_, p)| p);
                 let at = on.or(cursor).unwrap_or(DVec3::ZERO);
                 self.s.feed(crate::entities::session::command::Input::Pick(self.hover, at));
             } else if let (Some((e, k)), true) = (self.hot_grip, self.s.cmd.is_none()) {

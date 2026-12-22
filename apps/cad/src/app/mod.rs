@@ -53,6 +53,8 @@ enum Pending {
 pub struct App {
     /// `TTUK_PERF`: frame timing (see `ttukttak_ui::perf`).
     perf: Option<ttukttak_ui::perf::Perf>,
+    /// Where the window was, without a minimized window's place.
+    window: ttukttak_app::window::WindowMemory,
     s: Session,
     report: LoadReport,
     camera: Camera,
@@ -95,6 +97,8 @@ pub struct App {
     /// `--capture`: save a frame here, then quit.
     pub capture: Option<PathBuf>,
     frames: u32,
+    /// Drawings being read in the background (ttukttak_app::opening).
+    opener: ttukttak_app::opening::Opener<(crate::entities::drawing::model::Document, LoadReport)>,
     /// Every open drawing; the one on screen is None (its state is in the fields above).
     tabs: Vec<Option<tabs::Tab>>,
     cur: usize,
@@ -104,6 +108,8 @@ impl App {
     /// `--demo <script> <fx>,<fy>`: run command-line input at start-up and
     /// pin a virtual cursor, so overlay states can be inspected.
     pub fn with_demo(mut self, script: &str, cursor: Option<(f32, f32)>) -> Self {
+        // The script works on the drawing given with it.
+        self.poll_open(true);
         if let Ok(text) = std::fs::read_to_string(script) {
             for line in text.trim_start_matches('\u{feff}').lines() {
                 let line = line.trim_end_matches('\r');
@@ -134,6 +140,7 @@ impl App {
         theme::apply(&cc.egui_ctx);
         let mut app = App {
             perf: ttukttak_ui::perf::Perf::from_env(),
+            window: ttukttak_app::window::WindowMemory::load(cc.storage.and_then(|st| st.get_string(ttukttak_app::window::KEY))),
             s: Session::new(commands::by_name),
             report: LoadReport::default(),
             camera: Camera { view_height: 400.0, ..Camera::default() },
@@ -167,6 +174,11 @@ impl App {
             text_edit: Default::default(),
             capture: None,
             frames: 0,
+            opener: ttukttak_app::opening::Opener::new(&cc.egui_ctx, "도면을 여는 중", |path, step| {
+                // Fonts named by the drawing are looked for next to it.
+                crate::entities::drawing::text::set_drawing_dir(path.parent());
+                crate::entities::drawing::api::dwg::load_path_with(path, step)
+            }),
             tabs: vec![None],
             cur: 0,
         };
@@ -194,6 +206,13 @@ impl App {
 }
 
 impl eframe::App for App {
+    fn save(&mut self, storage: &mut dyn eframe::Storage) {
+        match self.window.keep(storage.get_string(ttukttak_app::window::KEY), self.capture.is_some()) {
+            Some(v) => storage.set_string(ttukttak_app::window::KEY, v),
+            None => storage.remove_string(ttukttak_app::window::KEY),
+        }
+    }
+
     fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
         if let Some(p) = &mut self.perf {
             p.input(raw);
@@ -202,9 +221,12 @@ impl eframe::App for App {
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.window.watch(&ctx, self.capture.is_some());
         if let Some(p) = &mut self.perf {
             p.begin();
         }
+        // A check run pictures the drawing, not the wait for it.
+        self.poll_open(self.capture.is_some());
         let now = ctx.input(|i| i.time);
         self.follow_space();
         // Entering the block editor shows the whole block; leaving it
@@ -272,7 +294,7 @@ impl eframe::App for App {
         egui::Panel::bottom("status").frame(ttukttak_ui::tabs::status_frame()).show(ui, |ui| self.status_bar(ui));
         egui::Panel::bottom("cmdline").frame(strip_frame()).show(ui, |ui| self.command_line(ui, now));
         egui::Panel::left("layers").resizable(true).default_size(230.0).frame(ttukttak_ui::controls::side_panel_frame()).show(ui, |ui| self.layers.show(ui, &mut self.s));
-        egui::Panel::right("props").resizable(true).default_size(260.0).frame(ttukttak_ui::controls::side_panel_frame()).show(ui, |ui| crate::widgets::properties::show(ui, &mut self.s, self.camera.view_height));
+        egui::Panel::right("props").resizable(true).default_size(260.0).frame(ttukttak_ui::controls::side_panel_frame()).show(ui, |ui| crate::widgets::properties::show(ui, &mut self.s));
         egui::CentralPanel::no_frame().show(ui, |ui| self.viewport(ui, frame, now));
         self.dialogs(&ctx);
 

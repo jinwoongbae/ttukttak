@@ -16,7 +16,7 @@ pub enum Outcome {
     /// The document was changed.
     Edited,
     /// A translated copy, to open in a new tab (with a word for the status bar).
-    NewDoc(crate::entities::document::model::Document, String),
+    NewDoc(Box<crate::entities::document::model::Document>, String),
     /// Closed with nothing changed.
     Closed,
 }
@@ -243,7 +243,7 @@ impl Translate {
                 let mut doc = copy.doc;
                 doc.path = None;
                 let lang = api::LANGUAGES[self.lang].0;
-                Outcome::NewDoc(doc, format!("번역본({lang})입니다. 저장해 두세요"))
+                Outcome::NewDoc(Box::new(doc), format!("번역본({lang})입니다. 저장해 두세요"))
             } else {
                 model::apply(ed, &res, put == Put::Below);
                 Outcome::Edited
