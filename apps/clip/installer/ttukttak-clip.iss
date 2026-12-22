@@ -58,6 +58,8 @@ Source: "{#SrcDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 ; 영상을 읽고 내보내는 데 쓰는 FFmpeg (LGPL/GPL, ffmpeg\LICENSE.txt).
 Source: "{#SrcDir}\ffmpeg\*"; DestDir: "{app}\ffmpeg"; Flags: ignoreversion recursesubdirs
+; 뚝딱 시리즈 공용 글꼴 (SIL OFL, fonts\licenses).
+Source: "{#SrcDir}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"

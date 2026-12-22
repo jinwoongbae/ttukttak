@@ -30,6 +30,8 @@ Copy-Item LICENSE, README.md, THIRD_PARTY_NOTICES.md $out
 foreach ($f in 'ffmpeg.exe', 'ffprobe.exe', 'LICENSE.txt', 'README.md') {
     Copy-Item (Join-Path 'third_party\ffmpeg' $f) (Join-Path $out 'ffmpeg')
 }
+# The fonts every 뚝딱 program ships (crates/fonts).
+& (Join-Path $root '..\..\crates\fonts\scripts\ship_fonts.ps1') -Dest (Join-Path $out 'fonts')
 
 $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }

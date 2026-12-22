@@ -77,53 +77,6 @@ pub type Shaped = std::sync::Arc<Vec<(u32, u16, i32, i32, i32)>>;
 /// Past this many kept pieces they are all let go (long editing sessions).
 const SHAPED_MAX: usize = 50_000;
 
-/// Fonts HWP and Word documents often name that Windows does not have,
-/// with what to draw them with instead.
-const ALIASES: &[(&str, &[&str])] = &[
-    ("함초롬바탕", &["나눔명조", "바탕", "noto serif kr"]),
-    ("함초롬돋움", &["나눔고딕", "맑은 고딕", "noto sans kr"]),
-    ("한컴바탕", &["나눔명조", "바탕"]),
-    ("한컴돋움", &["나눔고딕", "맑은 고딕"]),
-    ("새바탕", &["바탕", "나눔명조"]),
-    ("새돋움", &["돋움", "나눔고딕"]),
-    ("새굴림", &["굴림", "나눔고딕"]),
-    ("신명조", &["나눔명조", "바탕"]),
-    ("중고딕", &["나눔고딕", "돋움"]),
-    ("hy신명조", &["나눔명조", "바탕"]),
-    ("hy견명조", &["나눔명조", "바탕"]),
-    ("hy중고딕", &["나눔고딕", "돋움"]),
-    ("hy견고딕", &["나눔고딕", "맑은 고딕"]),
-    ("hy헤드라인m", &["검은고딕", "black han sans", "나눔고딕"]),
-    ("휴먼명조", &["나눔명조", "바탕"]),
-    ("휴먼고딕", &["나눔고딕", "맑은 고딕"]),
-    ("나눔바른고딕", &["나눔고딕"]),
-    ("본고딕", &["noto sans kr"]),
-    ("본명조", &["noto serif kr"]),
-    ("source han sans kr", &["noto sans kr"]),
-    ("source han serif kr", &["noto serif kr"]),
-    ("바탕", &["나눔명조", "noto serif kr"]),
-    ("바탕체", &["나눔명조", "바탕"]),
-    ("돋움", &["나눔고딕", "맑은 고딕"]),
-    ("돋움체", &["나눔고딕코딩", "돋움"]),
-    ("굴림", &["나눔고딕", "맑은 고딕"]),
-    ("굴림체", &["나눔고딕코딩", "굴림"]),
-    ("궁서", &["나눔명조"]),
-    ("맑은 고딕", &["나눔고딕", "noto sans kr"]),
-    ("batang", &["바탕", "나눔명조"]),
-    ("dotum", &["돋움", "나눔고딕"]),
-    ("gulim", &["굴림", "나눔고딕"]),
-    ("malgun gothic", &["맑은 고딕", "나눔고딕"]),
-    // Metric-compatible stand-ins: lines break where Word breaks them.
-    ("calibri", &["carlito", "arial"]),
-    ("cambria", &["caladea", "times new roman"]),
-    ("times new roman", &["tinos"]),
-    ("courier new", &["cousine"]),
-    ("arial", &["arimo", "liberation sans", "맑은 고딕"]),
-    ("helvetica", &["arial", "arimo"]),
-    ("times", &["times new roman", "tinos"]),
-    ("courier", &["courier new", "cousine"]),
-];
-
 const FALLBACK: &[&str] = &["맑은 고딕", "malgun gothic", "나눔고딕", "noto sans kr", "segoe ui", "segoe ui symbol", "arial", "gulim", "굴림", "nirmala ui", "segoe ui emoji"];
 
 impl FontDb {
@@ -148,32 +101,18 @@ impl FontDb {
     }
 
     pub fn system() -> FontDb {
-        let mut dirs = Vec::new();
-        // The fonts that come with the program: next to the exe when
-        // installed, third_party in the source tree when run from cargo.
-        if let Ok(exe) = std::env::current_exe()
-            && let Some(d) = exe.parent() {
-                dirs.push(d.join("fonts"));
-            }
-        dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("third_party").join("fonts"));
-        // 뚝딱체 and its italic, kept in the repository (packaged into the
-        // same fonts folder next to the exe).
-        dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets").join("fonts"));
-        if let Some(w) = std::env::var_os("WINDIR") {
-            dirs.push(PathBuf::from(w).join("Fonts"));
-        } else {
-            dirs.push(PathBuf::from(r"C:\Windows\Fonts"));
-        }
-        if let Some(l) = std::env::var_os("LOCALAPPDATA") {
-            dirs.push(PathBuf::from(l).join(r"Microsoft\Windows\Fonts"));
-        }
+        // The fonts the series ships (next to the exe; the shared crate's
+        // when run from a build), the computer's, and the user's own.
+        let mut dirs = ttukttak_fonts::shipped_dirs();
+        let system = ttukttak_fonts::system_dirs();
+        let (windows, others) = system.split_first().expect("Windows' folder first");
+        dirs.push(windows.clone());
+        dirs.push(others[0].clone());
         if let Some(a) = std::env::var_os("APPDATA") {
             dirs.push(PathBuf::from(a).join("ttukttak-doc").join("fonts"));
         }
-        for d in ["/usr/share/fonts", "/System/Library/Fonts", "/Library/Fonts"] {
-            dirs.push(PathBuf::from(d));
-        }
-        let windows = std::env::var_os("WINDIR").map(|w| PathBuf::from(w).join("Fonts")).unwrap_or_else(|| PathBuf::from(r"C:\Windows\Fonts"));
+        dirs.extend(others[1..].iter().cloned());
+        let windows = windows.clone();
         let mut faces = Vec::new();
         for d in dirs {
             let from = faces.len();
@@ -266,15 +205,16 @@ impl FontDb {
             return *r;
         }
         let mut r = self.find_exact(&key.0, bold, italic);
-        if r.is_none()
-            && let Some((_, alts)) = ALIASES.iter().find(|(n, _)| *n == key.0) {
-                for a in alts.iter() {
-                    r = self.find_exact(a, bold, italic);
-                    if r.is_some() {
-                        break;
-                    }
+        if r.is_none() {
+            // Fonts documents often name that the computer lacks
+            // (ttukttak_fonts: the series' shared stand-ins).
+            for a in ttukttak_fonts::stand_ins(&key.0) {
+                r = self.find_exact(a, bold, italic);
+                if r.is_some() {
+                    break;
                 }
             }
+        }
         if r.is_none() {
             // A name with a weight word on it, like "HY헤드라인M": try the
             // usual Korean stand-ins by look.

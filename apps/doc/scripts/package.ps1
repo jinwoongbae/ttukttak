@@ -15,9 +15,6 @@ $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Se
 $name = "ttukttak-doc-$version-windows-x64"
 $out = Join-Path $root "dist\$name"
 
-# The fonts that ship with the program (checked by hash).
-& (Join-Path $PSScriptRoot 'fetch_fonts.ps1')
-
 if (-not $SkipBuild) {
     cargo build --release
     if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
@@ -27,9 +24,8 @@ if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null
 Copy-Item (Join-Path $target "release\ttukttak-doc.exe") $out
 Copy-Item LICENSE, README.md, THIRD_PARTY_NOTICES.md $out
-Copy-Item third_party\fonts (Join-Path $out 'fonts') -Recurse
-# 뚝딱체 (Bold, Bold Italic), the series' own typeface, from the repository.
-Copy-Item assets\fonts\* (Join-Path $out 'fonts') -Recurse -Force
+# The fonts every 뚝딱 program ships (crates/fonts).
+& (Join-Path $root '..\..\crates\fonts\scripts\ship_fonts.ps1') -Dest (Join-Path $out 'fonts')
 
 $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }

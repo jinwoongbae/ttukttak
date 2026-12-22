@@ -36,15 +36,12 @@ pub fn list_now() -> &'static [FontInfo] {
     LIST.get_or_init(scan)
 }
 
+/// The computer's fonts, then those the series ships (ttukttak_fonts), so
+/// the free ones are there to pick on every computer.
 fn dirs() -> Vec<PathBuf> {
-    let mut v = Vec::new();
-    if let Ok(w) = std::env::var("WINDIR") {
-        v.push(PathBuf::from(w).join("Fonts"));
-    }
-    if let Ok(l) = std::env::var("LOCALAPPDATA") {
-        v.push(PathBuf::from(l).join("Microsoft").join("Windows").join("Fonts"));
-    }
-    v.extend(["/usr/share/fonts", "/usr/local/share/fonts", "/Library/Fonts", "/System/Library/Fonts"].map(PathBuf::from));
+    let mut v = ttukttak_fonts::system_dirs();
+    v.push(PathBuf::from("/usr/local/share/fonts"));
+    v.extend(ttukttak_fonts::shipped_dirs());
     v
 }
 

@@ -1,0 +1,9 @@
+[package]
+name = "ttukttak-fonts"
+version = "0.1.0"
+edition = "2024"
+description = "뚝딱 시리즈가 함께 싣는 글꼴: 어디 있는지, 없는 글꼴을 무엇으로 대신하는지, 뚝딱체"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]

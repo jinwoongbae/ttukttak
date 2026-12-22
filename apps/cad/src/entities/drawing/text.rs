@@ -587,11 +587,9 @@ fn search_dirs(r: &Registry) -> Vec<PathBuf> {
     if let Some(d) = user_font_dir() {
         v.push(d);
     }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(d) = exe.parent()
-    {
-        v.push(d.join("fonts"));
-    }
+    // The fonts the series ships (next to the exe, or the shared crate's
+    // when run from a build).
+    v.extend(ttukttak_fonts::shipped_dirs());
     // AutoCAD and its viewers, when installed, ship the standard fonts.
     for root in ["C:\\Program Files\\Autodesk", "C:\\Program Files (x86)\\Autodesk"] {
         if let Ok(rd) = std::fs::read_dir(root) {
@@ -638,7 +636,13 @@ fn load_font(name: &str) -> Option<Arc<Loaded>> {
         }
         search_dirs(&r)
     };
-    let loaded = find_file(&dirs, name.trim()).and_then(|p| {
+    // A TrueType font the computer lacks (HY 글꼴, 맑은 고딕 on another
+    // system): a free one the series ships, of the same kind, in its place.
+    let found = find_file(&dirs, name.trim()).or_else(|| {
+        let ext = Path::new(name.trim()).extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+        matches!(ext.as_deref(), Some("ttf" | "ttc" | "otf")).then(|| ttukttak_fonts::stand_in_file(name.trim())).flatten()
+    });
+    let loaded = found.and_then(|p| {
         let ext = p.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         if ext == "shx" {
             std::fs::read(&p).ok().and_then(|d| ShxFont::parse(&d)).map(|f| Arc::new(Loaded::Shx(Arc::new(f))))
@@ -654,10 +658,13 @@ fn fallback() -> Option<Arc<TtfFont>> {
     if let Some(f) = &registry().lock().unwrap().fallback {
         return f.clone();
     }
-    let windir = std::env::var_os("WINDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Windows"));
+    let fonts = ttukttak_fonts::windows_fonts();
     let f = ["malgun.ttf", "gulim.ttc", "NotoSansKR-VF.ttf", "batang.ttc"]
         .iter()
-        .find_map(|n| TtfFont::load(&windir.join("Fonts").join(n)))
+        .map(|n| fonts.join(n))
+        // The 나눔고딕 the series ships, on a computer with none of those.
+        .chain(ttukttak_fonts::shipped("NanumGothic-Regular.ttf"))
+        .find_map(|p| TtfFont::load(&p))
         .map(Arc::new);
     registry().lock().unwrap().fallback = Some(f.clone());
     f

@@ -1,4 +1,4 @@
-﻿# Downloads the fonts 뚝딱문서 ships (scripts\fonts.txt) into third_party\fonts
+﻿# Downloads the free fonts every 뚝딱 program ships (scripts\fonts.txt) into third_party\fonts
 # and checks each file against scripts\fonts.sha256. Files already there
 # with the right hash are kept.
 #   powershell -ExecutionPolicy Bypass -File scripts\fetch_fonts.ps1

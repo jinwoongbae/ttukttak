@@ -41,7 +41,7 @@ cargo run --release -- [문서.hwpx]
 
 PC에 없는 글꼴은 비슷한 글꼴로 대신합니다. 함초롬바탕·한컴바탕·신명조 → 나눔명조(없으면 바탕), 함초롬돋움·한컴돋움·중고딕 → 나눔고딕(없으면 맑은 고딕), Calibri → Carlito, Cambria → Caladea, Times New Roman → Tinos처럼 글자 폭이 같은 글꼴로 바꿔 줄이 같은 곳에서 나뉘게 합니다.
 
-함께 설치되는 글꼴(모두 SIL Open Font License 1.1): 나눔고딕, 나눔명조, 나눔고딕코딩, 나눔손글씨 펜, Noto Sans KR, Noto Serif KR, 고운바탕, 고운돋움, IBM Plex Sans KR, 검은고딕(Black Han Sans), 도현, Carlito, Caladea, Tinos, Cousine. 목록과 받는 곳은 `scripts/fonts.txt`, 라이선스는 설치 폴더의 `fonts\licenses`에 있습니다. 저장소에는 넣지 않고 `scripts\fetch_fonts.ps1`이 받아서 해시로 확인합니다.
+함께 설치되는 글꼴(모두 SIL Open Font License 1.1): 나눔고딕, 나눔명조, 나눔고딕코딩, 나눔손글씨 펜, Noto Sans KR, Noto Serif KR, 고운바탕, 고운돋움, IBM Plex Sans KR, 검은고딕(Black Han Sans), 도현, Carlito, Caladea, Tinos, Cousine. 뚝딱 시리즈 세 프로그램이 같은 글꼴을 함께 설치합니다(`crates/fonts`). 목록과 받는 곳은 `crates/fonts/scripts/fonts.txt`, 라이선스는 설치 폴더의 `fonts\licenses`에 있습니다. 저장소에는 넣지 않고 `crates\fonts\scripts\fetch_fonts.ps1`이 받아서 해시로 확인합니다.
 
 ### 한자 변환
 
@@ -81,7 +81,7 @@ F8(또는 툴바의 "한/영")을 누르면 커서 앞 낱말이나 고른 글�
 powershell -ExecutionPolicy Bypass -File scripts\package.ps1
 ```
 
-글꼴을 받고(`third_party\fonts`), `dist\ttukttak-doc-<버전>-windows-x64\` 폴더와 같은 이름의 `.zip`을 만듭니다. [Inno Setup](https://jrsoftware.org/isdl.php) 7이 있으면 설치 파일 `dist\ttukttak-doc-<버전>-setup.exe`도 만듭니다(`installer\ttukttak-doc.iss`). 기본은 "나만 설치"(관리자 권한 없이)이고, hwp·hwpx·docx를 "연결 프로그램" 목록에 넣으며, 기본 프로그램으로 지정하는 것은 설치할 때 고를 수 있습니다(기본은 꺼짐).
+글꼴을 받고(`crates\fonts\third_party\fonts`), `dist\ttukttak-doc-<버전>-windows-x64\` 폴더와 같은 이름의 `.zip`을 만듭니다. [Inno Setup](https://jrsoftware.org/isdl.php) 7이 있으면 설치 파일 `dist\ttukttak-doc-<버전>-setup.exe`도 만듭니다(`installer\ttukttak-doc.iss`). 기본은 "나만 설치"(관리자 권한 없이)이고, hwp·hwpx·docx를 "연결 프로그램" 목록에 넣으며, 기본 프로그램으로 지정하는 것은 설치할 때 고를 수 있습니다(기본은 꺼짐).
 
 태그(`doc-v0.1.0` 등)를 올리면 GitHub Actions(저장소 맨 위의 `.github/workflows/release-doc.yml`)가 같은 방법으로 빌드해 릴리스를 만듭니다. 코드 서명: [Code signing policy](CODE_SIGNING_POLICY.md). SignPath Foundation의 무료 서명을 신청할 준비가 되어 있고, 승인 전까지는 서명이 없어 처음 실행할 때 Windows SmartScreen 경고가 뜰 수 있습니다.
 

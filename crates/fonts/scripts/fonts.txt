@@ -1,4 +1,4 @@
-# Fonts shipped with 뚝딱문서 (all SIL Open Font License 1.1): file, URL.
+# Fonts shipped with every 뚝딱 program (all SIL Open Font License 1.1): file, URL.
 # scripts/fetch_fonts.ps1 downloads them into third_party/fonts and checks
 # each against the SHA-256 in fonts.sha256.
 NanumGothic-Regular.ttf https://raw.githubusercontent.com/google/fonts/ff5f6bca9517e1875f133deba6cc680c1212a936/ofl/nanumgothic/NanumGothic-Regular.ttf

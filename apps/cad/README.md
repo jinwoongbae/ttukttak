@@ -53,14 +53,15 @@ C 런타임을 exe 안에 넣어 빌드하므로(`.cargo/config.toml`) Visual C+
 
 ### 글꼴
 
-도면의 문자 스타일이 지정한 SHX 글꼴(romans.shx, 한글 빅폰트 whgtxt.shx 등)을 다음 순서로 찾아 씁니다.
+도면의 문자 스타일이 지정한 글꼴(SHX: romans.shx, 한글 빅폰트 whgtxt.shx 등, TrueType: 맑은 고딕, HY 글꼴 등)을 다음 순서로 찾아 씁니다.
 
 1. 도면 파일이 있는 폴더 (그 안의 `fonts` 폴더 포함)
 2. `%APPDATA%\ttukttak-cad\fonts`
-3. 프로그램 폴더의 `fonts`
+3. 프로그램 폴더의 `fonts` (뚝딱 시리즈 공용 글꼴, `crates/fonts`)
 4. 설치된 AutoCAD의 `Fonts` 폴더
+5. Windows의 `Fonts` 폴더
 
-찾지 못한 글자는 맑은 고딕으로 그립니다. AutoCAD SHX 글꼴은 Autodesk 저작물이라 함께 배포하지 않습니다.
+컴퓨터에 없는 TrueType 글꼴은 함께 설치되는 무료 글꼴로 대신 그립니다: 명조·바탕 계열은 나눔명조, 고정폭은 나눔고딕코딩, 그 밖은 나눔고딕, Times New Roman·Courier New·Calibri·Cambria는 글자 폭이 같은 Tinos·Cousine·Carlito·Caladea. 그래서 어느 컴퓨터에서 열어도 같은 모습입니다(원래 글꼴과 폭이 똑같지는 않음). 찾지 못한 글자는 맑은 고딕(없으면 나눔고딕)으로 그립니다. AutoCAD SHX 글꼴과 맑은 고딕·HY 글꼴은 각 회사 저작물이라 함께 배포하지 않습니다.
 
 | 조작 | 동작 |
 |---|---|

@@ -232,8 +232,7 @@ mod tests {
     use super::*;
 
     fn font(name: &str) -> Option<Vec<u8>> {
-        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("third_party").join("fonts").join(name);
-        std::fs::read(p).ok()
+        std::fs::read(ttukttak_fonts::shipped(name)?).ok()
     }
 
     #[test]

@@ -8,18 +8,20 @@ use tiny_skia::{Path, PathBuilder, Rect};
 use crate::entities::project::model::{Align, TextFont, TextStyle};
 use crate::shared::lib::fonts;
 
-static BOLD: &[u8] = include_bytes!("../../../assets/fonts/Ttukttak-Bold.ttf");
-static BLACK: &[u8] = include_bytes!("../../../assets/fonts/Ttukttak-Black.ttf");
+use ttukttak_fonts::{TTUKTTAK_BLACK as BLACK, TTUKTTAK_BOLD as BOLD};
 
-/// An installed Korean font: the fallback and the plain choice.
+/// A plain Korean font: the fallback and the plain choice. The computer's
+/// 맑은 고딕, else the 나눔고딕 the series ships.
 fn system() -> Option<&'static [u8]> {
     static F: OnceLock<Option<Vec<u8>>> = OnceLock::new();
     F.get_or_init(|| {
-        let dir = std::env::var("WINDIR").map(|w| std::path::PathBuf::from(w).join("Fonts")).unwrap_or_else(|_| "C:/Windows/Fonts".into());
+        let dir = ttukttak_fonts::windows_fonts();
         ["malgunbd.ttf", "malgun.ttf", "NanumGothicBold.ttf", "NanumGothic.ttf"]
             .iter()
-            .chain(["/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "/System/Library/Fonts/AppleSDGothicNeo.ttc"].iter())
-            .find_map(|n| std::fs::read(dir.join(n)).ok())
+            .map(|n| dir.join(n))
+            .chain(["/usr/share/fonts/truetype/nanum/NanumGothicBold.ttf", "/System/Library/Fonts/AppleSDGothicNeo.ttc"].map(Into::into))
+            .chain(ttukttak_fonts::shipped("NanumGothic-Bold.ttf"))
+            .find_map(|p| std::fs::read(p).ok())
     })
     .as_deref()
 }

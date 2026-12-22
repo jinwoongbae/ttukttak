@@ -29,6 +29,9 @@ foreach ($f in 'dwg2dxf.exe', 'dwgread.exe', 'dxf2dwg.exe', 'libredwg-0.dll', 'l
     Copy-Item (Join-Path 'third_party\libredwg' $f) (Join-Path $out 'libredwg')
 }
 Copy-Item samples\sample.dxf, samples\sample.dwg (Join-Path $out 'samples')
+# The fonts every 뚝딱 program ships (crates/fonts): stand-ins for drawing
+# fonts the computer lacks.
+& (Join-Path $root '..\..\crates\fonts\scripts\ship_fonts.ps1') -Dest (Join-Path $out 'fonts')
 
 $zip = Join-Path $root "dist\$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }

@@ -59,6 +59,8 @@ Source: "{#SrcDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SrcDir}\libredwg\*"; DestDir: "{app}\libredwg"; Flags: ignoreversion
 Source: "{#SrcDir}\samples\*"; DestDir: "{app}\samples"; Flags: ignoreversion
+; 뚝딱 시리즈 공용 글꼴: 컴퓨터에 없는 도면 글꼴을 대신 (SIL OFL, fonts\licenses).
+Source: "{#SrcDir}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
