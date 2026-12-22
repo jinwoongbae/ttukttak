@@ -405,7 +405,7 @@ impl Ctx<'_> {
                             align: Align::Left,
                             out_margin: [0.0; 4],
                             repeat_header: false,
-                            inline: false,
+                            inline: false, wrap: false,
                         }));
                     }
                     "equation" => {
@@ -527,6 +527,7 @@ impl Ctx<'_> {
             out_margin: [o("left"), o("right"), o("top"), o("bottom")],
             repeat_header: e.attr("repeatHeader") == Some("1"),
             inline,
+            wrap: !inline && e.attr("textWrap") == Some("SQUARE"),
         }
     }
 }

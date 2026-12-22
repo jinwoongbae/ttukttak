@@ -1252,7 +1252,7 @@ impl Ctx {
             align: Align::Left,
             out_margin: [0.0; 4],
             repeat_header: false,
-            inline: false,
+            inline: false, wrap: false,
         }));
     }
 
@@ -1454,13 +1454,22 @@ impl Ctx {
             cells.push(cell);
         }
         let tind = tpr.and_then(|p| p.child("tblInd")).and_then(|w| width_of(w, text_width)).unwrap_or(0.0);
-        let align = match tpr.and_then(|p| val(p, "jc")) {
+        let mut align = match tpr.and_then(|p| val(p, "jc")) {
             Some("center") => Align::Center,
             Some("right" | "end") => Align::Right,
             _ => Align::Left,
         };
+        // A floating table (text wrapping "around"): its side from tblpXSpec.
+        let float = tpr.and_then(|p| p.child("tblpPr"));
+        if let Some(f) = float {
+            align = match f.attr("tblpXSpec") {
+                Some("right" | "outside") => Align::Right,
+                Some("center") => Align::Center,
+                _ => Align::Left,
+            };
+        }
         heights.resize(nrows, 0.0);
-        Table { col_widths, row_heights: heights, cells, align, out_margin: [tind.max(0.0), 0.0, 0.0, 0.0], repeat_header, inline: false }
+        Table { col_widths, row_heights: heights, cells, align, out_margin: [tind.max(0.0), 0.0, 0.0, 0.0], repeat_header, inline: false, wrap: float.is_some() }
     }
 }
 

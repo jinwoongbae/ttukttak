@@ -41,6 +41,22 @@ pub enum Icon {
     Merge,
     /// 파일 끼워 넣기: a page going into the text.
     InsertFile,
+    /// 줄·칸 넣기: a table with a plus.
+    CellsAdd,
+    /// 줄·칸 지우기: a table with a cross.
+    CellsDelete,
+    /// 칸 합치기: two cells pushed into one.
+    CellsMerge,
+    /// 칸 나누기: one cell pulled into two.
+    CellsSplit,
+    /// 테두리: a grid with its outline drawn strong.
+    CellLines,
+    /// 세로 정렬: a line of text in the middle of a cell.
+    CellVAlign,
+    /// 표 전체 선택: a table inside a dashed frame.
+    TablePick,
+    /// 글 배치: a small table with lines of text beside it.
+    TableWrap,
 }
 
 impl ttukttak_ui::icons::Paint for Icon {
@@ -83,6 +99,88 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             page();
             line(at(12.5, 11.0), at(12.5, 18.0), Stroke::new(st.width, accent));
             line(at(9.0, 14.5), at(16.0, 14.5), Stroke::new(st.width, accent));
+        }
+        Icon::CellsAdd | Icon::CellsDelete | Icon::TablePick => {
+            // A small 3×3 table …
+            let r = Rect::from_min_max(at(3.0, 3.0), at(16.0, 16.0));
+            p.rect_stroke(r, 1.0 * s, st, StrokeKind::Middle);
+            for k in [7.33, 11.67] {
+                line(at(3.0, k), at(16.0, k), thin);
+                line(at(k, 3.0), at(k, 16.0), thin);
+            }
+            let a = Stroke::new(st.width, accent);
+            match icon {
+                // … with a plus,
+                Icon::CellsAdd => {
+                    line(at(18.5, 14.0), at(18.5, 22.0), a);
+                    line(at(14.5, 18.0), at(22.5, 18.0), a);
+                }
+                // … with a cross,
+                Icon::CellsDelete => {
+                    line(at(15.0, 15.0), at(21.5, 21.5), a);
+                    line(at(21.5, 15.0), at(15.0, 21.5), a);
+                }
+                // … picked whole (a frame around it, lit inside).
+                _ => {
+                    p.rect_filled(r, 0.0, accent.gamma_multiply(0.35));
+                    for (x1, y1, x2, y2) in [(1.0, 1.0, 18.0, 1.0), (18.0, 1.0, 18.0, 18.0), (18.0, 18.0, 1.0, 18.0), (1.0, 18.0, 1.0, 1.0)] {
+                        let (a0, b0) = (at(x1, y1), at(x2, y2));
+                        for i in 0..4 {
+                            let t0 = i as f32 / 4.0;
+                            let t1 = t0 + 0.14;
+                            line(a0.lerp(b0, t0), a0.lerp(b0, t1), a);
+                        }
+                    }
+                    poly(&[(15.0, 15.0), (22.0, 19.0), (18.6, 19.6), (20.5, 23.0)], false, a);
+                }
+            }
+        }
+        Icon::CellsMerge | Icon::CellsSplit => {
+            let r = Rect::from_min_max(at(2.0, 5.0), at(22.0, 19.0));
+            p.rect_stroke(r, 1.5 * s, st, StrokeKind::Middle);
+            let a = Stroke::new(st.width, accent);
+            if icon == Icon::CellsSplit {
+                // The middle line back, arrows going out.
+                line(at(12.0, 5.0), at(12.0, 19.0), thin);
+                poly(&[(7.5, 12.0), (4.5, 12.0)], false, a);
+                poly(&[(6.0, 10.5), (4.5, 12.0), (6.0, 13.5)], false, a);
+                poly(&[(16.5, 12.0), (19.5, 12.0)], false, a);
+                poly(&[(18.0, 10.5), (19.5, 12.0), (18.0, 13.5)], false, a);
+            } else {
+                // Arrows coming together where the line was.
+                poly(&[(4.5, 12.0), (10.0, 12.0)], false, a);
+                poly(&[(8.5, 10.5), (10.0, 12.0), (8.5, 13.5)], false, a);
+                poly(&[(19.5, 12.0), (14.0, 12.0)], false, a);
+                poly(&[(15.5, 10.5), (14.0, 12.0), (15.5, 13.5)], false, a);
+            }
+        }
+        Icon::CellLines => {
+            let r = Rect::from_min_max(at(3.0, 3.0), at(21.0, 21.0));
+            for k in [9.0, 15.0] {
+                line(at(3.0, k), at(21.0, k), thin);
+                line(at(k, 3.0), at(k, 21.0), thin);
+            }
+            p.rect_stroke(r, 0.5 * s, Stroke::new(st.width * 1.3, accent), StrokeKind::Middle);
+        }
+        Icon::TableWrap => {
+            let r = Rect::from_min_max(at(2.5, 4.0), at(11.5, 13.0));
+            p.rect_filled(r, 0.0, accent.gamma_multiply(0.45));
+            p.rect_stroke(r, 1.0 * s, st, StrokeKind::Middle);
+            line(at(2.5, 8.5), at(11.5, 8.5), thin);
+            line(at(7.0, 4.0), at(7.0, 13.0), thin);
+            for y in [5.0, 9.0, 13.0] {
+                line(at(14.5, y), at(21.5, y), thin);
+            }
+            line(at(2.5, 17.0), at(21.5, 17.0), thin);
+            line(at(2.5, 21.0), at(15.0, 21.0), thin);
+        }
+        Icon::CellVAlign => {
+            let r = Rect::from_min_max(at(3.0, 2.5), at(21.0, 21.5));
+            p.rect_stroke(r, 1.5 * s, st, StrokeKind::Middle);
+            let a = Stroke::new(st.width, accent);
+            line(at(6.5, 12.0), at(17.5, 12.0), a);
+            poly(&[(10.0, 5.5), (12.0, 8.0), (14.0, 5.5)], false, thin);
+            poly(&[(10.0, 18.5), (12.0, 16.0), (14.0, 18.5)], false, thin);
         }
         Icon::Merge => {
             // Two small sheets, joined into the big one below.

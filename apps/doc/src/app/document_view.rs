@@ -145,7 +145,9 @@ impl App {
             }
             let painter = ui.painter_at(ui.clip_rect());
             self.paint_pages(ui, ctx, &painter, area, avail, s);
-            self.paint_selection(&painter, s);
+            if !self.paint_picked(&painter, s) {
+                self.paint_selection(&painter, s);
+            }
             let focused = resp.has_focus();
             self.caret(ui, ctx, &painter, area, focused);
             // A selected picture: a frame, and a handle at its corner to resize it.
@@ -289,7 +291,8 @@ impl App {
     fn caret(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, painter: &egui::Painter, area: Rect, focused: bool) {
         if let Some(cr) = self.caret_screen() {
             let on = (self.blink.elapsed().as_millis() / 530).is_multiple_of(2);
-            if (focused && (on || !self.preedit.is_empty())) || self.capture.is_some() {
+            // Cells picked as a block show no caret (as in 한글 and Word).
+            if self.ed.cells.is_none() && ((focused && (on || !self.preedit.is_empty())) || self.capture.is_some()) {
                 painter.line_segment([cr.center_top(), cr.center_bottom()], Stroke::new(1.5, Color32::BLACK));
             }
             if focused {
@@ -310,11 +313,20 @@ impl App {
 
     /// Clicks and drags: the caret, selecting, pictures, words and paragraphs.
     fn mouse(&mut self, ui: &mut egui::Ui, resp: &egui::Response, s: f32) {
+        // A table's line taken to make a column or row bigger.
+        if !self.pic_handle.dragging() && self.table_lines(ui, resp, s) {
+            self.dragging = false;
+            return;
+        }
         if let Some(pos) = resp.interact_pointer_pos()
             && !self.pic_handle.dragging()
         {
             let shift = ui.input(|i| i.modifiers.shift);
-            if resp.drag_started() || resp.clicked() || (resp.dragged() && self.dragging) {
+            // From one cell into another: cells picked as a block.
+            if (resp.dragged() || (resp.clicked() && shift)) && self.pick_cells(ui, resp, s) {
+                self.dragging = resp.dragged();
+                self.blink = Instant::now();
+            } else if resp.drag_started() || resp.clicked() || (resp.dragged() && self.dragging) {
                 if let Some((pi, pr)) = self.page_rects.iter().enumerate().min_by(|a, b| dist(a.1, pos).total_cmp(&dist(b.1, pos))) {
                     // A drag starts where the button went down, not where it was first noticed.
                     if resp.drag_started() && !shift

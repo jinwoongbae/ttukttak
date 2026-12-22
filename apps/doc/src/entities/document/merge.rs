@@ -123,7 +123,7 @@ mod tests {
         p.runs.push(Run::text(text, cs));
         p.runs.push(Run { kind: RunKind::Picture(Picture { image, width: 10.0, height: 10.0 }), cs });
         let cell = Cell { row: 0, col: 0, rows: 1, cols: 1, blocks: vec![Block::Para(p.clone())], bf, valign: VAlign::Top, margin: [0.0; 4] };
-        let t = Table { col_widths: vec![100.0], row_heights: vec![20.0], cells: vec![cell], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false };
+        let t = Table { col_widths: vec![100.0], row_heights: vec![20.0], cells: vec![cell], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false, wrap: false };
         d.sections[0].blocks = vec![Block::Para(p), Block::Table(t)];
         if wide {
             d.sections[0].page.width = 842.0;

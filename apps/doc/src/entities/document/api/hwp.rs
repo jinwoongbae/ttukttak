@@ -664,7 +664,7 @@ impl Ctx<'_> {
                 align: Align::Left,
                 out_margin: [0.0; 4],
                 repeat_header: false,
-                inline: false,
+                inline: false, wrap: false,
             }));
             return;
         } else {
@@ -728,6 +728,8 @@ impl Ctx<'_> {
             out_margin: [o(0), o(1), o(2), o(3)],
             repeat_header: u32_at(t, 0) & 4 != 0,
             inline: props & 1 != 0,
+            // 텍스트 배치 (bits 21–23): 0 is 어울림.
+            wrap: props & 1 == 0 && (props >> 21) & 7 == 0,
         })
     }
 }

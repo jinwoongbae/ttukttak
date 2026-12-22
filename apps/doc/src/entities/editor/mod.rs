@@ -2,6 +2,7 @@
 
 use crate::entities::document::model::*;
 
+mod cells;
 mod find;
 mod lists;
 mod pages;
@@ -10,6 +11,7 @@ mod styles;
 mod tables;
 mod text;
 
+pub use cells::{CellPick, Lines};
 pub use lists::{ListKind, list_mark};
 pub use styles::PARA_KINDS;
 pub use text::count_letters;
@@ -30,6 +32,8 @@ pub struct Editor {
     pub caret: Pos,
     /// The other end of the selection, when there is one.
     pub anchor: Option<Pos>,
+    /// Table cells picked as a block (then there is no text selection).
+    pub cells: Option<CellPick>,
     undo: Vec<Snap>,
     redo: Vec<Snap>,
     /// Changed since opened or saved.
@@ -76,6 +80,7 @@ impl Editor {
             doc,
             caret: Pos { path: first, off: 0 },
             anchor: None,
+            cells: None,
             undo: Vec::new(),
             redo: Vec::new(),
             dirty: false,
@@ -137,7 +142,10 @@ impl Editor {
 
     /// Ends an edit: marks the document changed (or not, if back to how it
     /// was saved). For features that change the document themselves.
+    /// After every change. Cells picked are let go (their numbers may have
+    /// changed); a change of their look puts them back (`keeping_pick`).
     pub(crate) fn changed(&mut self) {
+        self.cells = None;
         self.dirty = !self.same_as_clean();
         self.version += 1;
     }
@@ -176,6 +184,7 @@ impl Editor {
         self.redo.push(Snap { doc: std::mem::replace(&mut self.doc, s.doc), caret: self.caret.clone() });
         self.caret = s.caret;
         self.anchor = None;
+        self.cells = None;
         self.typing = false;
         self.changed();
         self.clamp();
@@ -189,6 +198,7 @@ impl Editor {
         self.undo.push(Snap { doc: std::mem::replace(&mut self.doc, s.doc), caret: self.caret.clone() });
         self.caret = s.caret;
         self.anchor = None;
+        self.cells = None;
         self.typing = false;
         self.changed();
         self.clamp();
@@ -209,6 +219,7 @@ impl Editor {
     }
 
     pub fn set_caret(&mut self, p: Pos, extend: bool) {
+        self.cells = None;
         if extend {
             if self.anchor.is_none() {
                 self.anchor = Some(self.caret.clone());
@@ -228,6 +239,7 @@ impl Editor {
     }
 
     pub fn select_all(&mut self) {
+        self.cells = None;
         self.refresh_order();
         let (Some(first), Some(last)) = (self.order.first().cloned(), self.order.last().cloned()) else { return };
         let n = self.para_len(&last);
@@ -309,6 +321,9 @@ impl Editor {
     /// The selection's content with its styles (text runs, tabs and line
     /// breaks; pictures and other objects make it plain text only).
     pub fn selected_rich(&mut self) -> Option<RichClip> {
+        if self.cells.is_some() {
+            return None;
+        }
         let (a, b) = self.selection()?;
         let text = self.selected_text();
         let (ia, ib) = (self.index_of(&a.path), self.index_of(&b.path));
@@ -519,6 +534,9 @@ impl Editor {
     }
 
     pub fn delete_selection(&mut self) {
+        if self.clear_picked() {
+            return;
+        }
         if self.selection().is_some() {
             self.begin(false);
             self.delete_selection_inner();
@@ -531,6 +549,8 @@ impl Editor {
         if text.is_empty() {
             return;
         }
+        // Typing with cells picked writes in the cell the drag ended in.
+        self.cells = None;
         let typing = !text.contains('\n') && text.chars().count() <= 2 && self.selection().is_none();
         if typing && !self.joins(EditKind::Insert, text.chars().next()) {
             self.typing = false;
@@ -653,6 +673,9 @@ impl Editor {
     }
 
     pub fn backspace(&mut self) {
+        if self.clear_picked() {
+            return;
+        }
         if self.selection().is_some() {
             return self.delete_selection();
         }
@@ -709,6 +732,9 @@ impl Editor {
     }
 
     pub fn delete(&mut self) {
+        if self.clear_picked() {
+            return;
+        }
         if self.selection().is_some() {
             return self.delete_selection();
         }
@@ -738,6 +764,9 @@ impl Editor {
     }
 
     pub fn selected_text(&mut self) -> String {
+        if let Some(t) = self.picked_text() {
+            return t;
+        }
         let Some((a, b)) = self.selection() else { return String::new() };
         let (ia, ib) = (self.index_of(&a.path), self.index_of(&b.path));
         let mut out = String::new();
@@ -757,6 +786,20 @@ impl Editor {
 
     /// Changes the character style of the selection, or of what is typed next.
     pub fn restyle(&mut self, f: &dyn Fn(&mut CharStyle)) {
+        // Picked cells: every letter in them.
+        if let Some(paths) = self.picked_paras() {
+            self.begin(false);
+            for p in paths {
+                let n = self.para_len(&p);
+                let mut styles = std::mem::take(&mut self.doc.char_styles);
+                if let Some(para) = self.doc.para_mut(&p) {
+                    para.restyle(0, n, &mut styles, f);
+                }
+                self.doc.char_styles = styles;
+            }
+            self.keeping_pick(Self::changed);
+            return;
+        }
         let Some((a, b)) = self.selection() else {
             // What is typed next starts a new undo step.
             self.typing = false;
@@ -783,6 +826,19 @@ impl Editor {
     /// Changes the paragraph style of every paragraph touched by the selection.
     pub fn restyle_paras(&mut self, f: &dyn Fn(&mut ParaStyle)) {
         self.begin(false);
+        if let Some(paths) = self.picked_paras() {
+            for p in paths {
+                let Some(ps) = self.doc.para(&p).map(|x| x.ps) else { continue };
+                let mut s = self.doc.para_styles.get(ps).cloned().unwrap_or_default();
+                f(&mut s);
+                let n = intern(&mut self.doc.para_styles, s);
+                if let Some(para) = self.doc.para_mut(&p) {
+                    para.ps = n;
+                }
+            }
+            self.keeping_pick(Self::changed);
+            return;
+        }
         let (ia, ib) = match self.selection() {
             Some((a, b)) => (self.index_of(&a.path), self.index_of(&b.path)),
             None => {
@@ -884,6 +940,20 @@ impl Editor {
         }
         let parent = &p[..p.len() - 1];
         Some((parent[..parent.len() - 1].to_vec(), parent[parent.len() - 1]))
+    }
+
+    /// The width a table at `tpath` has to fit in: the page's text width,
+    /// or inside a cell that cell's width less its margins.
+    fn room_for_table(&self, tpath: &[usize]) -> Option<f32> {
+        if tpath.len() <= 2 {
+            return self.doc.sections.get(*tpath.first()?).map(|s| s.page.text_width());
+        }
+        let (outer, ci) = (&tpath[..tpath.len() - 2], tpath[tpath.len() - 2]);
+        let (last, parent) = outer.split_last()?;
+        let Block::Table(t) = self.doc.blocks_at(parent)?.get(*last)? else { return None };
+        let c = t.cells.get(ci)?;
+        let w: f32 = t.col_widths.iter().skip(c.col).take(c.cols).sum();
+        Some((w - c.margin[0] - c.margin[1]).max(20.0))
     }
 
     fn table_mut(&mut self, tpath: &[usize]) -> Option<&mut Table> {
@@ -1008,7 +1078,7 @@ impl Editor {
                 cells.push(Cell { row: r, col: c, rows: 1, cols: 1, blocks: vec![Block::Para(Para::new(ps))], bf, valign: VAlign::Center, margin: [1.4, 1.4, 1.4, 1.4] });
             }
         }
-        let t = Table { col_widths: vec![width / cols as f32; cols], row_heights: vec![20.0; rows], cells, align: Align::Left, out_margin: [0.0, 0.0, 3.0, 3.0], repeat_header: false, inline: false };
+        let t = Table { col_widths: vec![width / cols as f32; cols], row_heights: vec![20.0; rows], cells, align: Align::Left, out_margin: [0.0, 0.0, 3.0, 3.0], repeat_header: false, inline: false, wrap: false };
         let parent = path[..depth].to_vec();
         let idx = path[depth];
         if let Some(blocks) = self.doc.blocks_at_mut(&parent) {
@@ -1075,9 +1145,9 @@ impl Editor {
             if hidden {
                 continue;
             }
-            let like = t.cells.iter().find(|x| x.row <= template_row && template_row < x.row + x.rows && x.col <= col && col < x.col + x.cols).cloned();
-            let (bf, valign, margin) = like.map(|l| (l.bf, l.valign, l.margin)).unwrap_or((c.bf, c.valign, c.margin));
-            t.cells.push(Cell { row: at, col, rows: 1, cols: 1, blocks: vec![Block::Para(Para::new(ps))], bf, valign, margin });
+            let like = t.cells.iter().find(|x| x.row <= template_row && template_row < x.row + x.rows && x.col <= col && col < x.col + x.cols).unwrap_or(&c);
+            let cell = blank_like(like, (at, col), ps);
+            t.cells.push(cell);
         }
         let h = t.row_heights.get(c.row).copied().unwrap_or(20.0).min(30.0);
         t.row_heights.insert(at.min(t.row_heights.len()), h);
@@ -1087,9 +1157,11 @@ impl Editor {
         self.clamp();
     }
 
-    /// Adds a column right (or left) of the caret's cell, taking its width from that column.
+    /// Adds a column right (or left) of the caret's cell, as wide as the
+    /// caret's column; the table shrinks evenly only if it would not fit.
     pub fn add_col(&mut self, right: bool) {
         let Some((tp, ci)) = self.table_here() else { return };
+        let room = self.room_for_table(&tp);
         self.begin(false);
         let ps = self.para_style_here();
         let Some(t) = self.table_mut(&tp) else { return };
@@ -1105,61 +1177,103 @@ impl Editor {
                 covered[cell.row.min(rows)..(cell.row + cell.rows).min(rows)].fill(true);
             }
         }
+        // Each new cell looks like its neighbour in the row, on the side it was added from.
+        let src = if right { at.saturating_sub(1) } else { at + 1 };
         for (row, &hidden) in covered.iter().enumerate() {
-            if !hidden {
-                t.cells.push(Cell { row, col: at, rows: 1, cols: 1, blocks: vec![Block::Para(Para::new(ps))], bf: c.bf, valign: c.valign, margin: c.margin });
+            if hidden {
+                continue;
+            }
+            let like = t.cells.iter().find(|x| x.row <= row && row < x.row + x.rows && x.col <= src && src < x.col + x.cols).unwrap_or(&c);
+            let cell = blank_like(like, (row, at), ps);
+            t.cells.push(cell);
+        }
+        // As wide as that column if there is room; else as wide as the room
+        // left (the others kept, so their text does not wrap); all narrower
+        // together only when hardly any room is left (as Word does).
+        let next = if right { at.saturating_sub(1) } else { at };
+        let mut w = t.col_widths.get(next.min(t.col_widths.len().saturating_sub(1))).copied().unwrap_or(40.0);
+        if let Some(room) = room {
+            let free = room - t.width();
+            if free < w && free >= MIN_NEW_COL {
+                w = free;
             }
         }
-        // Split the source column's width so the table keeps its size.
-        let src = c.col.min(t.col_widths.len() - 1);
-        let half = t.col_widths[src] / 2.0;
-        t.col_widths[src] = half;
-        t.col_widths.insert(at.min(t.col_widths.len()), half);
+        t.col_widths.insert(at.min(t.col_widths.len()), w);
+        if let Some(room) = room {
+            let total = t.width();
+            if total > room {
+                let k = room / total;
+                for cw in &mut t.col_widths {
+                    *cw *= k;
+                }
+            }
+        }
         self.sort_cells(&tp);
         self.changed();
         self.refresh_order();
         self.clamp();
     }
 
-    /// Deletes the caret's row (the whole table when it is the last one).
+    /// Deletes the caret's row, or the picked cells' rows (the whole table
+    /// when no row would be left).
     pub fn delete_row(&mut self) {
         let Some((tp, ci)) = self.table_here() else { return };
+        let span = self.picked_box_of(&tp, ci, true);
         self.begin(false);
         let Some(t) = self.table_mut(&tp) else { return };
-        let r = t.cells[ci].row;
-        if t.rows() <= 1 {
+        if span.len() >= t.rows() {
             return self.delete_table_at(tp);
         }
-        t.cells.retain(|c| !(c.row == r && c.rows == 1));
-        for c in &mut t.cells {
-            if c.row > r {
-                c.row -= 1;
-            } else if c.row + c.rows > r {
-                c.rows -= 1;
+        for &r in span.iter().rev() {
+            t.cells.retain(|c| !(c.row == r && c.rows == 1));
+            for c in &mut t.cells {
+                if c.row > r {
+                    c.row -= 1;
+                } else if c.row + c.rows > r {
+                    c.rows -= 1;
+                }
             }
+            t.row_heights.remove(r);
         }
-        t.row_heights.remove(r);
         self.after_table_change(tp);
     }
 
+    /// Deletes the caret's column, or the picked cells' columns.
     pub fn delete_col(&mut self) {
         let Some((tp, ci)) = self.table_here() else { return };
+        let span = self.picked_box_of(&tp, ci, false);
         self.begin(false);
         let Some(t) = self.table_mut(&tp) else { return };
-        let col = t.cells[ci].col;
-        if t.col_widths.len() <= 1 {
+        if span.len() >= t.col_widths.len() {
             return self.delete_table_at(tp);
         }
-        t.cells.retain(|c| !(c.col == col && c.cols == 1));
-        for c in &mut t.cells {
-            if c.col > col {
-                c.col -= 1;
-            } else if c.col + c.cols > col {
-                c.cols -= 1;
+        for &col in span.iter().rev() {
+            t.cells.retain(|c| !(c.col == col && c.cols == 1));
+            for c in &mut t.cells {
+                if c.col > col {
+                    c.col -= 1;
+                } else if c.col + c.cols > col {
+                    c.cols -= 1;
+                }
             }
+            t.col_widths.remove(col);
         }
-        t.col_widths.remove(col);
         self.after_table_change(tp);
+    }
+
+    /// The rows (or columns) to delete: the picked cells', else the caret's
+    /// cell's first one.
+    fn picked_box_of(&mut self, tp: &[usize], ci: usize, rows: bool) -> Vec<usize> {
+        if self.cells.is_some()
+            && let Some((t, [r0, c0, r1, c1])) = self.picked_box()
+            && t == tp
+        {
+            self.cells = None;
+            return if rows { (r0..r1).collect() } else { (c0..c1).collect() };
+        }
+        let Some(t) = self.table_mut(tp) else { return Vec::new() };
+        let c = &t.cells[ci];
+        vec![if rows { c.row } else { c.col }]
     }
 
     pub fn delete_table(&mut self) {
@@ -1286,6 +1400,23 @@ fn insert_with_breaks(p: &mut Para, at: usize, text: &str, cs: usize) -> usize {
 fn find_chars(text: &[char], q: &[char], from: usize, until: usize) -> Option<usize> {
     let last = text.len().checked_sub(q.len())?;
     (from..=last).find(|&i| (i < until || until >= text.len()) && text[i..i + q.len()] == *q)
+}
+
+/// The narrowest a new column is made to fit the room beside a table (pt);
+/// with less room the whole table is made narrower instead.
+const MIN_NEW_COL: f32 = 36.0;
+
+/// An empty cell at `at` that looks like `like`: its lines and fill, its
+/// margins, and its first paragraph's style and letters (an empty run
+/// keeps them for what is typed), so a row or column added to a table
+/// matches the cells around it.
+fn blank_like(like: &Cell, at: (usize, usize), fallback_ps: usize) -> Cell {
+    let first = like.blocks.iter().find_map(|b| if let Block::Para(p) = b { Some(p) } else { None });
+    let mut para = Para::new(first.map_or(fallback_ps, |p| p.ps));
+    if let Some(cs) = first.and_then(|p| p.runs.first()).map(|r| r.cs) {
+        para.runs.push(Run::text("", cs));
+    }
+    Cell { row: at.0, col: at.1, rows: 1, cols: 1, blocks: vec![Block::Para(para)], bf: like.bf, valign: like.valign, margin: like.margin }
 }
 
 #[cfg(test)]
@@ -1474,6 +1605,99 @@ mod tests {
         e.undo();
         e.undo();
         assert_eq!(text(&e), "앞뒤\n");
+    }
+
+    /// A table read from Excel goes on like any other: Tab in its last
+    /// cell adds a row (with the cells' lines and fills), columns go in.
+    #[test]
+    fn a_table_from_excel_can_grow() {
+        let d = crate::entities::document::api::xlsx::read(&crate::entities::document::api::xlsx::tests::workbook()).unwrap();
+        let mut e = Editor::new(d);
+        let table = |e: &Editor| match &e.doc.sections[0].blocks[1] {
+            Block::Table(t) => t.clone(),
+            _ => panic!(),
+        };
+        let before = table(&e);
+        let last = before.cells.len() - 1;
+        e.set_caret(Pos { path: ParaPath(vec![0, 1, last, 0]), off: 0 }, false);
+        assert!(e.next_cell(false));
+        e.insert("새 줄");
+        let after = table(&e);
+        assert_eq!(after.rows(), before.rows() + 1);
+        let new = after.cells.iter().find(|c| c.row == before.rows() && c.col == 0).unwrap();
+        let Block::Para(p) = &new.blocks[0] else { panic!() };
+        assert!(p.plain_text().is_empty() || after.cells.iter().any(|c| c.row == before.rows() && matches!(&c.blocks[0], Block::Para(p) if p.plain_text() == "새 줄")));
+        e.add_col(true);
+        assert_eq!(table(&e).col_widths.len(), before.col_widths.len() + 1);
+    }
+
+    /// A column added to an Excel table: the caret's column keeps its
+    /// width, the new one is as wide, the table fits the page; new cells
+    /// (and a new row's) take their neighbours' look and letter size, so
+    /// the rows stay as tall as they were.
+    #[test]
+    fn added_columns_and_rows_match_their_neighbours() {
+        let d = crate::entities::document::api::xlsx::read(&crate::entities::document::api::xlsx::tests::workbook()).unwrap();
+        let mut e = Editor::new(d);
+        let mut fonts = crate::shared::lib::fonts::FontDb::system();
+        let heights = |e: &Editor, f: &mut crate::shared::lib::fonts::FontDb| {
+            let l = crate::entities::document::layout::Layouter::run(&e.doc, f);
+            let mut rows: Vec<(usize, f32)> = l.cells.iter().filter(|c| c.rows == 1).map(|c| (c.row, (c.h * 10.0).round())).collect();
+            rows.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            rows.dedup();
+            rows
+        };
+        let t = |e: &Editor| match &e.doc.sections[0].blocks[1] {
+            Block::Table(t) => t.clone(),
+            _ => panic!(),
+        };
+        let before = t(&e);
+        let rows_before = heights(&e, &mut fonts);
+        e.set_caret(Pos { path: ParaPath(vec![0, 1, 3, 0]), off: 0 }, false);
+        let col = t(&e).cells[3].col;
+        e.add_col(true);
+        let after = t(&e);
+        assert_eq!(after.col_widths.len(), before.col_widths.len() + 1);
+        assert!((after.col_widths[col] - before.col_widths[col]).abs() < 0.01, "{:?} -> {:?}", before.col_widths, after.col_widths);
+        assert!((after.col_widths[col + 1] - before.col_widths[col]).abs() < 0.01);
+        assert!(after.width() <= e.doc.sections[0].page.text_width() + 0.01);
+        // Each row as tall as before: every row has one height, the same one.
+        assert_eq!(heights(&e, &mut fonts), rows_before);
+        let size = |e: &Editor, c: &Cell| match &c.blocks[0] {
+            Block::Para(p) => p.runs.first().map(|r| e.doc.char_styles[r.cs].size),
+            _ => None,
+        };
+        for new in after.cells.iter().filter(|c| c.col == col + 1 && c.cols == 1) {
+            let left = after.cells.iter().find(|c| c.row == new.row && c.col == col).unwrap();
+            assert_eq!((new.bf, size(&e, new)), (left.bf, size(&e, left)), "row {}", new.row);
+        }
+        // A row below: like the row above it.
+        e.add_row(true);
+        let grown = t(&e);
+        let r = grown.cells[e.table_here().unwrap().1].row + 1;
+        for new in grown.cells.iter().filter(|c| c.row == r) {
+            let up = grown.cells.iter().find(|c| c.row + c.rows == r && c.col == new.col).unwrap();
+            assert_eq!((new.bf, size(&e, new)), (up.bf, size(&e, up)));
+        }
+        // Some room, less than the column: the new one takes that room, the others stay.
+        let room = e.doc.sections[0].page.text_width();
+        let n = t(&e).col_widths.len();
+        if let Some(Block::Table(tt)) = e.doc.sections[0].blocks.get_mut(1) {
+            tt.col_widths = vec![(room - 50.0) / n as f32; n];
+        }
+        let kept = t(&e).col_widths;
+        e.add_col(true);
+        let w = t(&e).col_widths;
+        assert!((t(&e).width() - room).abs() < 0.5 && w.iter().filter(|x| (**x - kept[0]).abs() < 0.01).count() == n, "{w:?}");
+        // A table already as wide as the page: all columns narrower together.
+        let room = e.doc.sections[0].page.text_width();
+        let n = t(&e).col_widths.len() as f32;
+        if let Some(Block::Table(tt)) = e.doc.sections[0].blocks.get_mut(1) {
+            tt.col_widths = vec![room / n; n as usize];
+        }
+        e.add_col(false);
+        let full = t(&e);
+        assert!((full.width() - room).abs() < 0.5 && full.col_widths.windows(2).all(|w| (w[0] - w[1]).abs() < 0.01), "{:?}", full.col_widths);
     }
 
     fn ed(text: &str) -> Editor {

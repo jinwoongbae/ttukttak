@@ -417,10 +417,12 @@ impl SecWriter<'_> {
         };
         let m = t.cells.first().map(|c| c.margin).unwrap_or([1.4, 1.4, 1.4, 1.4]);
         let bf = t.cells.first().map(|c| c.bf + 1).unwrap_or(1);
+        // 어울림: text beside it (then it cannot also sit in a line like a letter).
+        let wrap = if t.wrap { "SQUARE" } else { "TOP_AND_BOTTOM" };
         let mut o = format!(
-            r#"<hp:tbl id="{id}" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="{}" rowCnt="{rows}" colCnt="{cols}" cellSpacing="0" borderFillIDRef="{bf}" noAdjust="0"><hp:sz width="{tw}" widthRelTo="ABSOLUTE" height="{th}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="{}" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="{align}" vertOffset="0" horzOffset="0"/><hp:outMargin left="{}" right="{}" top="{}" bottom="{}"/><hp:inMargin left="{}" right="{}" top="{}" bottom="{}"/>"#,
+            r#"<hp:tbl id="{id}" zOrder="0" numberingType="TABLE" textWrap="{wrap}" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="{}" rowCnt="{rows}" colCnt="{cols}" cellSpacing="0" borderFillIDRef="{bf}" noAdjust="0"><hp:sz width="{tw}" widthRelTo="ABSOLUTE" height="{th}" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="{}" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="{align}" vertOffset="0" horzOffset="0"/><hp:outMargin left="{}" right="{}" top="{}" bottom="{}"/><hp:inMargin left="{}" right="{}" top="{}" bottom="{}"/>"#,
             t.repeat_header as u8,
-            t.inline as u8,
+            (t.inline && !t.wrap) as u8,
             u(t.out_margin[0]),
             u(t.out_margin[1]),
             u(t.out_margin[2]),
@@ -654,7 +656,7 @@ mod tests {
             Cell { row: r, col: 0, rows: 1, cols: 1, blocks, bf: 0, valign: VAlign::Top, margin: [5.4, 5.4, 0.0, 0.0] }
         };
         // Rows left at 0, as Word's "fit the content" rows are read.
-        let t = Table { col_widths: vec![200.0], row_heights: vec![0.0, 0.0], cells: vec![cell(0, 1), cell(1, 2)], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false };
+        let t = Table { col_widths: vec![200.0], row_heights: vec![0.0, 0.0], cells: vec![cell(0, 1), cell(1, 2)], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false, wrap: false };
         let rh = fitted_row_heights(&d, &t);
         assert!(rh[0] >= 11.0 * 1.5, "{rh:?}");
         assert!((rh[1] - 2.0 * rh[0]).abs() < 0.01, "{rh:?}");
@@ -673,7 +675,7 @@ mod tests {
         let mut p = Para::new(ps);
         p.insert_text(0, "디자이너 → 시술 → 날짜·시간 4단계 예약, 다국어", cs);
         let cell = Cell { row: 0, col: 0, rows: 1, cols: 1, blocks: vec![Block::Para(p)], bf: 0, valign: VAlign::Center, margin: [7.0, 7.0, 0.0, 0.0] };
-        let t = Table { col_widths: vec![245.0], row_heights: vec![22.0], cells: vec![cell], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false };
+        let t = Table { col_widths: vec![245.0], row_heights: vec![22.0], cells: vec![cell], align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false, wrap: false };
         assert_eq!(fitted_row_heights(&d, &t), vec![22.0]);
     }
 
@@ -699,7 +701,7 @@ mod tests {
             align: Align::Center,
             out_margin: [0.0; 4],
             repeat_header: false,
-            inline: false,
+            inline: false, wrap: false,
         };
         d.sections[0].blocks = vec![Block::Para(p), Block::Table(t)];
         d.sections[0].page.width = 842.0;

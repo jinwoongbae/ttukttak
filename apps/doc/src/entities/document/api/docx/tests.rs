@@ -65,7 +65,7 @@ fn rich_doc() -> Document {
         align: Align::Center,
         out_margin: [0.0; 4],
         repeat_header: true,
-        inline: false,
+        inline: false, wrap: false,
     };
     d.sections[0] = Section {
         page: Page::default(),

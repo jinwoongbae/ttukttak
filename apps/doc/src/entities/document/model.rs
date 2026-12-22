@@ -453,7 +453,14 @@ pub struct Table {
     pub repeat_header: bool,
     /// Whether it sits in a line of text like a big letter (HWP 글자처럼).
     pub inline: bool,
+    /// Text flows beside it (한글's 어울림, Word's "around"): the table on
+    /// its `align` side (left, or right), the paragraphs after it next to
+    /// it until past its bottom.
+    pub wrap: bool,
 }
+
+/// The room between a table with text beside it and the text (pt).
+pub const WRAP_GAP: f32 = 8.0;
 
 impl Table {
     pub fn width(&self) -> f32 {

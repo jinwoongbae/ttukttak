@@ -1021,10 +1021,10 @@ impl Sheet {
                 bf.fill = xf.fill;
                 let bf = intern(&mut doc.border_fills, bf);
                 let para = cell_para(doc, cell, &xf, styles, k);
-                cells.push(Cell { row: row_at[&r], col: col_at[&c], rows: span_r, cols: span_c, blocks: vec![Block::Para(para)], bf, valign: xf.valign, margin: [1.5 * k, 1.5 * k, 0.5 * k, 0.5 * k] });
+                cells.push(Cell { row: row_at[&r], col: col_at[&c], rows: span_r, cols: span_c, blocks: vec![Block::Para(para)], bf, valign: xf.valign, margin: [1.5 * k, 1.5 * k, 1.0 * k, 1.0 * k] });
             }
         }
-        blocks.push(Block::Table(Table { col_widths: widths, row_heights: heights, cells, align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false }));
+        blocks.push(Block::Table(Table { col_widths: widths, row_heights: heights, cells, align: Align::Left, out_margin: [0.0; 4], repeat_header: false, inline: false, wrap: false }));
         blocks.push(Block::Para(Para::new(plain_ps)));
         Section { page, blocks, ..Default::default() }
     }
@@ -1061,7 +1061,9 @@ fn cell_para(doc: &mut Document, cell: Option<&CellIn>, xf: &Xf, styles: &Styles
         HAlign::General if matches!(cell.and_then(|c| c.value.as_ref()), Some(Value::Bool(_))) => Align::Center,
         HAlign::General => Align::Left,
     };
-    let ps = intern(&mut doc.para_styles, ParaStyle { align, line: LineSpacing::Percent(100.0), ..Default::default() });
+    // Lines as tall as the font makes them, as in Excel (한글's 100% is the
+    // letter size only, and 맑은 고딕's tails would touch the cell's bottom).
+    let ps = intern(&mut doc.para_styles, ParaStyle { align, line: LineSpacing::Multiple(1.0), ..Default::default() });
     let cs = intern(&mut doc.char_styles, cs);
     let mut p = Para::new(ps);
     for (i, line) in text.split('\n').enumerate() {

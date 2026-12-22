@@ -93,6 +93,31 @@ impl LineBox {
     }
 }
 
+/// Where a table cell is on its page (for picking cells, lighting the
+/// ones picked and dragging the table's lines).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellBox {
+    pub page: usize,
+    /// The table's block path (as in a `ParaPath`, without the cell).
+    pub table: Vec<usize>,
+    /// The cell's index in the table.
+    pub cell: usize,
+    pub row: usize,
+    pub col: usize,
+    pub rows: usize,
+    pub cols: usize,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl CellBox {
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        x >= self.x && x <= self.x + self.w && y >= self.y && y <= self.y + self.h
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PageBox {
     pub section: usize,
@@ -115,9 +140,16 @@ impl PageBox {
 pub struct Layout {
     pub pages: Vec<PageBox>,
     pub lines: Vec<LineBox>,
+    /// Every table cell of the body, outermost tables first within a row.
+    pub cells: Vec<CellBox>,
 }
 
 impl Layout {
+    /// The innermost cell under a point on a page.
+    pub fn cell_at(&self, page: usize, x: f32, y: f32) -> Option<&CellBox> {
+        self.cells.iter().filter(|c| c.page == page && c.contains(x, y)).max_by_key(|c| c.table.len())
+    }
+
     /// Where to draw the caret for `offset` in paragraph `path`:
     /// (page, x, top, height).
     pub fn caret(&self, path: &ParaPath, offset: usize) -> Option<(usize, f32, f32, f32)> {
@@ -181,6 +213,7 @@ struct Chunk {
     before: f32,
     items: Vec<Item>,
     lines: Vec<LineBox>,
+    cells: Vec<CellBox>,
     page_break_before: bool,
 }
 
@@ -191,6 +224,10 @@ impl Chunk {
         }
         for l in &mut self.lines {
             l.shift(dx, dy);
+        }
+        for c in &mut self.cells {
+            c.x += dx;
+            c.y += dy;
         }
     }
 }
@@ -274,6 +311,10 @@ fn para_key(p: &Para, width: f32) -> u64 {
 
 const HWP_BASELINE: f32 = 0.85;
 
+/// The narrowest room worth putting text beside a table in (pt); a table
+/// leaving less is laid out across, as if no text went beside it.
+const MIN_BESIDE: f32 = 60.0;
+
 impl<'a> Layouter<'a> {
     pub fn run(doc: &'a Document, fonts: &'a mut FontDb) -> Layout {
         let mut l = Layouter { doc, fonts, cache: None };
@@ -329,6 +370,10 @@ impl<'a> Layouter<'a> {
                 for mut l in c.lines {
                     l.page = page;
                     out.lines.push(l);
+                }
+                for mut cb in c.cells {
+                    cb.page = page;
+                    out.cells.push(cb);
                 }
                 out.pages[page].items.extend(c.items);
                 y += c.h;
@@ -395,19 +440,107 @@ impl<'a> Layouter<'a> {
             Some(Block::Para(p)) => doc.para_styles.get(p.ps).and_then(|s| s.border.filter(|_| s.border_link).map(|b| (b, s.border_gap))),
             _ => None,
         };
-        for (i, b) in blocks.iter().enumerate() {
+        let join_at = |i: usize| {
+            let me = boxed(i);
+            (me.is_some() && i > 0 && boxed(i - 1) == me, me.is_some() && boxed(i + 1) == me)
+        };
+        let mut i = 0;
+        while i < blocks.len() {
             prefix.push(i);
-            match b {
-                Block::Para(p) => {
-                    let me = boxed(i);
-                    let join = (me.is_some() && i > 0 && boxed(i - 1) == me, me.is_some() && boxed(i + 1) == me);
-                    out.extend(self.para(p, prefix, width, join));
+            match &blocks[i] {
+                Block::Para(p) => out.extend(self.para(p, prefix, width, join_at(i))),
+                Block::Table(t) if t.wrap && t.width() + WRAP_GAP + MIN_BESIDE <= width => {
+                    prefix.pop();
+                    let (chunks, next) = self.wrapped(blocks, i, prefix, width, &join_at);
+                    out.extend(chunks);
+                    i = next;
+                    continue;
                 }
                 Block::Table(t) => out.extend(self.table(t, prefix, width)),
             }
             prefix.pop();
+            i += 1;
         }
         out
+    }
+
+    /// A table with text beside it (어울림) and the paragraphs after it
+    /// that go next to it, as one piece kept on a page; then whatever of
+    /// the last of those reaches below the table, at the full width again.
+    /// Returns the pieces and the next block to lay out.
+    fn wrapped(&mut self, blocks: &[Block], at: usize, prefix: &mut Vec<usize>, width: f32, join_at: &dyn Fn(usize) -> (bool, bool)) -> (Vec<Chunk>, usize) {
+        let Block::Table(t) = &blocks[at] else { return (Vec::new(), at + 1) };
+        let tw = t.width();
+        let right = t.align == Align::Right;
+        let gap = WRAP_GAP.max(if right { t.out_margin[0] } else { t.out_margin[1] });
+        // The table at its side, its rows one under another.
+        prefix.push(at);
+        let rows = self.table(t, prefix, tw);
+        prefix.pop();
+        let mut piece = Chunk { before: rows.first().map_or(0.0, |c| c.before), ..Default::default() };
+        let tx = if right { width - tw } else { 0.0 };
+        let mut y = 0.0;
+        for (k, mut c) in rows.into_iter().enumerate() {
+            if k > 0 {
+                y += c.before;
+            }
+            c.shift(tx, y);
+            y += c.h;
+            piece.items.extend(c.items);
+            piece.lines.extend(c.lines);
+            piece.cells.extend(c.cells);
+        }
+        let table_h = y;
+        // The paragraphs after it, in the room beside it, until past its bottom.
+        let room = width - tw - gap;
+        let dx = if right { 0.0 } else { tw + gap };
+        let mut ty = 0.0;
+        let mut j = at + 1;
+        let mut rest: Vec<Chunk> = Vec::new();
+        while j < blocks.len() && ty < table_h {
+            let Block::Para(p) = &blocks[j] else { break };
+            if j > at + 1 && self.doc.para_styles.get(p.ps).is_some_and(|s| s.page_break_before) {
+                break;
+            }
+            prefix.push(j);
+            let lines = self.para(p, prefix, room, join_at(j));
+            let mut cut = None;
+            for (k, mut c) in lines.into_iter().enumerate() {
+                let before = if ty == 0.0 && k == 0 { 0.0 } else { c.before };
+                if ty + before >= table_h {
+                    // Below the table: the rest of this paragraph at the full width.
+                    cut = c.lines.first().map(|l| l.start);
+                    break;
+                }
+                ty += before;
+                c.shift(dx, ty);
+                ty += c.h;
+                piece.items.extend(c.items);
+                piece.lines.extend(c.lines);
+                piece.cells.extend(c.cells);
+            }
+            if let Some(off) = cut {
+                let tail = p.clone().split_off(off);
+                let mut more = self.lay_para(&tail, prefix, width, (false, join_at(j).1));
+                if let Some(first) = more.first_mut() {
+                    first.before = 0.0;
+                    first.page_break_before = false;
+                }
+                for c in &mut more {
+                    for l in &mut c.lines {
+                        l.start += off;
+                        l.end += off;
+                    }
+                }
+                rest = more;
+            }
+            prefix.pop();
+            j += 1;
+        }
+        piece.h = table_h.max(ty);
+        let mut out = vec![piece];
+        out.extend(rest);
+        (out, j)
     }
 
     /// Shapes `text` in one style; one atom per char.
@@ -779,7 +912,7 @@ impl<'a> Layouter<'a> {
         }
         // One chunk per row; a cell spanning rows goes with its first row.
         let mut out: Vec<Chunk> = (0..rows).map(|r| Chunk { h: rh[r], ..Default::default() }).collect();
-        for (c, (chunks, content_h)) in t.cells.iter().zip(laid) {
+        for (ci, (c, (chunks, content_h))) in t.cells.iter().zip(laid).enumerate() {
             if c.row >= rows {
                 continue;
             }
@@ -788,6 +921,7 @@ impl<'a> Layouter<'a> {
             let end = (c.row + c.rows).min(rows);
             let h = rowy[end] - rowy[c.row];
             let bf = self.doc.border_fills.get(c.bf).cloned().unwrap_or_default();
+            out[c.row].cells.push(CellBox { page: 0, table: path.clone(), cell: ci, row: c.row, col: c.col, rows: c.rows, cols: c.cols, x, y: 0.0, w, h });
             place_cell(&mut out[c.row], c, chunks, content_h, (x, w, h), &bf);
         }
         if let Some(first) = out.first_mut() {
@@ -867,6 +1001,7 @@ fn place_cell(row: &mut Chunk, c: &crate::entities::document::model::Cell, chunk
         yy += ch.h;
         row.items.extend(ch.items);
         row.lines.extend(ch.lines);
+        row.cells.extend(ch.cells);
     }
     for (b, x1, y1, x2, y2) in [
         (bf.top, x, 0.0, x + w, 0.0),

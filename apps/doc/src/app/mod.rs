@@ -9,6 +9,7 @@ pub mod mcp;
 mod document_view;
 mod files;
 mod keys;
+mod table_mouse;
 mod tabs;
 mod toolbar;
 
@@ -130,6 +131,8 @@ pub struct App {
     symbols: crate::features::insert_symbol::ui::Symbols,
     /// The 쪽 설정 window, while open.
     page_dlg: Option<PageDlg>,
+    /// A table line being dragged (making a column wider, a row taller).
+    table_drag: Option<table_mouse::TableDrag>,
     /// The 문서 합치기 window, while open.
     merge_dlg: Option<crate::features::merge::model::MergeDlg>,
     /// Files being read to join or put in.
@@ -221,6 +224,7 @@ impl App {
             choose_format: false,
             page_dlg: None,
             merge_dlg: None,
+            table_drag: None,
             merging: None,
             symbols: crate::features::insert_symbol::ui::Symbols::load(cc.storage),
             pens: crate::features::text_color::ui::Pens::load(cc.storage),
@@ -336,6 +340,12 @@ impl eframe::App for App {
         {
             raw.events.push(egui::Event::PointerMoved(egui::pos2(x, y)));
         }
+    }
+
+    /// Checking runs leave egui's own settings (its zoom, windows …) as
+    /// the user had them.
+    fn persist_egui_memory(&self) -> bool {
+        self.capture.is_none()
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

@@ -18,6 +18,12 @@ impl App {
         if self.frames == 3 && (self.capture.is_some() || std::env::var("TTDOC_SHOW").is_ok()) {
             self.show_at_start(ctx);
         }
+        // TTDOC_UI_ZOOM: the whole window smaller (or bigger), to see a long toolbar at once.
+        if self.frames == 2
+            && let Some(z) = std::env::var("TTDOC_UI_ZOOM").ok().and_then(|z| z.parse::<f32>().ok())
+        {
+            ctx.set_zoom_factor(z);
+        }
         if self.frames == 3 {
             self.type_script(ctx);
         }
@@ -57,6 +63,55 @@ impl App {
                 }
             }
             Ok("table") => egui::Popup::open_id(ctx, egui::Id::unique("table-menu")),
+            // 글 배치: a table on the right, three lines and a long paragraph beside it.
+            Ok("wrap") => {
+                self.ed.insert("표 위의 글은 표 위에 그대로 있습니다.");
+                self.ed.insert_table(4, 2);
+                for k in 0..8 {
+                    self.ed.insert(&format!("칸 {}", k + 1));
+                    if k < 7 {
+                        self.ed.next_cell(false);
+                    }
+                }
+                self.ed.wrap_table(Some(crate::entities::document::model::Align::Right));
+                // To the paragraph after the table.
+                let p = self.ed.caret.path.0.clone();
+                self.ed.set_caret(Pos { path: crate::entities::document::model::ParaPath(vec![p[0], p[1] + 1]), off: 0 }, false);
+                self.ed.insert("첫째 줄: 표 옆에 쓰는 글");
+                self.ed.newline();
+                self.ed.insert("둘째 줄");
+                self.ed.newline();
+                self.ed.insert("셋째 줄");
+                self.ed.newline();
+                self.ed.insert(&"긴 문단은 표 옆에서 시작해 표 아래로 내려가면 다시 쪽 너비 전체를 씁니다. ".repeat(4));
+            }
+            // The opened file's first table with a column added right of its
+            // second cell and a row under it (to see they match the rest).
+            Ok("addcol") => {
+                use crate::entities::document::model::{Block, ParaPath};
+                if let Some(b) = self.ed.doc.sections[0].blocks.iter().position(|b| matches!(b, Block::Table(_))) {
+                    self.ed.set_caret(Pos { path: ParaPath(vec![0, b, 2, 0]), off: 0 }, false);
+                    self.ed.add_col(true);
+                    self.ed.add_row(true);
+                }
+            }
+            // A table with a block of cells picked, filled and lined.
+            Ok("cells") => {
+                self.ed.insert("표 위의 글");
+                self.ed.insert_table(4, 4);
+                for r in 0..4 {
+                    for c in 0..4 {
+                        self.ed.insert(&format!("{}{}", ["가", "나", "다", "라"][r], c + 1));
+                        if (r, c) != (3, 3) {
+                            self.ed.next_cell(false);
+                        }
+                    }
+                }
+                self.ed.pick_cells(vec![0, 1], 5, 10);
+                self.ed.fill_cells(Some(crate::entities::document::model::Color(255, 242, 204)));
+                self.ed.line_cells(crate::entities::editor::Lines::Outer, crate::entities::document::model::Border::solid(1.2));
+                self.ed.restyle(&|s| s.bold = true);
+            }
             // TTDOC_SAVE=<file>: save the open document there, as the save
             // button would (with the notice about fonts the reader lacks).
             Ok("fontnotice") => {

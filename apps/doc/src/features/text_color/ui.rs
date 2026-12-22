@@ -19,6 +19,8 @@ pub const MARKERS: [(u8, u8, u8); 15] = [
 pub enum Ink {
     Text,
     Marker,
+    /// 칸 배경: the fill of table cells.
+    Fill,
 }
 
 /// A split button as in Word: the letter puts on the pen's colour, the arrow
@@ -28,15 +30,18 @@ pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recen
     let id = egui::Id::unique(match kind {
         Ink::Text => "ink-text",
         Ink::Marker => "ink-marker",
+        Ink::Fill => "ink-fill",
     });
     let open = egui::Popup::is_id_open(ui.ctx(), id.with("pop"));
     let split = ttukttak_ui::controls::split_button(ui, id, egui::vec2(COLOR_W, BTN.y), 27.0, open);
     let (main_resp, arrow_resp) = (split.main_resp, split.arrow_resp);
     let pen_col = pen.map(|c| Color32::from_rgb(c.0, c.1, c.2));
-    paint_face(ui, kind, split.main, pen_col);
+    // Greyed with the rest when it cannot be used now.
+    paint_face(ui, kind, split.main, pen_col.map(|c| if ui.is_enabled() { c } else { c.gamma_multiply(0.3) }));
     let what = match kind {
         Ink::Text => "글자 색",
         Ink::Marker => "형광펜",
+        Ink::Fill => "칸 배경색",
     };
     let main_resp = main_resp.on_hover_text(format!("{tip}: 이 색 칠하기"));
     let arrow_resp = arrow_resp.on_hover_text(format!("{what} 고르기"));
@@ -54,6 +59,7 @@ pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recen
         let mut got = match kind {
             Ink::Text => text_palette(ui, sz, cur),
             Ink::Marker => marker_palette(ui, sz, cur),
+            Ink::Fill => fill_palette(ui, sz, cur),
         };
         got = my_colors(ui, mine, current.or(*pen), cur, sz).or(got);
         got = recent_colors(ui, recent, cur, sz).or(got);
@@ -110,7 +116,35 @@ fn paint_face(ui: &egui::Ui, kind: Ink, main: Rect, pen_col: Option<Color32>) {
             }
             p.text(egui::pos2(mid.x, letter_y), egui::Align2::CENTER_CENTER, "가", font, if pen_col.is_some() { Color32::BLACK } else { theme::TEXT });
         }
+        Ink::Fill => {
+            // A cell of a table, filled with the pen's colour.
+            let cell = Rect::from_min_max(egui::pos2(mid.x - 9.0, mid.y - 9.0), egui::pos2(mid.x + 9.0, mid.y + 9.0));
+            let k = Stroke::new(1.0, theme::TEXT_DIM);
+            if let Some(c) = pen_col {
+                p.rect_filled(Rect::from_min_max(cell.center(), cell.max), 0.0, c);
+            }
+            p.rect_stroke(cell, 1.5, k, egui::StrokeKind::Inside);
+            p.line_segment([egui::pos2(cell.left(), cell.center().y), egui::pos2(cell.right(), cell.center().y)], k);
+            p.line_segment([egui::pos2(cell.center().x, cell.top()), egui::pos2(cell.center().x, cell.bottom())], k);
+        }
     }
+}
+
+/// 칸 배경: none, then the theme colours with their tints.
+fn fill_palette(ui: &mut egui::Ui, sz: f32, cur: Option<(u8, u8, u8)>) -> Option<Option<Color>> {
+    let mut chosen = None;
+    let (r, resp) = ttukttak_ui::controls::list_row(ui, ui.available_width(), ttukttak_ui::theme::height::ROW, false);
+    let sw = Rect::from_center_size(egui::pos2(r.left() + 14.0, r.center().y), egui::vec2(16.0, 16.0));
+    ui.painter().rect_stroke(sw, 3.0, Stroke::new(1.0, theme::TEXT_DIM), egui::StrokeKind::Inside);
+    ui.painter().line_segment([sw.left_bottom(), sw.right_top()], Stroke::new(1.2, theme::DANGER));
+    ttukttak_ui::controls::row_text(ui.painter(), r, sw.right() + 10.0 - r.left(), "색 없음", theme::TEXT);
+    if resp.clicked() {
+        chosen = Some(None);
+    }
+    if let Some(c) = theme_palette(ui, sz, cur) {
+        chosen = Some(Some(Color(c.0, c.1, c.2)));
+    }
+    chosen
 }
 
 /// 글자 색: 자동 (black), the theme colours with their tints, the standard ones.
@@ -261,6 +295,7 @@ pub fn keep_color(mine: &mut Vec<Color>, c: Color) {
 pub struct Pens {
     pub text: Option<Color>,
     pub marker: Option<Color>,
+    pub fill: Option<Color>,
     pub recent: Vec<Color>,
     pub mine: Vec<Color>,
 }
@@ -268,7 +303,7 @@ pub struct Pens {
 impl Pens {
     pub fn load(storage: Option<&dyn eframe::Storage>) -> Pens {
         let get = |k: &str| storage.and_then(|st| st.get_string(k)).map(|v| super::lib::parse_colors(&v)).unwrap_or_default();
-        Pens { text: Some(Color(255, 0, 0)), marker: Some(Color(255, 255, 0)), recent: get("recent_colors"), mine: get("my_colors") }
+        Pens { text: Some(Color(255, 0, 0)), marker: Some(Color(255, 255, 0)), fill: Some(Color(242, 242, 242)), recent: get("recent_colors"), mine: get("my_colors") }
     }
 
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
@@ -282,6 +317,7 @@ impl Pens {
         let pen = match kind {
             Ink::Text => &mut self.text,
             Ink::Marker => &mut self.marker,
+            Ink::Fill => &mut self.fill,
         };
         color_button(ui, kind, pen, &mut self.recent, &mut self.mine, current, tip)
     }

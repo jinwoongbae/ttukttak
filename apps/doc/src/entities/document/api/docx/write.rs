@@ -615,6 +615,11 @@ impl W<'_> {
         let cols = t.col_widths.len().max(1);
         let rows = t.rows().max(1);
         out.push_str("<w:tbl><w:tblPr>");
+        if t.wrap {
+            // Floating, text around it: at the left or right of the margins, with a gap.
+            let side = if t.align == Align::Right { "right" } else { "left" };
+            let _ = write!(out, r#"<w:tblpPr w:leftFromText="{gap}" w:rightFromText="{gap}" w:topFromText="0" w:bottomFromText="0" w:vertAnchor="text" w:horzAnchor="margin" w:tblpXSpec="{side}" w:tblpY="1"/><w:tblOverlap w:val="never"/>"#, gap = tw(WRAP_GAP));
+        }
         let _ = write!(out, r#"<w:tblW w:w="{}" w:type="dxa"/>"#, tw(t.width()));
         match t.align {
             Align::Center => out.push_str(r#"<w:jc w:val="center"/>"#),

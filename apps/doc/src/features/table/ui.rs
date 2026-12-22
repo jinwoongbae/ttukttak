@@ -1,5 +1,6 @@
 //! 표: the menu under the 표 button — make a table by picking its size on a
-//! grid (or typing it), and add, delete, merge and split rows and cells.
+//! grid (or typing it). Changing a table is the 표 group of the toolbar,
+//! shown while the caret is in one.
 
 use eframe::egui::{self, Color32, Rect, Sense, Stroke};
 
@@ -18,16 +19,9 @@ impl Default for TableMenu {
     }
 }
 
-pub enum Done {
-    /// A table was made.
-    Made,
-    /// The table the caret is in was changed.
-    Changed,
-}
-
 impl TableMenu {
-    /// The menu's contents (inside its popup).
-    pub fn menu(&mut self, ui: &mut egui::Ui, ed: &mut Editor) -> Option<Done> {
+    /// The menu's contents (inside its popup); true when a table was made.
+    pub fn menu(&mut self, ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         let width = COLS as f32 * CELL;
         ui.set_width(width);
         ui.spacing_mut().item_spacing.y = 6.0;
@@ -41,16 +35,7 @@ impl TableMenu {
         }
         // Bigger than the grid: type the size.
         made |= self.typed_size(ui, ed);
-        ui.separator();
-        ttukttak_ui::text::caption(ui, "표 고치기");
-        let changed = edit_buttons(ui, ed, width);
-        if changed {
-            Some(Done::Changed)
-        } else if made {
-            Some(Done::Made)
-        } else {
-            None
-        }
+        made
     }
 
     /// Rows × columns typed in, and 만들기; true when made.
@@ -99,57 +84,4 @@ fn size_grid(ui: &mut egui::Ui, width: f32) -> Option<(usize, usize)> {
         ui.label(egui::RichText::new(label).size(13.0).color(if hover.is_some() { Color32::WHITE } else { theme::TEXT_DIM }));
     });
     if gr.clicked() { hover } else { None }
-}
-
-/// Adding and deleting rows and columns, merging and splitting cells,
-/// deleting the table (dim outside a table); true when the table changed.
-fn edit_buttons(ui: &mut egui::Ui, ed: &mut Editor, width: f32) -> bool {
-    let inside = ed.in_table();
-    let mut changed = false;
-
-    let mut act = |ui: &mut egui::Ui, label: &str, danger: bool, f: fn(&mut Editor)| {
-        let (r, resp) = ui.allocate_exact_size(egui::vec2((width - 4.0) / 2.0, 26.0), if inside { Sense::click() } else { Sense::hover() });
-        let p = ui.painter();
-        if inside {
-            p.rect_filled(r, 4.0, ttukttak_ui::controls::hand_fill(&resp, Color32::TRANSPARENT, if danger { theme::DANGER_DIM } else { theme::HOVER }));
-        }
-        let col = if !inside {
-            theme::TEXT_OFF
-        } else if danger {
-            theme::DANGER
-        } else {
-            theme::TEXT
-        };
-        ttukttak_ui::controls::text_left(p, r, r.left() + 8.0, label, egui::FontId::proportional(12.5), col);
-        if inside && resp.clicked() {
-            f(ed);
-            changed = true;
-            ui.close();
-        }
-    };
-    ui.spacing_mut().item_spacing = egui::vec2(4.0, 2.0);
-    for (l, r) in [
-        (("위에 줄 넣기", false, (|e| e.add_row(false)) as fn(&mut Editor)), ("왼쪽에 칸 넣기", false, (|e| e.add_col(false)) as fn(&mut Editor))),
-        (("아래에 줄 넣기", false, |e| e.add_row(true)), ("오른쪽에 칸 넣기", false, |e| e.add_col(true))),
-        (("줄 지우기", true, |e| e.delete_row()), ("칸 지우기", true, |e| e.delete_col())),
-    ] {
-        ui.horizontal(|ui| {
-            act(ui, l.0, l.1, l.2);
-            act(ui, r.0, r.1, r.2);
-        });
-    }
-    ui.horizontal(|ui| {
-        act(ui, "칸 합치기", false, |e| {
-            e.merge_cells();
-        });
-        act(ui, "칸 나누기", false, |e| {
-            e.split_cell();
-        });
-    });
-    ui.horizontal(|ui| act(ui, "표 지우기", true, |e| e.delete_table()));
-    if !inside {
-        ui.add_space(2.0);
-        ui.label(egui::RichText::new("표 안을 누른 뒤 열면 고칠 수 있습니다").size(11.0).color(theme::TEXT_DIM));
-    }
-    changed
 }

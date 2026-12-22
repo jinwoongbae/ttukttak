@@ -453,7 +453,7 @@ impl<'a> Builder<'a> {
                 cells.push(Cell { row: r, col: c, rows: 1, cols: 1, blocks: vec![Block::Para(p)], bf: if r == 0 { head } else { plain }, valign: VAlign::Center, margin: [5.0, 5.0, 2.0, 2.0] });
             }
         }
-        let t = Table { col_widths: vec![width / cols as f32; cols], row_heights: vec![20.0; rows.len()], cells, align: Align::Left, out_margin: [0.0, 0.0, 3.0, 3.0], repeat_header: true, inline: false };
+        let t = Table { col_widths: vec![width / cols as f32; cols], row_heights: vec![20.0; rows.len()], cells, align: Align::Left, out_margin: [0.0, 0.0, 3.0, 3.0], repeat_header: true, inline: false, wrap: false };
         if std::mem::take(&mut self.page_break) {
             let ps = intern(&mut self.doc.para_styles, ParaStyle { page_break_before: true, ..Default::default() });
             self.blocks.push(Block::Para(Para::new(ps)));

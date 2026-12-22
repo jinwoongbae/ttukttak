@@ -90,6 +90,15 @@ impl App {
                     }
                 });
                 group(ui, "넣기", |ui| self.insert_group(ui));
+                // Always there, so it can be found and nothing after it moves;
+                // greyed out until the caret is in a table.
+                let in_table = self.ed.in_table();
+                group(ui, "표", |ui| {
+                    let r = ui.add_enabled_ui(in_table, |ui| self.table_group(ui)).response;
+                    if !in_table {
+                        r.on_disabled_hover_text("표 안을 누르면 쓸 수 있습니다").on_hover_text("표 안을 누르면 쓸 수 있습니다");
+                    }
+                });
                 group(ui, "쪽", |ui| {
                     if tool_button(ui, Icon::PageSetup, "쪽 설정", "쪽 설정: 용지 크기, 방향, 여백 (F7)").clicked() {
                         self.open_page_setup();
@@ -254,10 +263,8 @@ impl App {
     pub(super) fn insert_group(&mut self, ui: &mut egui::Ui) {
         let resp = tool_button(ui, Icon::Table, "표", "표 만들기와 고치기");
         ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("table-menu")).show(|ui| {
-            match self.table.menu(ui, &mut self.ed) {
-                Some(crate::features::table::ui::Done::Made) => self.after_edit(),
-                Some(crate::features::table::ui::Done::Changed) => self.scroll_to_caret = true,
-                None => {}
+            if self.table.menu(ui, &mut self.ed) {
+                self.after_edit();
             }
         });
         if tool_button(ui, Icon::Picture, "그림", "그림 넣기 (png, jpg, bmp, gif)").clicked() {
@@ -289,6 +296,120 @@ impl App {
                 ui.close();
             }
         });
+    }
+
+    /// The 표 group: rows and columns, merging, fill, lines, alignment,
+    /// picking the whole table. On the picked cells, or the caret's cell.
+    pub(super) fn table_group(&mut self, ui: &mut egui::Ui) {
+        use crate::entities::document::model::{Border, VAlign};
+        use crate::entities::editor::Lines;
+        use ttukttak_ui::controls::menu_entry;
+        let mut changed = false;
+        let resp = tool_button(ui, Icon::CellsAdd, "줄/칸 넣기", "줄이나 칸 넣기 (표의 마지막 칸에서 Tab: 아래에 줄)");
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cells-add")).show(|ui| {
+            ui.set_min_width(150.0);
+            for (label, f) in [
+                ("위에 줄 넣기", (|e| e.add_row(false)) as fn(&mut Editor)),
+                ("아래에 줄 넣기", |e| e.add_row(true)),
+                ("왼쪽에 칸 넣기", |e| e.add_col(false)),
+                ("오른쪽에 칸 넣기", |e| e.add_col(true)),
+            ] {
+                if menu_entry(ui, true, label, "").clicked() {
+                    f(&mut self.ed);
+                    changed = true;
+                    ui.close();
+                }
+            }
+        });
+        let resp = tool_button(ui, Icon::CellsDelete, "지우기", "줄·칸·표 지우기 (고른 칸들의 줄이나 칸을 한꺼번에)");
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cells-delete")).show(|ui| {
+            ui.set_min_width(150.0);
+            for (label, f) in [("줄 지우기", (|e| e.delete_row()) as fn(&mut Editor)), ("칸 지우기", |e| e.delete_col()), ("표 지우기", |e| e.delete_table())] {
+                if menu_entry(ui, true, label, "").clicked() {
+                    f(&mut self.ed);
+                    changed = true;
+                    ui.close();
+                }
+            }
+        });
+        if tool_button(ui, Icon::CellsMerge, "합치기", "칸 합치기: 고른 칸들을 한 칸으로\n(칸에서 칸으로 끌어서 고른 뒤)").clicked() {
+            if self.ed.merge_cells() {
+                changed = true;
+            } else {
+                self.status = "합칠 칸들을 먼저 고르세요: 한 칸에서 다른 칸으로 끌기, 또는 Shift+클릭".into();
+            }
+        }
+        if tool_button(ui, Icon::CellsSplit, "나누기", "칸 나누기: 합친 칸을 원래 칸들로").clicked() {
+            if self.ed.split_cell() {
+                changed = true;
+            } else {
+                self.status = "합쳐진 칸 안에서 누르세요".into();
+            }
+        }
+        // 배경색: the colour button, its name under it as the big buttons have.
+        let fill = ui
+            .allocate_ui_with_layout(egui::vec2(52.0, 56.0), egui::Layout::top_down(egui::Align::Center), |ui| {
+                ui.add_space(6.0);
+                let got = self.pens.button(ui, Ink::Fill, None, "칸 배경색");
+                let r = ui.max_rect();
+                ui.painter().text(egui::pos2(r.center().x, r.top() + 46.0), egui::Align2::CENTER_CENTER, "배경색", egui::FontId::proportional(11.5), theme::TEXT_DIM);
+                got
+            })
+            .inner;
+        if let Some(col) = fill {
+            self.ed.fill_cells(col);
+            changed = true;
+        }
+        let resp = tool_button(ui, Icon::CellLines, "테두리", "고른 칸들의 테두리 선");
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cell-lines")).show(|ui| {
+            ui.set_min_width(150.0);
+            let thin = Border::solid(0.4);
+            for (label, which, line) in [
+                ("모든 선", Lines::All, thin),
+                ("바깥 선", Lines::Outer, thin),
+                ("바깥 굵은 선", Lines::Outer, Border::solid(1.2)),
+                ("안쪽 선", Lines::Inner, thin),
+                ("선 없음", Lines::None, Border::default()),
+            ] {
+                if menu_entry(ui, true, label, "").clicked() {
+                    self.ed.line_cells(which, line);
+                    changed = true;
+                    ui.close();
+                }
+            }
+        });
+        let resp = tool_button(ui, Icon::CellVAlign, "세로 정렬", "칸 안에서 글을 위·가운데·아래로");
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("cell-valign")).show(|ui| {
+            ui.set_min_width(120.0);
+            let now = self.ed.valign_here();
+            for (label, v) in [("위", VAlign::Top), ("가운데", VAlign::Center), ("아래", VAlign::Bottom)] {
+                if choice(ui, now == Some(v), label).clicked() {
+                    self.ed.valign_cells(v);
+                    changed = true;
+                    ui.close();
+                }
+            }
+        });
+        let resp = tool_button(ui, Icon::TableWrap, "글 배치", "표 옆에 글 쓰기 (한글의 어울림)\n표를 왼쪽이나 오른쪽에 두고, 표 뒤의 글이 그 옆으로 흐릅니다");
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("table-wrap")).show(|ui| {
+            use crate::entities::document::model::Align;
+            ui.set_min_width(190.0);
+            let now = self.ed.table_wrap_here();
+            for (label, side) in [("표만 한 줄에 (글은 위아래)", None), ("표 왼쪽, 글은 오른쪽", Some(Align::Left)), ("표 오른쪽, 글은 왼쪽", Some(Align::Right))] {
+                if choice(ui, now == Some(side), label).clicked() {
+                    self.ed.wrap_table(side);
+                    changed = true;
+                    ui.close();
+                }
+            }
+        });
+        if tool_button(ui, Icon::TablePick, "표 전체", "표 전체 고르기 (Esc: 그만두기)\n그 뒤 글자 모양·정렬·배경색·테두리가 표 전체에 들어갑니다").clicked() {
+            self.ed.pick_table();
+        }
+        if changed {
+            self.after_edit();
+        }
+        self.doc_focus = true;
     }
 
     pub(super) fn insert_picture(&mut self) {

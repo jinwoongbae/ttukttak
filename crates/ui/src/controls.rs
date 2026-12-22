@@ -258,7 +258,10 @@ pub fn tool_toggle(ui: &mut egui::Ui, icon: impl Paint, label: &str, on: bool, t
     }
     let col = if on { Color32::WHITE } else if resp.hovered() { Color32::from_rgb(240, 244, 250) } else { theme::TEXT };
     let ir = Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 19.0), egui::vec2(24.0, 24.0));
-    icon.paint(p, ir, col, a.main);
+    // Not usable now: all grey, no accent, so it reads as off at a glance.
+    let live = ui.is_enabled();
+    let (col, mark) = if live { (col, a.main) } else { (theme::TEXT_DIM, theme::TEXT_DIM) };
+    icon.paint(p, ir, col, mark);
     let text = if on { Color32::WHITE } else if resp.hovered() { theme::TEXT } else { theme::TEXT_DIM };
     p.text(egui::pos2(rect.center().x, rect.bottom() - 10.0), egui::Align2::CENTER_CENTER, label, egui::FontId::proportional(11.5), text);
     resp.on_hover_text(tip)

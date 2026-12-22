@@ -200,6 +200,9 @@ impl App {
             Key::E if m.alt && sh => self.step_size(true, true),
             Key::R if m.alt && sh => self.step_size(false, true),
             Key::Space if cmd => self.ed.clear_format(),
+            Key::Escape if self.ed.cells.is_some() => {
+                self.ed.cells = None;
+            }
             Key::Escape if self.painter.is_on() => {
                 self.painter.cancel();
                 self.status.clear();

@@ -5,6 +5,11 @@ use super::*;
 impl Editor {
     /// The table both ends of the selection are in, with their cell indices.
     fn selected_cells(&self) -> Option<(Vec<usize>, usize, usize)> {
+        if let Some(p) = &self.cells
+            && self.picked().is_some()
+        {
+            return Some((p.table.clone(), p.from, p.to));
+        }
         let (tp, cb) = self.table_here()?;
         let a = self.anchor.as_ref()?;
         let ap = &a.path.0;
