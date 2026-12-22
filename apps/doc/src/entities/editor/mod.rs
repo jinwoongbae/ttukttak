@@ -942,6 +942,33 @@ impl Editor {
         self.changed();
     }
 
+    /// Puts another document's body in at the caret (its styles, borders
+    /// and pictures come along; its later sections start new pages). The
+    /// caret ends after it. One undo step.
+    pub fn insert_document(&mut self, src: Document) {
+        let blocks = crate::entities::document::merge::body(&mut self.doc, src);
+        if blocks.is_empty() {
+            return;
+        }
+        self.begin(false);
+        self.delete_selection_inner();
+        self.anchor = None;
+        self.split_here();
+        let mut path = self.caret.path.0.clone();
+        let depth = path.len() - 1;
+        let idx = path[depth];
+        let n = blocks.len();
+        if let Some(list) = self.doc.blocks_at_mut(&path[..depth]) {
+            list.splice(idx..idx, blocks);
+        }
+        path[depth] = idx + n;
+        self.caret = Pos { path: ParaPath(path), off: 0 };
+        self.pending_style = None;
+        self.changed();
+        self.refresh_order();
+        self.clamp();
+    }
+
     /// Starts a new page at the caret: what follows goes to the next page.
     /// Not inside a table; returns false there.
     pub fn page_break(&mut self) -> bool {
@@ -1427,6 +1454,26 @@ mod tests {
         e.backspace();
         assert_eq!(e.caret.path, ParaPath(vec![0, 1, 0, 0]));
         assert_eq!(e.caret.off, 4);
+    }
+
+    /// 파일 끼워 넣기: another document's paragraphs go in where the caret
+    /// is, splitting its paragraph; the caret ends after them; one undo.
+    #[test]
+    fn a_document_goes_in_at_the_caret() {
+        let mut e = ed("앞뒤");
+        e.set_caret(Pos { path: ParaPath(vec![0, 0]), off: 1 }, false);
+        let mut other = Editor::new(Document::blank());
+        other.insert("가");
+        other.newline();
+        other.insert("나");
+        e.insert_document(other.doc);
+        assert_eq!(text(&e), "앞\n가\n나\n뒤\n");
+        assert_eq!(e.caret.path.0, vec![0, 3]);
+        e.insert("!");
+        assert_eq!(text(&e), "앞\n가\n나\n!뒤\n");
+        e.undo();
+        e.undo();
+        assert_eq!(text(&e), "앞뒤\n");
     }
 
     fn ed(text: &str) -> Editor {

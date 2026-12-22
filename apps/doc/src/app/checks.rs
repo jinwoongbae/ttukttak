@@ -22,7 +22,7 @@ impl App {
             self.type_script(ctx);
         }
         if self.capture.is_some() {
-            self.later_steps();
+            self.later_steps(ctx);
         }
     }
 
@@ -106,7 +106,7 @@ impl App {
 
     /// Steps on later frames: windows that need the document laid out first,
     /// 쪽 추가, a made-up key for the translation window.
-    fn later_steps(&mut self) {
+    fn later_steps(&mut self, ctx: &egui::Context) {
         if self.frames == 5 && std::env::var("TTDOC_SHOW").as_deref() == Ok("header") {
             let (header, footer, num) = self.ed.header_footer();
             self.hf_dlg = Some(crate::features::header_footer::ui::Dialog { header, footer, num });
@@ -126,6 +126,25 @@ impl App {
             if self.frames == 12 {
                 self.ed.set_caret(Pos { path: crate::entities::document::model::ParaPath(vec![0, 0]), off: 0 }, false);
                 self.add_page();
+            }
+        }
+        // 문서 합치기: TTDOC_MERGE=a;b;c, the window with those files
+        // (TTDOC_SHOW=merge), or joined into a new tab (TTDOC_SHOW=merged).
+        if self.frames == 5
+            && let Ok(files) = std::env::var("TTDOC_MERGE")
+        {
+            let files: Vec<std::path::PathBuf> = files.split(';').map(Into::into).collect();
+            match std::env::var("TTDOC_SHOW").as_deref() {
+                Ok("merge") => {
+                    self.open_merge();
+                    if let Some(d) = &mut self.merge_dlg {
+                        d.add(files);
+                    }
+                }
+                Ok("merged") => {
+                    self.merging = Some(crate::features::merge::model::Job::start(ctx, files, crate::features::merge::model::Dest::NewDoc));
+                }
+                _ => {}
             }
         }
         if self.frames == 5 && std::env::var("TTDOC_SHOW").as_deref() == Ok("hanja") {

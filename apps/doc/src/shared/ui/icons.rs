@@ -37,6 +37,10 @@ pub enum Icon {
     Hanja,
     HanEng,
     Translate,
+    /// 문서 합치기: two pages into one.
+    Merge,
+    /// 파일 끼워 넣기: a page going into the text.
+    InsertFile,
 }
 
 impl ttukttak_ui::icons::Paint for Icon {
@@ -79,6 +83,26 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             page();
             line(at(12.5, 11.0), at(12.5, 18.0), Stroke::new(st.width, accent));
             line(at(9.0, 14.5), at(16.0, 14.5), Stroke::new(st.width, accent));
+        }
+        Icon::Merge => {
+            // Two small sheets, joined into the big one below.
+            p.rect_stroke(Rect::from_min_max(at(3.0, 2.5), at(10.0, 10.0)), 1.0 * s, thin, StrokeKind::Middle);
+            p.rect_stroke(Rect::from_min_max(at(14.0, 2.5), at(21.0, 10.0)), 1.0 * s, thin, StrokeKind::Middle);
+            let k = Stroke::new(st.width, accent);
+            poly(&[(6.5, 10.5), (12.0, 14.5), (17.5, 10.5)], false, k);
+            p.rect_stroke(Rect::from_min_max(at(6.0, 14.5), at(18.0, 21.5)), 1.2 * s, st, StrokeKind::Middle);
+            line(at(8.5, 17.0), at(15.5, 17.0), thin);
+            line(at(8.5, 19.2), at(13.5, 19.2), thin);
+        }
+        Icon::InsertFile => {
+            // Lines of text with a sheet going in between them.
+            for y in [4.0, 20.0] {
+                line(at(3.0, y), at(21.0, y), thin);
+            }
+            poly(&[(8.0, 7.5), (14.0, 7.5), (17.0, 10.5), (17.0, 16.5), (8.0, 16.5)], true, st);
+            let k = Stroke::new(st.width, accent);
+            line(at(2.5, 12.0), at(6.5, 12.0), k);
+            poly(&[(4.8, 10.0), (6.8, 12.0), (4.8, 14.0)], false, k);
         }
         Icon::Pdf => {
             page();

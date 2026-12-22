@@ -26,8 +26,11 @@ impl App {
                     if tool_button(ui, Icon::New, "새 문서", "새 문서 (Ctrl+N)").clicked() {
                         self.new_doc();
                     }
-                    if tool_button(ui, Icon::Open, "열기", "열기 (Ctrl+O)\nhwp · hwpx · docx").clicked() {
+                    if tool_button(ui, Icon::Open, "열기", "열기 (Ctrl+O)\nhwp · hwpx · docx · xlsx · csv (엑셀·csv는 표로)").clicked() {
                         self.open_dialog();
+                    }
+                    if tool_button(ui, Icon::Merge, "합치기", "문서 합치기: 여러 파일을 고른 차례대로 이어 붙여 새 문서로\n파일마다 새 쪽에서 시작합니다 (hwp · hwpx · docx · xlsx · csv)").clicked() {
+                        self.open_merge();
                     }
                     let resp = tool_button(ui, Icon::Recent, "최근", "최근에 연 문서");
                     ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("recent-files")).show(|ui| {
@@ -259,6 +262,9 @@ impl App {
         });
         if tool_button(ui, Icon::Picture, "그림", "그림 넣기 (png, jpg, bmp, gif)").clicked() {
             self.insert_picture();
+        }
+        if tool_button(ui, Icon::InsertFile, "파일", "파일 끼워 넣기: 다른 문서(hwp · hwpx · docx · xlsx · csv)의 내용을 커서 자리에 넣습니다").clicked() {
+            self.insert_file(&ui.ctx().clone());
         }
         if tool_button(ui, Icon::AddPage, "쪽 추가", "쪽 추가: 지금 쪽 바로 뒤에 빈 쪽을 넣고 그리로 갑니다\n(지금 쪽의 글은 그대로)").clicked() {
             self.add_page();

@@ -130,6 +130,10 @@ pub struct App {
     symbols: crate::features::insert_symbol::ui::Symbols,
     /// The 쪽 설정 window, while open.
     page_dlg: Option<PageDlg>,
+    /// The 문서 합치기 window, while open.
+    merge_dlg: Option<crate::features::merge::model::MergeDlg>,
+    /// Files being read to join or put in.
+    merging: Option<crate::features::merge::model::Job>,
     /// The "save as which kind?" window is open.
     choose_format: bool,
     /// What waits for that save to finish (closing a tab or the window).
@@ -216,6 +220,8 @@ impl App {
             pending: None,
             choose_format: false,
             page_dlg: None,
+            merge_dlg: None,
+            merging: None,
             symbols: crate::features::insert_symbol::ui::Symbols::load(cc.storage),
             pens: crate::features::text_color::ui::Pens::load(cc.storage),
             after_save: None,
@@ -363,6 +369,7 @@ impl eframe::App for App {
         self.frames += 1;
         // A check run pictures the document, not the wait for it.
         self.poll_open(self.capture.is_some());
+        self.poll_merge(self.capture.is_some());
         self.checks(&ctx);
         if self.capture.is_some() {
             self.capture_frame(&ctx);
@@ -385,7 +392,7 @@ impl eframe::App for App {
         // Toolbar buttons hand the keyboard back to the document, so the caret
         // stays and typing goes on (with the new size, bold and so on). Text
         // fields such as the size box keep it.
-        if self.doc_focus && !self.picker.is_open() && !self.confirm_close && !self.choose_format && self.page_dlg.is_none() {
+        if self.doc_focus && !self.picker.is_open() && !self.confirm_close && !self.choose_format && self.page_dlg.is_none() && self.merge_dlg.is_none() {
             self.focus_back(&ctx, doc_id);
         }
         self.relayout();
@@ -405,7 +412,11 @@ impl eframe::App for App {
         self.recover_window(&ctx);
         self.autosave();
         self.page_window(&ctx);
+        self.merge_window(&ctx);
         self.opener.show(&ctx);
+        if let Some(j) = &self.merging {
+            j.show(&ctx);
+        }
         if self.confirm_close {
             self.close_window(&ctx);
         }
@@ -421,8 +432,13 @@ impl App {
     fn outside_events(&mut self, ctx: &egui::Context) {
         // Files dropped on the window.
         let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
-        for p in dropped {
-            self.open(p);
+        // Into the 문서 합치기 window while it is open.
+        if let Some(d) = &mut self.merge_dlg {
+            d.add(dropped);
+        } else {
+            for p in dropped {
+                self.open(p);
+            }
         }
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && !self.confirm_close && let Some(i) = self.first_dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

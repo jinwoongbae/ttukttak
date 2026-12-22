@@ -160,7 +160,7 @@ impl App {
     /// A window over the document has the keyboard (typing must not go
     /// into the document). Each new window goes here.
     pub(super) fn dialog_open(&self) -> bool {
-        self.confirm_close || self.confirm_lossy || self.choose_format || self.page_dlg.is_some() || self.hf_dlg.is_some() || !self.recovery.leftovers.is_empty() || self.hanja.is_open() || self.translate.is_open() || self.picker.is_open()
+        self.confirm_close || self.confirm_lossy || self.choose_format || self.page_dlg.is_some() || self.merge_dlg.is_some() || self.merging.is_some() || self.hf_dlg.is_some() || !self.recovery.leftovers.is_empty() || self.hanja.is_open() || self.translate.is_open() || self.picker.is_open()
     }
 
     /// The pages' scroll area; Ctrl+wheel (and pinch) zoom the pages, keeping

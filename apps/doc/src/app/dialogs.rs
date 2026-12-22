@@ -96,3 +96,64 @@ impl App {
         }
     }
 }
+
+impl App {
+    pub(super) fn open_merge(&mut self) {
+        let mut d = crate::features::merge::model::MergeDlg::default();
+        // The document open now goes first, when it is a file.
+        if let Some(p) = &self.ed.doc.path {
+            d.add([p.clone()]);
+        }
+        self.merge_dlg = Some(d);
+    }
+
+    /// The 문서 합치기 window: the files and their order.
+    pub(super) fn merge_window(&mut self, ctx: &egui::Context) {
+        use crate::features::merge::model::{Dest, Job};
+        let Some(mut d) = self.merge_dlg.take() else { return };
+        match crate::features::merge::ui::show(ctx, &mut d) {
+            Some(true) => self.merging = Some(Job::start(ctx, d.files, Dest::NewDoc)),
+            Some(false) => self.want_focus = true,
+            None => self.merge_dlg = Some(d),
+        }
+    }
+
+    /// 파일 끼워 넣기: another file's contents where the caret is.
+    pub(super) fn insert_file(&mut self, ctx: &egui::Context) {
+        use crate::features::merge::model::{Dest, Job};
+        if self.merging.is_some() {
+            return;
+        }
+        let Some(p) = crate::features::merge::ui::pick_file() else { return };
+        self.merging = Some(Job::start(ctx, vec![p], Dest::Caret));
+    }
+
+    /// Takes the joined files once they are read. `wait`: until they are.
+    pub(super) fn poll_merge(&mut self, wait: bool) {
+        use crate::features::merge::model::Dest;
+        let Some(job) = &self.merging else { return };
+        let Some(got) = job.take(wait) else { return };
+        let (into, count) = (job.into, job.count);
+        self.merging = None;
+        match got {
+            Ok(d) => match into {
+                Dest::NewDoc => {
+                    let status = format!("파일 {count}개를 이어 붙였습니다. 새 문서라 저장할 때 이름을 정합니다");
+                    let status = match skipped_message(&d) {
+                        s if s.is_empty() => status,
+                        s => format!("{status} · {s}"),
+                    };
+                    self.show_doc(d, status);
+                    self.ed.mark_unsaved();
+                    self.relayout();
+                }
+                Dest::Caret => {
+                    self.ed.insert_document(d);
+                    self.after_edit();
+                    self.want_focus = true;
+                }
+            },
+            Err(e) => self.status = e,
+        }
+    }
+}

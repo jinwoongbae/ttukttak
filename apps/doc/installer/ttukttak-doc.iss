@@ -13,9 +13,11 @@
 #define ProgHwp "TtukttakDoc.hwp"
 #define ProgHwpx "TtukttakDoc.hwpx"
 #define ProgDocx "TtukttakDoc.docx"
+#define ProgXlsx "TtukttakDoc.xlsx"
+#define ProgCsv "TtukttakDoc.csv"
 
 #define SetupPrefix "ttukttak-doc-"
-#define CleanExts "CleanExt('.hwp'); CleanExt('.hwpx'); CleanExt('.docx');"
+#define CleanExts "CleanExt('.hwp'); CleanExt('.hwpx'); CleanExt('.docx'); CleanExt('.xlsx'); CleanExt('.csv');"
 
 [Setup]
 ; 같은 프로그램으로 알아보는 값: 바꾸면 업데이트가 따로 설치됩니다.
@@ -24,7 +26,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=뚝딱문서
-AppComments=무료 문서 편집기 (hwp, hwpx, docx)
+AppComments=무료 문서 편집기 (hwp, hwpx, docx, xlsx·csv 열기)
 AppCopyright=GPL-3.0-or-later
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
@@ -54,6 +56,8 @@ Name: "desktopicon"; Description: "바탕화면에 바로가기 만들기"; Grou
 Name: "assochwp"; Description: "HWP 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
 Name: "assochwpx"; Description: "HWPX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
 Name: "assocdocx"; Description: "DOCX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"
+; 엑셀 파일은 보통 엑셀로 여니, 기본으로는 고르지 않습니다 ("연결 프로그램"에는 언제나 들어감).
+Name: "assocxlsx"; Description: "XLSX 파일을 더블클릭하면 뚝딱문서로 열기"; GroupDescription: "파일 연결:"; Flags: unchecked
 
 [Files]
 Source: "{#SrcDir}\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
@@ -78,16 +82,27 @@ Root: HKA; Subkey: "Software\Classes\{#ProgHwpx}\shell\open\command"; ValueType:
 Root: HKA; Subkey: "Software\Classes\{#ProgDocx}"; ValueType: string; ValueData: "워드 문서"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\{#ProgDocx}\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
 Root: HKA; Subkey: "Software\Classes\{#ProgDocx}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\{#ProgXlsx}"; ValueType: string; ValueData: "엑셀 통합 문서"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#ProgXlsx}\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\Classes\{#ProgXlsx}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\{#ProgCsv}"; ValueType: string; ValueData: "CSV 표"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#ProgCsv}\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
+Root: HKA; Subkey: "Software\Classes\{#ProgCsv}\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\.hwp\OpenWithProgids"; ValueType: string; ValueName: "{#ProgHwp}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.hwpx\OpenWithProgids"; ValueType: string; ValueName: "{#ProgHwpx}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.docx\OpenWithProgids"; ValueType: string; ValueName: "{#ProgDocx}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.xlsx\OpenWithProgids"; ValueType: string; ValueName: "{#ProgXlsx}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.csv\OpenWithProgids"; ValueType: string; ValueName: "{#ProgCsv}"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\.hwp"; ValueType: string; ValueData: "{#ProgHwp}"; Tasks: assochwp
 Root: HKA; Subkey: "Software\Classes\.hwpx"; ValueType: string; ValueData: "{#ProgHwpx}"; Tasks: assochwpx
 Root: HKA; Subkey: "Software\Classes\.docx"; ValueType: string; ValueData: "{#ProgDocx}"; Tasks: assocdocx
+Root: HKA; Subkey: "Software\Classes\.xlsx"; ValueType: string; ValueData: "{#ProgXlsx}"; Tasks: assocxlsx
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".hwp"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".hwpx"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".docx"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".xlsx"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\SupportedTypes"; ValueType: string; ValueName: ".csv"; ValueData: ""
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "뚝딱문서 실행"; Flags: nowait postinstall skipifsilent

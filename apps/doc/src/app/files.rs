@@ -58,7 +58,7 @@ impl App {
     }
 
     pub(super) fn open_dialog(&mut self) {
-        if let Some(files) = rfd::FileDialog::new().add_filter("문서", &["hwp", "hwpx", "docx"]).add_filter("모든 파일", &["*"]).pick_files() {
+        if let Some(files) = rfd::FileDialog::new().add_filter("문서·엑셀", &crate::features::merge::ui::KINDS).add_filter("모든 파일", &["*"]).pick_files() {
             for p in files {
                 self.open(p);
             }
@@ -92,15 +92,21 @@ impl App {
             Ok(d) => {
                 self.recent.remember(&p);
                 let status = skipped_message(&d);
-                if self.ed.doc.path.is_none() && !self.ed.dirty {
-                    self.ed = Editor::new(d);
-                    self.status = status;
-                    self.reset_view();
-                } else {
-                    self.new_tab(d, status);
-                }
+                self.show_doc(d, status);
             }
             Err(e) => self.status = e,
+        }
+    }
+
+    /// A document just read or made: in place of an untouched new document,
+    /// else in a tab of its own.
+    pub(super) fn show_doc(&mut self, d: Document, status: String) {
+        if self.ed.doc.path.is_none() && !self.ed.dirty {
+            self.ed = Editor::new(d);
+            self.status = status;
+            self.reset_view();
+        } else {
+            self.new_tab(d, status);
         }
     }
 

@@ -11,6 +11,7 @@ pub mod header_footer;
 pub mod insert_date;
 pub mod insert_picture;
 pub mod insert_symbol;
+pub mod merge;
 pub mod page_setup;
 pub mod picture_size;
 pub mod recent_files;

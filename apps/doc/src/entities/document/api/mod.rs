@@ -6,6 +6,8 @@ pub mod hwpx;
 pub mod hwpx_write;
 pub mod markdown;
 pub mod pdf;
+pub mod xlsx;
+pub mod csv;
 
 use std::path::Path;
 
@@ -14,14 +16,36 @@ use crate::shared::lib::fonts::FontDb;
 
 pub fn open(path: &Path) -> Result<Document, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // An Excel workbook: its sheets as tables (saved as hwpx or docx).
+    if is_workbook(&bytes) {
+        let mut doc = crate::entities::document::api::xlsx::read(&bytes)?;
+        doc.path = Some(path.to_path_buf());
+        return Ok(doc);
+    }
+    // CSV / TSV, told by name only (it is plain text).
+    let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase());
+    if let Some(tab @ ("csv" | "tsv")) = ext.as_deref() {
+        let mut doc = crate::entities::document::api::csv::read(&bytes, tab == "tsv")?;
+        doc.path = Some(path.to_path_buf());
+        return Ok(doc);
+    }
     let mut doc = match sniff(&bytes).or_else(|| Format::from_path(path)) {
         Some(Format::Hwpx) => crate::entities::document::api::hwpx::read(&bytes)?,
         Some(Format::Hwp) => crate::entities::document::api::hwp::read(&bytes)?,
         Some(Format::Docx) => crate::entities::document::api::docx::read(&bytes)?,
-        None => return Err("지원하지 않는 파일입니다 (hwp, hwpx, docx)".into()),
+        None => return Err("지원하지 않는 파일입니다 (hwp, hwpx, docx, xlsx, csv)".into()),
     };
     doc.path = Some(path.to_path_buf());
     Ok(doc)
+}
+
+/// Whether the bytes are an Excel workbook (a zip with `xl/workbook.xml`).
+fn is_workbook(b: &[u8]) -> bool {
+    b.starts_with(b"PK")
+        && zip::ZipArchive::new(std::io::Cursor::new(b)).is_ok_and(|z| {
+            let names: Vec<String> = z.file_names().filter_map(|n| n.ok().map(|n| n.into_owned())).collect();
+            crate::entities::document::api::xlsx::is_workbook(&names.iter().map(String::as_str).collect::<Vec<_>>())
+        })
 }
 
 /// The format from the file's first bytes: HWP is an OLE compound file;
