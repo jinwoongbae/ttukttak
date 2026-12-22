@@ -257,11 +257,10 @@ pub fn read(bytes: &[u8]) -> Result<Document, String> {
         prev_contextual: None,
     };
     if let Some(s) = &settings_xml {
-        if let Some(t) = s.child("defaultTabStop").and_then(|t| t.attr_f("val")) {
-            if t > 0.0 {
+        if let Some(t) = s.child("defaultTabStop").and_then(|t| t.attr_f("val"))
+            && t > 0.0 {
                 ctx.tab = twip(t);
             }
-        }
         if let Some(l) = s.child("themeFontLang").and_then(|t| t.attr("eastAsia")) {
             ctx.ea_script = match l.split('-').next().unwrap_or("") {
                 "ja" => "Jpan",
@@ -894,11 +893,10 @@ impl Ctx {
             }
         }
         // Content after the last sectPr (unusual) goes to the last section.
-        if !blocks.is_empty() {
-            if let Some(s) = self.doc.sections.last_mut() {
+        if !blocks.is_empty()
+            && let Some(s) = self.doc.sections.last_mut() {
                 s.blocks.extend(blocks);
             }
-        }
     }
 
     fn hdrftr(&mut self, path: &str, header: bool) -> (Vec<Block>, PageNumPos) {
@@ -999,23 +997,21 @@ impl Ctx {
             }
         }
         let mut ps_v = self.para_style(&pp);
-        if let Some((_, _, suff)) = &prefix {
-            if suff == "tab" && ps_v.indent < 0.0 {
+        if let Some((_, _, suff)) = &prefix
+            && suff == "tab" && ps_v.indent < 0.0 {
                 ps_v.tab = -ps_v.indent;
             }
-        }
         // Contextual spacing is settled here, as the model has no such flag:
         // between two paragraphs of the same style the space goes.
         let style_key = style.map(String::from).or_else(|| self.default_para.clone()).unwrap_or_default();
         let contextual = pp.contextual.unwrap_or(false);
-        if contextual && self.prev_contextual.as_deref() == Some(style_key.as_str()) {
-            if let Some(Block::Para(prev)) = out.last_mut() {
+        if contextual && self.prev_contextual.as_deref() == Some(style_key.as_str())
+            && let Some(Block::Para(prev)) = out.last_mut() {
                 let mut st = self.doc.para_styles[prev.ps].clone();
                 st.after = 0.0;
                 prev.ps = intern(&mut self.doc.para_styles, st);
                 ps_v.before = 0.0;
             }
-        }
         self.prev_contextual = contextual.then_some(style_key);
         let ps = intern(&mut self.doc.para_styles, ps_v);
         let mark = base_r.with(&self.rpr(ppr_e.and_then(|e| e.child("rPr"))));
@@ -1071,8 +1067,8 @@ impl Ctx {
             let mut s = String::new();
             let mut it = lvl.text.chars().peekable();
             while let Some(c) = it.next() {
-                if c == '%' {
-                    if let Some(d) = it.peek().and_then(|d| d.to_digit(10)) {
+                if c == '%'
+                    && let Some(d) = it.peek().and_then(|d| d.to_digit(10)) {
                         it.next();
                         let k = (d as usize).saturating_sub(1).min(8);
                         let l = lvl_of(k);
@@ -1080,7 +1076,6 @@ impl Ctx {
                         s.push_str(&format_num(n, if k == ilvl { &lvl.fmt } else { &l.fmt }));
                         continue;
                     }
-                }
                 s.push(c);
             }
             s
@@ -1380,8 +1375,8 @@ impl Ctx {
                 let tcpr = tc.child("tcPr");
                 let span = tcpr.and_then(|p| val(p, "gridSpan")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).max(1);
                 let vmerge = tcpr.and_then(|p| p.child("vMerge")).map(|v| v.attr("val").unwrap_or("continue"));
-                if vmerge == Some("continue") {
-                    if let Some(above) = raws.iter_mut().rev().find(|x| x.cell.col == col && x.cell.row + x.cell.rows == r) {
+                if vmerge == Some("continue")
+                    && let Some(above) = raws.iter_mut().rev().find(|x| x.cell.col == col && x.cell.row + x.cell.rows == r) {
                         above.cell.rows += 1;
                         // Its bottom border is the merged cell's bottom.
                         if let Some(b) = tcpr.and_then(|p| p.child("tcBorders")).and_then(|b| b.child("bottom")) {
@@ -1391,7 +1386,6 @@ impl Ctx {
                         ncols = ncols.max(col);
                         continue;
                     }
-                }
                 let w = tcpr.and_then(|p| p.child("tcW")).and_then(|w| width_of(w, text_width)).unwrap_or(0.0);
                 spans.push((col, span, w));
                 let mut borders = [None; 4];

@@ -467,7 +467,10 @@ pub fn chamfer(doc: &Document, i: usize, p1: DVec3, j: usize, p2: DVec3, d1: f64
     Ok(CornerEdit { first: Geom::Line(a, c.far[0]), second: Some(Geom::Line(b, c.far[1])), joint })
 }
 
-fn lines(doc: &Document, i: usize, j: usize) -> Result<((DVec3, DVec3), (DVec3, DVec3)), &'static str> {
+/// A line by its two ends.
+type Seg = (DVec3, DVec3);
+
+fn lines(doc: &Document, i: usize, j: usize) -> Result<(Seg, Seg), &'static str> {
     if i == j {
         return Err("서로 다른 두 선을 선택하세요.");
     }

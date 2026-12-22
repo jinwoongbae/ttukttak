@@ -63,6 +63,10 @@ pub struct LineBox {
     pub right: f32,
 }
 
+/// A run of glyphs being gathered: where it starts, its style and font,
+/// its x, and each glyph (id, x, advance).
+type PendingRun = (usize, CharStyle, FontRef, f32, Vec<(u16, f32, f32)>);
+
 impl LineBox {
     fn shift(&mut self, dx: f32, dy: f32) {
         self.y += dy;
@@ -668,10 +672,10 @@ impl<'a> Layouter<'a> {
     fn line_items(&self, atoms: &[Atom], a: usize, b: usize, vis_end: usize, lead: f32, avail: f32, x0: f32, (gap_space, gap_char): (f32, f32), base: f32, out: &mut Vec<Item>) -> Vec<f32> {
         let mut xs = Vec::with_capacity(b - a + 1);
         let mut x = lead + x0;
-        let mut pending: Option<(usize, CharStyle, FontRef, f32, Vec<(u16, f32, f32)>)> = None;
-        let flush = |pending: &mut Option<(usize, CharStyle, FontRef, f32, Vec<(u16, f32, f32)>)>, items: &mut Vec<Item>| {
-            if let Some((_, st, fr, gx, gl)) = pending.take() {
-                if !gl.is_empty() {
+        let mut pending: Option<PendingRun> = None;
+        let flush = |pending: &mut Option<PendingRun>, items: &mut Vec<Item>| {
+            if let Some((_, st, fr, gx, gl)) = pending.take()
+                && !gl.is_empty() {
                     items.push(Item::Glyphs {
                         font: fr.id,
                         size: st.size * if st.vert != 0 { 0.6 } else { 1.0 },
@@ -684,7 +688,6 @@ impl<'a> Layouter<'a> {
                         scale_x: st.ratio / 100.0,
                     });
                 }
-            }
         };
         for (k, at) in atoms[a..b].iter().enumerate() {
             xs.push(x);
@@ -885,7 +888,7 @@ fn break_points(text: &str, n_atoms: usize, keep_korean_words: bool) -> Vec<bool
         byte_to_atom[b] = ai;
     }
     byte_to_atom[text.len()] = n_atoms;
-    for (b, _) in unicode_linebreak::linebreaks(&text) {
+    for (b, _) in unicode_linebreak::linebreaks(text) {
         can_break[byte_to_atom[b]] = true;
     }
     let chars: Vec<char> = text.chars().collect();
@@ -1127,7 +1130,7 @@ mod tests {
         }
         let l = Layouter::run(&d, &mut fonts);
         let h = l.lines[0].h;
-        assert!(h >= 200.0 && h < 215.0, "{h}");
+        assert!((200.0..215.0).contains(&h), "{h}");
         assert!((l.lines[0].baseline - l.lines[0].y - 200.0).abs() < 0.01, "{:?}", (l.lines[0].y, l.lines[0].baseline));
     }
 

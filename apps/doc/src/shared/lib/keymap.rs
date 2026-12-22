@@ -173,7 +173,7 @@ pub fn hangul_to_keys(s: &str) -> String {
             let i = n - 0xAC00;
             push(CHO[(i / 588) as usize], &mut out);
             push(JUNG[(i % 588 / 28) as usize], &mut out);
-            if i % 28 != 0 {
+            if !i.is_multiple_of(28) {
                 push(JONG[(i % 28) as usize], &mut out);
             }
         } else if key_of(c).is_some() || split(c).is_some() {

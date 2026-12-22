@@ -20,9 +20,6 @@ pub enum Icon {
     AlignRight,
     AlignJustify,
     Table,
-    Color,
-    Minus,
-    Plus,
     IndentLess,
     IndentMore,
     Picture,
@@ -78,8 +75,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         Icon::SaveAs => ttukttak_ui::icons::paint(p, r, Common::SaveAs, color, accent),
         Icon::Undo => ttukttak_ui::icons::paint(p, r, Common::Undo, color, accent),
         Icon::Redo => ttukttak_ui::icons::paint(p, r, Common::Redo, color, accent),
-        Icon::Plus => ttukttak_ui::icons::paint(p, r, Common::Plus, color, accent),
-        Icon::Minus => ttukttak_ui::icons::paint(p, r, Common::Minus, color, accent),
         Icon::New => {
             page();
             line(at(12.5, 11.0), at(12.5, 18.0), Stroke::new(st.width, accent));
@@ -162,10 +157,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
             line(at(3.0, 14.5), at(21.0, 14.5), thin);
             line(at(9.0, 4.0), at(9.0, 20.0), thin);
             line(at(15.0, 4.0), at(15.0, 20.0), thin);
-        }
-        Icon::Color => {
-            // A "가" sits above the colour bar painted by the caller.
-            p.text(at(12.0, 10.0), eframe::egui::Align2::CENTER_CENTER, "가", eframe::egui::FontId::proportional(14.0 * s), color);
         }
         Icon::IndentLess | Icon::IndentMore => {
             // Text lines, the middle ones pushed in, and an arrow showing the way.

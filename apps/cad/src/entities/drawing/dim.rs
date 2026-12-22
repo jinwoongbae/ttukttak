@@ -292,7 +292,7 @@ mod tests {
         let l = layout(&d);
         // Dimension line at y = -500 from x = 0 to 1234.5.
         assert!(l.strokes.iter().any(|s| s.len() == 2 && (s[0].y + 500.0).abs() < 1e-9 && (s[1].y + 500.0).abs() < 1e-9 && (s[0].x - s[1].x).abs() > 1234.0));
-        assert_eq!(l.tris.len() >= 2, true);
+        assert!(l.tris.len() >= 2);
         let aligned = Dim { kind: DimKind::Aligned, text: "L=<>".into(), ..d };
         assert_eq!(label(&aligned), format!("L={}", format_value((1234.5f64.powi(2) + 90000.0).sqrt())));
     }

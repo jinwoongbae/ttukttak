@@ -23,7 +23,7 @@ pub fn write(doc: &Document, layout: &Layout, fonts: &FontDb) -> Result<Vec<u8>,
     for (i, page) in layout.pages.iter().enumerate() {
         let pm = r.page(doc, fonts, page, SCALE);
         let (w, h) = (pm.width(), pm.height());
-        let rgb: Vec<u8> = pm.data().chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let rgb: Vec<u8> = pm.data().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
         let mut jpg = Vec::new();
         let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 88);
         enc.encode(&rgb, w, h, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())?;

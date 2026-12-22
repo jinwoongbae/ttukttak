@@ -10,7 +10,10 @@ mod read;
 mod write;
 
 pub use read::read;
-pub use write::{write, write_with_fonts, EmbeddedFont};
+pub use write::{write_with_fonts, EmbeddedFont};
+/// A docx with no fonts inside (what the tests write).
+#[cfg(test)]
+pub use write::write;
 
 #[cfg(test)]
 mod tests;

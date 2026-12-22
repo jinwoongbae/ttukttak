@@ -40,8 +40,6 @@ pub enum Icon {
     Unlock,
     Grid,
     Film,
-    Plus,
-    Minus,
     /// Out into a window of its own.
     PopOut,
     /// Back in from a window of its own.
@@ -117,8 +115,6 @@ pub fn paint(p: &Painter, r: Rect, icon: Icon, color: Color32, accent: Color32) 
         Icon::Eye => ttukttak_ui::icons::paint(p, r, Common::Eye, color, accent),
         Icon::EyeOff => ttukttak_ui::icons::paint(p, r, Common::EyeOff, color, accent),
         Icon::Fit => ttukttak_ui::icons::paint(p, r, Common::Fit, color, accent),
-        Icon::Plus => ttukttak_ui::icons::paint(p, r, Common::Plus, color, accent),
-        Icon::Minus => ttukttak_ui::icons::paint(p, r, Common::Minus, color, accent),
         Icon::PopOut => ttukttak_ui::icons::paint(p, r, Common::PopOut, color, accent),
         Icon::DockIn => ttukttak_ui::icons::paint(p, r, Common::DockIn, color, accent),
         Icon::New => {

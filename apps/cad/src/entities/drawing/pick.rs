@@ -434,7 +434,7 @@ impl Projector {
         Projector { vp, inv: vp.inverse(), min, size }
     }
 
-    pub fn to_screen(&self, p: DVec3) -> Option<DVec2> {
+    pub fn to_screen(self, p: DVec3) -> Option<DVec2> {
         let c = self.vp * p.extend(1.0);
         if c.w <= 1e-12 {
             return None;

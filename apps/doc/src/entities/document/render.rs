@@ -99,11 +99,6 @@ fn paint(c: Color) -> Paint<'static> {
 }
 
 impl Renderer {
-    /// Forgets decoded images (after the document changed them).
-    pub fn clear_images(&mut self) {
-        self.images.clear();
-    }
-
     fn glyph(&mut self, fonts: &FontDb, font: usize, g: u16) -> Option<&tiny_skia::Path> {
         self.glyphs
             .entry((font, g))
@@ -129,7 +124,7 @@ impl Renderer {
                 let (w, h) = dec.dimensions();
                 let mut data = dec.into_raw();
                 // tiny-skia wants premultiplied alpha.
-                for px in data.chunks_exact_mut(4) {
+                for px in data.as_chunks_mut::<4>().0 {
                     let a = px[3] as u16;
                     for c in &mut px[..3] {
                         *c = ((*c as u16 * a + 127) / 255) as u8;

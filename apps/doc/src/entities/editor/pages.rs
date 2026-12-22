@@ -85,8 +85,7 @@ impl Editor {
             intern(&mut self.doc.para_styles, s)
         };
         let small = {
-            let mut s = CharStyle::default();
-            s.size = 9.0;
+            let s = CharStyle { size: 9.0, ..Default::default() };
             intern(&mut self.doc.char_styles, s)
         };
         let blocks = |t: &str| -> Vec<Block> {

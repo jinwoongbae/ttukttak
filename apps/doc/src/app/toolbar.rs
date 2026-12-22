@@ -3,6 +3,9 @@
 use super::*;
 use ttukttak_ui::widgets::{Combo, choice};
 
+/// Where a style keeps an on/off look (진하게, 기울임, …).
+type Flag = fn(&mut CharStyle) -> &mut bool;
+
 impl App {
     pub(super) fn step_size(&mut self, up: bool, by_point: bool) {
         let cur = self.ed.doc.char_styles[self.ed.style_shown()].size;
@@ -27,7 +30,7 @@ impl App {
                         self.open_dialog();
                     }
                     let resp = tool_button(ui, Icon::Recent, "최근", "최근에 연 문서");
-                    ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("recent-files")).show(|ui| {
+                    ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("recent-files")).show(|ui| {
                         ui.set_min_width(320.0);
                         if let Some(p) = crate::features::recent_files::ui::list(ui, &self.recent) {
                             self.open(p);
@@ -146,7 +149,7 @@ impl App {
             });
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = SP;
-                let toggles: [(Deco, &str, fn(&mut CharStyle) -> &mut bool); 4] = [
+                let toggles: [(Deco, &str, Flag); 4] = [
                     (Deco::Bold, "진하게 (Ctrl+B)", |s| &mut s.bold),
                     (Deco::Italic, "기울임 (Ctrl+I)", |s| &mut s.italic),
                     (Deco::Underline, "밑줄 (Ctrl+U)", |s| &mut s.underline),
@@ -247,7 +250,7 @@ impl App {
 
     pub(super) fn insert_group(&mut self, ui: &mut egui::Ui) {
         let resp = tool_button(ui, Icon::Table, "표", "표 만들기와 고치기");
-        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("table-menu")).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("table-menu")).show(|ui| {
             match self.table.menu(ui, &mut self.ed) {
                 Some(crate::features::table::ui::Done::Made) => self.after_edit(),
                 Some(crate::features::table::ui::Done::Changed) => self.scroll_to_caret = true,
@@ -264,7 +267,7 @@ impl App {
             self.page_break();
         }
         let resp = tool_button(ui, Icon::Symbol, "기호", "특수 문자: 기호, 원 숫자, 단위 넣기");
-        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("symbols")).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("symbols")).show(|ui| {
             if let Some(t) = self.symbols.panel(ui) {
                 self.ed.insert(&t);
                 self.after_edit();
@@ -272,7 +275,7 @@ impl App {
             }
         });
         let resp = tool_button(ui, Icon::Date, "날짜", "오늘 날짜·지금 시각 넣기");
-        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("dates")).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("dates")).show(|ui| {
             if let Some(t) = date_panel(ui) {
                 self.ed.insert(&t);
                 self.after_edit();

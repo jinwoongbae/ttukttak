@@ -1,7 +1,6 @@
 //! The session running real commands, as typed.
 
 use crate::entities::drawing::model::*;
-use crate::entities::session::command::*;
 use crate::entities::session::*;
 use crate::entities::drawing::geom;
 use glam::DVec3;

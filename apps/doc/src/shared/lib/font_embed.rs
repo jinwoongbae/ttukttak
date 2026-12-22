@@ -140,7 +140,7 @@ pub fn subset(data: &[u8], index: u32, chars: impl IntoIterator<Item = char>) ->
     let align = if long { 4 } else { 2 };
     let mut new_glyf: Vec<u8> = Vec::new();
     let mut new_loca: Vec<u8> = Vec::with_capacity((n + 1) * if long { 4 } else { 2 });
-    let mut put = |loca: &mut Vec<u8>, off: usize| {
+    let put = |loca: &mut Vec<u8>, off: usize| {
         if long {
             loca.extend_from_slice(&(off as u32).to_be_bytes());
         } else {
@@ -151,7 +151,7 @@ pub fn subset(data: &[u8], index: u32, chars: impl IntoIterator<Item = char>) ->
         put(&mut new_loca, new_glyf.len());
         if keep.contains(&(i as u16)) {
             new_glyf.extend_from_slice(glyph(i));
-            while new_glyf.len() % align != 0 {
+            while !new_glyf.len().is_multiple_of(align) {
                 new_glyf.push(0);
             }
         }

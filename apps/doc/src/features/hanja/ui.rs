@@ -76,7 +76,7 @@ impl Picker {
         let wide = job.word || list.iter().any(|c| !dict::gloss(c).is_empty() && dict::gloss(c).chars().count() > 8);
         let size = Vec2::new(if wide { 300.0 } else { 216.0 }, 64.0 + PER as f32 * 34.0);
         let pos = Pos2::new(below.x.min(screen.right() - size.x - 8.0).max(8.0), if below.y + size.y > screen.bottom() - 8.0 { below.y - size.y - 30.0 } else { below.y });
-        let area = egui::Area::new(egui::Id::new("hanja")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
+        let area = egui::Area::new(egui::Id::unique("hanja")).order(egui::Order::Foreground).fixed_pos(pos).show(ctx, |ui| {
             ttukttak_ui::controls::popup_frame().show(ui, |ui| {
                 ui.set_width(size.x - 16.0);
                 ui.spacing_mut().item_spacing.y = 2.0;

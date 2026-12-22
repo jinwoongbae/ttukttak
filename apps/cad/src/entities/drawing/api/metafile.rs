@@ -5049,7 +5049,7 @@ mod tests {
         }
         fn rec(&mut self, ty: u32, body: &[u8]) -> &mut Self {
             let mut b = body.to_vec();
-            while b.len() % 4 != 0 {
+            while !b.len().is_multiple_of(4) {
                 b.push(0);
             }
             self.recs.extend_from_slice(&ty.to_le_bytes());

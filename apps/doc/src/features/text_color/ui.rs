@@ -25,7 +25,7 @@ pub enum Ink {
 /// opens the palette (whose pick becomes the pen). Returns the colour to put
 /// on, `Some(None)` meaning none.
 pub fn color_button(ui: &mut egui::Ui, kind: Ink, pen: &mut Option<Color>, recent: &mut Vec<Color>, mine: &mut Vec<Color>, current: Option<Color>, tip: &str) -> Option<Option<Color>> {
-    let id = egui::Id::new(match kind {
+    let id = egui::Id::unique(match kind {
         Ink::Text => "ink-text",
         Ink::Marker => "ink-marker",
     });

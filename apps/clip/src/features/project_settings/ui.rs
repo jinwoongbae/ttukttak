@@ -10,8 +10,6 @@ use crate::shared::ui::controls::{segmented, setting_row};
 use crate::shared::ui::theme;
 use ttukttak_ui::widgets::{button, number};
 
-/// Behind the cards and tiles.
-
 pub fn show(ui: &mut egui::Ui, p: &mut Project) {
     let before = (p.width, p.height, p.fps);
     ui.add_space(2.0);

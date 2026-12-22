@@ -348,9 +348,9 @@ fn embedded_fonts_are_obfuscated_and_listed() {
     z.by_name("word/fonts/font1.odttf").unwrap().read_to_end(&mut odttf).unwrap();
     assert_ne!(odttf, font);
     let hex: String = key.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    for i in 0..32 {
+    for (i, b) in odttf.iter_mut().take(32).enumerate() {
         let j = i % 16;
-        odttf[i] ^= u8::from_str_radix(&hex[30 - 2 * j..32 - 2 * j], 16).unwrap();
+        *b ^= u8::from_str_radix(&hex[30 - 2 * j..32 - 2 * j], 16).unwrap();
     }
     assert_eq!(odttf, font);
     // The file still reads.

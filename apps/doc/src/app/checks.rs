@@ -30,7 +30,7 @@ impl App {
     fn show_at_start(&mut self, ctx: &egui::Context) {
         match std::env::var("TTDOC_SHOW").as_deref() {
             Ok("fontwin") => self.picker.open_window(),
-            Ok("fontmenu") => egui::Popup::open_id(ctx, egui::Id::new("font-menu")),
+            Ok("fontmenu") => egui::Popup::open_id(ctx, egui::Id::unique("font-menu")),
             Ok("confirm") => {
                 self.ed.insert("고친 내용");
                 self.pending = Some(Pending::Close);
@@ -40,11 +40,11 @@ impl App {
                 self.ed.insert("고친 내용");
                 self.choose_format = true;
             }
-            Ok("colors") => egui::Popup::open_id(ctx, egui::Id::new("ink-text").with("pop")),
+            Ok("colors") => egui::Popup::open_id(ctx, egui::Id::unique("ink-text").with("pop")),
             Ok("mycolors") => {
                 self.pens.mine = parse_colors("C00000,2F5597,548235,BF9000,7030A0");
-                egui::Popup::open_id(ctx, egui::Id::new("ink-text").with("pop"));
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("ink-text").with("more"), true));
+                egui::Popup::open_id(ctx, egui::Id::unique("ink-text").with("pop"));
+                ctx.data_mut(|d| d.insert_temp(egui::Id::unique("ink-text").with("more"), true));
             }
             Ok("picture") => {
                 // TTDOC_PIC=<png>: put that picture in, as the 그림 button would.
@@ -56,7 +56,7 @@ impl App {
                     self.ed.insert(" 그림 뒤");
                 }
             }
-            Ok("table") => egui::Popup::open_id(ctx, egui::Id::new("table-menu")),
+            Ok("table") => egui::Popup::open_id(ctx, egui::Id::unique("table-menu")),
             // TTDOC_SAVE=<file>: save the open document there, as the save
             // button would (with the notice about fonts the reader lacks).
             Ok("fontnotice") => {
@@ -72,13 +72,13 @@ impl App {
                 [d.top, d.bottom, d.left, d.right] = MARGIN_PRESETS[2].1;
                 self.ed.set_page(d.to_page(), true);
             }
-            Ok("symbols") => egui::Popup::open_id(ctx, egui::Id::new("symbols")),
-            Ok("dates") => egui::Popup::open_id(ctx, egui::Id::new("dates")),
+            Ok("symbols") => egui::Popup::open_id(ctx, egui::Id::unique("symbols")),
+            Ok("dates") => egui::Popup::open_id(ctx, egui::Id::unique("dates")),
             Ok("colormore") => {
-                egui::Popup::open_id(ctx, egui::Id::new("ink-text").with("pop"));
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new("ink-text").with("more"), true));
+                egui::Popup::open_id(ctx, egui::Id::unique("ink-text").with("pop"));
+                ctx.data_mut(|d| d.insert_temp(egui::Id::unique("ink-text").with("more"), true));
             }
-            Ok("markers") => egui::Popup::open_id(ctx, egui::Id::new("ink-marker").with("pop")),
+            Ok("markers") => egui::Popup::open_id(ctx, egui::Id::unique("ink-marker").with("pop")),
             Ok("tabs") => {
                 for p in std::env::var("TTDOC_OPEN2").unwrap_or_default().split(';').filter(|p| !p.is_empty()) {
                     self.open(PathBuf::from(p));
@@ -100,7 +100,7 @@ impl App {
                 }
                 self.ed.insert(line);
             }
-            ctx.memory_mut(|m| m.request_focus(egui::Id::new("document")));
+            ctx.memory_mut(|m| m.request_focus(egui::Id::unique("document")));
         }
     }
 

@@ -91,7 +91,7 @@ pub fn parse(data: &[u8]) -> Result<Elem, String> {
 fn start(e: &quick_xml::events::BytesStart) -> Elem {
     let mut el = Elem { name: local(e.name().as_ref()), ..Default::default() };
     for a in e.attributes().flatten() {
-        let v = a.unescape_value().map(|c| c.into_owned()).unwrap_or_else(|_| a.value.clone().into_owned());
+        let v = a.normalized_value(quick_xml::XmlVersion::Implicit1_0).map(|c| c.into_owned()).unwrap_or_else(|_| a.value.clone().into_owned());
         el.attrs.push((local(a.key.as_ref()), v));
     }
     el

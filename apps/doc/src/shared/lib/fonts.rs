@@ -14,8 +14,6 @@ pub struct Font {
     /// Above and below the baseline, as fractions of the size.
     pub ascent: f32,
     pub descent: f32,
-    pub gap: f32,
-    pub name: String,
 }
 
 impl Font {
@@ -153,11 +151,10 @@ impl FontDb {
         let mut dirs = Vec::new();
         // The fonts that come with the program: next to the exe when
         // installed, third_party in the source tree when run from cargo.
-        if let Ok(exe) = std::env::current_exe() {
-            if let Some(d) = exe.parent() {
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(d) = exe.parent() {
                 dirs.push(d.join("fonts"));
             }
-        }
         dirs.push(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("third_party").join("fonts"));
         // 뚝딱체 and its italic, kept in the repository (packaged into the
         // same fonts folder next to the exe).
@@ -189,11 +186,10 @@ impl FontDb {
         }
         let mut db = FontDb { faces, loaded: HashMap::new(), fonts: Vec::new(), cache: HashMap::new(), fallbacks: Vec::new(), shaped: HashMap::new(), shaped_count: 0 };
         for name in FALLBACK {
-            if let Some(r) = db.find_exact(name, false, false) {
-                if !db.fallbacks.contains(&r.id) {
+            if let Some(r) = db.find_exact(name, false, false)
+                && !db.fallbacks.contains(&r.id) {
                     db.fallbacks.push(r.id);
                 }
-            }
         }
         db
     }
@@ -270,8 +266,8 @@ impl FontDb {
             return *r;
         }
         let mut r = self.find_exact(&key.0, bold, italic);
-        if r.is_none() {
-            if let Some((_, alts)) = ALIASES.iter().find(|(n, _)| *n == key.0) {
+        if r.is_none()
+            && let Some((_, alts)) = ALIASES.iter().find(|(n, _)| *n == key.0) {
                 for a in alts.iter() {
                     r = self.find_exact(a, bold, italic);
                     if r.is_some() {
@@ -279,7 +275,6 @@ impl FontDb {
                     }
                 }
             }
-        }
         if r.is_none() {
             // A name with a weight word on it, like "HY헤드라인M": try the
             // usual Korean stand-ins by look.
@@ -320,17 +315,15 @@ impl FontDb {
         let data: &'static [u8] = Box::leak(data.into_boxed_slice());
         let face = rustybuzz::Face::from_slice(data, f.index)?;
         let upem = face.units_per_em() as f32;
-        let (mut asc, mut desc, mut gap) = (face.ascender() as f32, -(face.descender() as f32), face.line_gap() as f32);
+        let (mut asc, mut desc) = (face.ascender() as f32, -(face.descender() as f32));
         if let Some(os2) = face.tables().os2 {
             let (wa, wd) = (os2.windows_ascender() as f32, os2.windows_descender() as f32);
             if wa > 0.0 {
                 asc = wa;
                 desc = wd.abs();
-                gap = 0.0;
             }
         }
-        let name = f.names.first().cloned().unwrap_or_default();
-        self.fonts.push(Font { face, upem, ascent: asc / upem, descent: desc / upem, gap: gap / upem, name });
+        self.fonts.push(Font { face, upem, ascent: asc / upem, descent: desc / upem });
         let id = self.fonts.len() - 1;
         self.loaded.insert((f.path.clone(), f.index), id);
         Some(id)
@@ -419,7 +412,7 @@ fn scan_file(p: &Path, out: &mut Vec<FaceInfo>) -> std::io::Result<()> {
                 continue;
             }
             let Some(raw) = nt.get(store + o..store + o + len) else { continue };
-            let u: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
+            let u: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
             let s = String::from_utf16_lossy(&u);
             match id {
                 1 | 16 => {
@@ -443,8 +436,8 @@ fn scan_file(p: &Path, out: &mut Vec<FaceInfo>) -> std::io::Result<()> {
         }
         let (mut bold, mut italic) = (sub.contains("bold"), sub.contains("italic") || sub.contains("oblique"));
         let (mut has_hangul, mut panose) = (hangul.is_some(), [0u8; 10]);
-        if let Some((oo, ol)) = os2 {
-            if let Ok(t) = read_at(&mut f, oo, ol.min(100)) {
+        if let Some((oo, ol)) = os2
+            && let Ok(t) = read_at(&mut f, oo, ol.min(100)) {
                 if t.len() >= 58 {
                     panose.copy_from_slice(&t[32..42]);
                     has_hangul |= be32(&t, 46) & (1 << 24) != 0;
@@ -454,7 +447,6 @@ fn scan_file(p: &Path, out: &mut Vec<FaceInfo>) -> std::io::Result<()> {
                 bold = sel & 0x20 != 0 || weight >= 600;
                 italic = sel & 0x01 != 0;
             }
-        }
         if !names.is_empty() {
             let display = hangul.or(typo).or(fam).unwrap_or_else(|| names[0].clone());
             let class = classify(&names, &panose);

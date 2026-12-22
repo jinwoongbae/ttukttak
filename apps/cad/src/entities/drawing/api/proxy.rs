@@ -482,7 +482,7 @@ pub(crate) mod tests {
         }
         pub(crate) fn cmd(&mut self, kind: u32, body: &[u8]) -> &mut Self {
             let mut b = body.to_vec();
-            while b.len() % 4 != 0 {
+            while !b.len().is_multiple_of(4) {
                 b.push(0);
             }
             self.0.extend(((b.len() + 8) as u32).to_le_bytes());

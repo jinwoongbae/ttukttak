@@ -44,7 +44,7 @@ impl LayerPanel {
             }
         }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-            for i in 0..s.doc.layers.len() {
+            for (i, &count) in counts.iter().enumerate() {
                 let layer = s.doc.layers[i].clone();
                 let current = s.doc.current_layer == i;
                 let row = ui.horizontal(|ui| {
@@ -96,7 +96,7 @@ impl LayerPanel {
                         r.on_hover_text(if i == 0 { "레이어 0은 이름을 바꿀 수 없습니다" } else { "두 번 클릭해 이름 바꾸기" });
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ttukttak_ui::text::hint(ui, counts[i].to_string());
+                        ttukttak_ui::text::hint(ui, count.to_string());
                     });
                 });
                 if current {

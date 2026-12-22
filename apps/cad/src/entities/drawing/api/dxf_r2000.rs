@@ -1567,8 +1567,7 @@ mod tests {
 
     #[test]
     fn keeps_linetypes() {
-        let mut doc = Document::default();
-        doc.ltscale = 50.0;
+        let mut doc = Document { ltscale: 50.0, ..Default::default() };
         doc.ensure_linetype("CENTER");
         doc.ensure_linetype("HIDDEN");
         let axis = doc.layer_index("중심선");

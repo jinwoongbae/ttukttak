@@ -108,7 +108,7 @@ impl FontPicker {
             let mut px = Vec::with_capacity(pw * ph * 4);
             // Ink becomes alpha over white, so the caller can tint it any colour.
             for y in 0..ph {
-                for c in pm.data()[(y * full) * 4..(y * full + pw) * 4].chunks_exact(4) {
+                for c in pm.data()[(y * full) * 4..(y * full + pw) * 4].as_chunks::<4>().0 {
                     let a = 255 - ((c[0] as u16 + c[1] as u16 + c[2] as u16) / 3) as u8;
                     px.extend_from_slice(&[a, a, a, a]);
                 }
@@ -116,7 +116,7 @@ impl FontPicker {
             // Cut to the rows the letters' ink covers (a row to spare each
             // way), so the picture's middle is the words' middle, as every
             // label is centred.
-            let inked = |y: usize| px[y * pw * 4..(y + 1) * pw * 4].chunks_exact(4).any(|c| c[3] > 40);
+            let inked = |y: usize| px[y * pw * 4..(y + 1) * pw * 4].as_chunks::<4>().0.iter().any(|c| c[3] > 40);
             let top = (0..ph).find(|&y| inked(y)).unwrap_or(0).saturating_sub(1);
             let bottom = ((0..ph).rev().find(|&y| inked(y)).unwrap_or(ph - 1) + 2).min(ph);
             let px = px[top * pw * 4..bottom * pw * 4].to_vec();
@@ -165,7 +165,7 @@ impl FontPicker {
         let c = pos2(rect.right() - 11.0, rect.center().y);
         ui.painter().add(egui::Shape::convex_polygon(vec![c + vec2(-4.0, -2.0), c + vec2(4.0, -2.0), c + vec2(0.0, 3.0)], theme::TEXT_DIM, Stroke::NONE));
         let resp = resp.on_hover_text("글꼴");
-        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::new("font-menu")).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&resp).id(egui::Id::unique("font-menu")).show(|ui| {
             ui.set_width(260.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             let w = ui.available_width();

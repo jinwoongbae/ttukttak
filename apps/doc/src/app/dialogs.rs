@@ -15,7 +15,7 @@ impl App {
         }
         if done.closed {
             self.find = None;
-            ui.memory_mut(|m| m.request_focus(egui::Id::new("document")));
+            ui.memory_mut(|m| m.request_focus(egui::Id::unique("document")));
         }
     }
 

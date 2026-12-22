@@ -797,16 +797,14 @@ impl Timeline {
                 if menu_entry(ui, can_detach, "소리 분리", "").clicked() {
                     p.detach_audio(id);
                 }
-                if p.clip(id).is_some_and(|c| c.transition.is_some()) && menu_entry(ui, true, "전환 없애기", "").clicked() {
-                    if let Some(c) = p.clip_mut(id) {
+                if p.clip(id).is_some_and(|c| c.transition.is_some()) && menu_entry(ui, true, "전환 없애기", "").clicked()
+                    && let Some(c) = p.clip_mut(id) {
                         c.transition = None;
                     }
-                }
-                if menu_entry(ui, true, "클립 처음으로 재생 위치 옮기기", "").clicked() {
-                    if let Some(c) = p.clip(id) {
+                if menu_entry(ui, true, "클립 처음으로 재생 위치 옮기기", "").clicked()
+                    && let Some(c) = p.clip(id) {
                         *playhead = c.start;
                     }
-                }
             } else {
                 let _ = at;
                 if menu_entry(ui, true, "비디오 트랙 추가", "").clicked() {

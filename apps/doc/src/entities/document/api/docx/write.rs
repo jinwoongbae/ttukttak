@@ -116,6 +116,7 @@ pub struct EmbeddedFont {
     pub data: Vec<u8>,
 }
 
+#[cfg(test)]
 pub fn write(doc: &Document) -> Result<Vec<u8>, String> {
     write_with_fonts(doc, &[])
 }

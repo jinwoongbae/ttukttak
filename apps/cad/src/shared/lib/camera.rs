@@ -225,9 +225,7 @@ mod tests {
 
     #[test]
     fn zooming_out_past_the_limit_and_back_returns() {
-        let mut c = Camera::default();
-        c.target = DVec3::new(14090.0, -1345.0, 0.0);
-        c.view_height = 605.0;
+        let mut c = Camera { target: DVec3::new(14090.0, -1345.0, 0.0), view_height: 605.0, ..Default::default() };
         let start = c.clone();
         let cursor = DVec2::new(0.3, 0.2);
         // Far more wheel steps out than the zoom limit allows.

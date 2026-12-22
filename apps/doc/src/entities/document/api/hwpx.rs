@@ -102,11 +102,10 @@ pub fn read(bytes: &[u8]) -> Result<Document, String> {
         let mut refs = Vec::new();
         hpf.find_all("itemref", &mut refs);
         for r in refs {
-            if let Some(h) = r.attr("idref").and_then(|i| by_id.get(i)) {
-                if h.contains("section") {
+            if let Some(h) = r.attr("idref").and_then(|i| by_id.get(i))
+                && h.contains("section") {
                     sections.push(h.clone());
                 }
-            }
         }
     }
     if sections.is_empty() {
@@ -201,11 +200,10 @@ impl Ctx<'_> {
             s.ratio = c.child("ratio").and_then(|r| r.attr_f("hangul")).unwrap_or(100.0);
             s.spacing = c.child("spacing").and_then(|r| r.attr_f("hangul")).unwrap_or(0.0);
             // relSz: the size as a percent of the base for each script.
-            if let Some(rel) = c.child("relSz").and_then(|r| r.attr_f("hangul")) {
-                if rel > 0.0 && rel != 100.0 {
+            if let Some(rel) = c.child("relSz").and_then(|r| r.attr_f("hangul"))
+                && rel > 0.0 && rel != 100.0 {
                     s.size *= rel / 100.0;
                 }
-            }
             self.doc.char_styles.push(s);
             self.cs.insert(c.attr("id").unwrap_or("").to_string(), self.doc.char_styles.len() - 1);
         }
@@ -318,8 +316,8 @@ impl Ctx<'_> {
                 match e.name.as_str() {
                     "t" => self.text(e, &mut para, base_cs),
                     "secPr" => {
-                        if let Some(s) = sec.as_deref_mut() {
-                            if let Some(pp) = e.child("pagePr") {
+                        if let Some(s) = sec.as_deref_mut()
+                            && let Some(pp) = e.child("pagePr") {
                                 let m = pp.child("margin");
                                 let mv = |n: &str, d: f32| m.and_then(|m| m.attr_f(n)).map(hwpunit).unwrap_or(d);
                                 let (mut w, mut h) = (hwpunit(pp.attr_f("width").unwrap_or(59528.0)), hwpunit(pp.attr_f("height").unwrap_or(84188.0)));
@@ -342,7 +340,6 @@ impl Ctx<'_> {
                                     footer: mv("bottom", d.bottom),
                                 };
                             }
-                        }
                     }
                     "ctrl" => {
                         for c in e.elems() {

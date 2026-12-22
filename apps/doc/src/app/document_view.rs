@@ -129,7 +129,7 @@ impl App {
         let s = self.scale();
         let total_h: f32 = self.layout.pages.iter().map(|p| p.height * s + GAP).sum::<f32>() + GAP;
         let max_w = self.layout.pages.iter().map(|p| p.width * s).fold(0.0, f32::max) + 2.0 * GAP;
-        let id = egui::Id::new("document");
+        let id = egui::Id::unique("document");
         self.view_h = ui.available_height();
         let scroll = self.scroll_area(ui, ctx);
         let s = self.scale();
@@ -177,10 +177,10 @@ impl App {
         }
         let mut scroll = egui::ScrollArea::both().id_salt(("pages", self.uid)).auto_shrink([false, false]);
         if let Some((p, k)) = zoom_at
-            && let Some(st) = egui::scroll_area::State::load(ctx, ui.make_persistent_id(egui::Id::new(("pages", self.uid))))
+            && let Some(st) = egui::scroll_area::State::load(ctx, ui.make_persistent_id(egui::Id::unique(("pages", self.uid))))
         {
             let top = ui.max_rect().min;
-            let off = st.offset();
+            let off = st.clamped_offset();
             let local = p - top;
             scroll = scroll.scroll_offset(((off + local) * k - local).max(Vec2::ZERO));
         }
@@ -288,7 +288,7 @@ impl App {
     /// scrolling it into view when asked.
     fn caret(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, painter: &egui::Painter, area: Rect, focused: bool) {
         if let Some(cr) = self.caret_screen() {
-            let on = (self.blink.elapsed().as_millis() / 530) % 2 == 0;
+            let on = (self.blink.elapsed().as_millis() / 530).is_multiple_of(2);
             if (focused && (on || !self.preedit.is_empty())) || self.capture.is_some() {
                 painter.line_segment([cr.center_top(), cr.center_bottom()], Stroke::new(1.5, Color32::BLACK));
             }

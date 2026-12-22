@@ -393,14 +393,12 @@ impl Para {
                 if t.is_empty() {
                     continue;
                 }
-                if let Some(last) = out.last_mut() {
-                    if last.cs == r.cs {
-                        if let RunKind::Text(lt) = &mut last.kind {
+                if let Some(last) = out.last_mut()
+                    && last.cs == r.cs
+                        && let RunKind::Text(lt) = &mut last.kind {
                             lt.push_str(t);
                             continue;
                         }
-                    }
-                }
             }
             out.push(r);
         }

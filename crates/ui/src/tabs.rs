@@ -12,6 +12,9 @@ use crate::theme::{self, radius};
 pub const TAB_W: f32 = 196.0;
 pub const TAB_H: f32 = 34.0;
 
+/// Draws a badge in the box given, faded by the factor.
+pub type Painting<'a> = dyn Fn(&Painter, Rect, f32) + 'a;
+
 /// The mark at a tab's left that says what kind of file it is.
 pub enum Badge<'a> {
     /// A few letters on a colour: "W", "한", "DXF".
@@ -20,7 +23,7 @@ pub enum Badge<'a> {
     Blank,
     /// An icon drawn by the program (on the 24-unit icon grid, margins
     /// and all), in the box given, faded by the factor.
-    Paint(Box<dyn Fn(&Painter, Rect, f32) + 'a>),
+    Paint(Box<Painting<'a>>),
 }
 
 /// One tab as shown.

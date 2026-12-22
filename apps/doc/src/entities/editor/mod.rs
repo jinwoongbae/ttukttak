@@ -202,11 +202,10 @@ impl Editor {
             self.caret = Pos { path: self.order.first().cloned().unwrap_or(ParaPath(vec![0, 0])), off: 0 };
         }
         self.caret.off = self.caret.off.min(self.para_len(&self.caret.path));
-        if let Some(a) = &self.anchor {
-            if self.doc.para(&a.path).is_none() {
+        if let Some(a) = &self.anchor
+            && self.doc.para(&a.path).is_none() {
                 self.anchor = None;
             }
-        }
     }
 
     pub fn set_caret(&mut self, p: Pos, extend: bool) {
@@ -399,14 +398,13 @@ impl Editor {
             let c = &self.caret;
             if (&a.path, a.off) <= (&c.path, c.off) { (a.clone(), c.clone()) } else { (c.clone(), a.clone()) }
         });
-        if let Some((a, b)) = sel {
-            if let Some(p) = self.doc.para(&a.path) {
+        if let Some((a, b)) = sel
+            && let Some(p) = self.doc.para(&a.path) {
                 let at = if a.path == b.path || a.off < p.len() { a.off + 1 } else { a.off };
                 if let Some(s) = p.style_at(at.min(p.len().max(1))) {
                     return s;
                 }
             }
-        }
         self.style_here()
     }
 
@@ -423,12 +421,11 @@ impl Editor {
     }
 
     pub fn left(&mut self, extend: bool) {
-        if !extend {
-            if let Some((a, _)) = self.selection() {
+        if !extend
+            && let Some((a, _)) = self.selection() {
                 self.set_caret(a, false);
                 return;
             }
-        }
         let mut p = self.caret.clone();
         if p.off > 0 {
             p.off -= 1;
@@ -443,12 +440,11 @@ impl Editor {
     }
 
     pub fn right(&mut self, extend: bool) {
-        if !extend {
-            if let Some((_, b)) = self.selection() {
+        if !extend
+            && let Some((_, b)) = self.selection() {
                 self.set_caret(b, false);
                 return;
             }
-        }
         let mut p = self.caret.clone();
         if p.off < self.para_len(&p.path) {
             p.off += 1;
@@ -557,12 +553,11 @@ impl Editor {
             first = false;
             // Tabs become tab runs.
             for (i, piece) in line.split('\t').enumerate() {
-                if i > 0 {
-                    if let Some(p) = self.doc.para_mut(&self.caret.path) {
+                if i > 0
+                    && let Some(p) = self.doc.para_mut(&self.caret.path) {
                         p.insert_run(self.caret.off, Run { kind: RunKind::Tab, cs: style });
                         self.caret.off += 1;
                     }
-                }
                 if let Some(p) = self.doc.para_mut(&self.caret.path) {
                     p.insert_text(self.caret.off, piece, style);
                     self.caret.off += piece.chars().count();
@@ -865,8 +860,7 @@ impl Editor {
             // Search on after each replacement, so a replacement that contains
             // the query is not found again.
             let mut from = 0;
-            loop {
-                let Some(p) = self.doc.para(&path) else { break };
+            while let Some(p) = self.doc.para(&path) {
                 let text = fold(&p.plain_text());
                 let Some(pos) = find_chars(&text, &ql, from, usize::MAX) else { break };
                 let cs = p.style_at(pos + 1).unwrap_or(0);
@@ -1019,11 +1013,10 @@ impl Editor {
         t.cells = order.iter().map(|&i| cells[i].take().unwrap()).collect();
         let d = tp.len();
         let fix = |p: &mut Pos| {
-            if p.path.0.len() > d && p.path.0[..d] == *tp {
-                if let Some(&n) = new_of.get(p.path.0[d]) {
+            if p.path.0.len() > d && p.path.0[..d] == *tp
+                && let Some(&n) = new_of.get(p.path.0[d]) {
                     p.path.0[d] = n;
                 }
-            }
         };
         fix(&mut self.caret);
         if let Some(a) = &mut self.anchor {
@@ -1047,14 +1040,12 @@ impl Editor {
                 cell.row += 1;
             } else if cell.row + cell.rows > at {
                 cell.rows += 1;
-                for k in cell.col..(cell.col + cell.cols).min(cols) {
-                    covered[k] = true;
-                }
+                covered[cell.col.min(cols)..(cell.col + cell.cols).min(cols)].fill(true);
             }
         }
         let template_row = if below { at.saturating_sub(1) } else { at + 1 };
-        for col in 0..cols {
-            if covered[col] {
+        for (col, &hidden) in covered.iter().enumerate() {
+            if hidden {
                 continue;
             }
             let like = t.cells.iter().find(|x| x.row <= template_row && template_row < x.row + x.rows && x.col <= col && col < x.col + x.cols).cloned();
@@ -1084,13 +1075,11 @@ impl Editor {
                 cell.col += 1;
             } else if cell.col + cell.cols > at {
                 cell.cols += 1;
-                for k in cell.row..(cell.row + cell.rows).min(rows) {
-                    covered[k] = true;
-                }
+                covered[cell.row.min(rows)..(cell.row + cell.rows).min(rows)].fill(true);
             }
         }
-        for row in 0..rows {
-            if !covered[row] {
+        for (row, &hidden) in covered.iter().enumerate() {
+            if !hidden {
                 t.cells.push(Cell { row, col: at, rows: 1, cols: 1, blocks: vec![Block::Para(Para::new(ps))], bf: c.bf, valign: c.valign, margin: c.margin });
             }
         }

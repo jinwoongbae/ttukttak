@@ -10,7 +10,7 @@ pub fn parse_colors(s: &str) -> Vec<Color> {
     s.split(',')
         .filter_map(|h| {
             let v = u32::from_str_radix(h.trim().trim_start_matches('#'), 16).ok()?;
-            (h.trim().trim_start_matches('#').len() == 6).then(|| Color((v >> 16) as u8, (v >> 8) as u8, v as u8))
+            (h.trim().trim_start_matches('#').len() == 6).then_some(Color((v >> 16) as u8, (v >> 8) as u8, v as u8))
         })
         .collect()
 }

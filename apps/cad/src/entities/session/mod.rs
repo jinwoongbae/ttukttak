@@ -28,6 +28,9 @@ pub struct BlockEdit {
 
 const UNDO_LIMIT: usize = 200;
 
+/// The drawing's lowest and highest corners.
+type Bounds = (DVec3, DVec3);
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LogKind {
     Input,
@@ -60,7 +63,7 @@ pub struct Session {
     pub hover: Option<usize>,
     /// The drawing's bounds and the version they were found at: finding
     /// them lays out every text, too slow to do on each frame.
-    bounds: std::cell::Cell<Option<(u64, Option<(DVec3, DVec3)>)>>,
+    bounds: std::cell::Cell<Option<(u64, Option<Bounds>)>>,
     coalesce: Option<u64>,
     /// Set while a block is open in the block editor.
     pub block_edit: Option<BlockEdit>,

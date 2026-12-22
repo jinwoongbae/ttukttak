@@ -19,15 +19,15 @@ impl SizeBox {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(w, BTN.y), Sense::hover());
         let arrow = Rect::from_min_max(egui::pos2(rect.right() - 18.0, rect.top()), rect.max);
         let field = Rect::from_min_max(rect.min, egui::pos2(arrow.left(), rect.bottom()));
-        let editing = ui.memory(|m| m.has_focus(egui::Id::new("size")));
-        let open = egui::Popup::is_id_open(ui.ctx(), egui::Id::new("size-list"));
+        let editing = ui.memory(|m| m.has_focus(egui::Id::unique("size")));
+        let open = egui::Popup::is_id_open(ui.ctx(), egui::Id::unique("size-list"));
         let p = ui.painter();
         let field_hot = ui.rect_contains_pointer(field);
         p.rect_filled(rect, 4.0, if editing { theme::PANEL_DARK } else { ui.visuals().widgets.inactive.weak_bg_fill });
         let edge = if editing { theme::ACCENT } else if field_hot || ui.rect_contains_pointer(arrow) || open { theme::BORDER_STRONG } else { Color32::TRANSPARENT };
         p.rect_stroke(rect, 4.0, Stroke::new(1.0, edge), egui::StrokeKind::Inside);
         p.vline(arrow.left(), rect.y_range().shrink(5.0), Stroke::new(1.0, theme::BORDER_STRONG));
-        let arrow_resp = ttukttak_ui::controls::arrow_end(ui, arrow.shrink(1.0), egui::Id::new("size-arrow"), open);
+        let arrow_resp = ttukttak_ui::controls::arrow_end(ui, arrow.shrink(1.0), egui::Id::unique("size-arrow"), open);
         if !editing {
             self.text = trim_num(current);
         }
@@ -35,7 +35,7 @@ impl SizeBox {
         let line = Rect::from_center_size(field.center() - egui::vec2(0.0, 4.0), egui::vec2(field.width() - 4.0, 18.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(line).layout(egui::Layout::left_to_right(egui::Align::Center)));
         let r = child
-            .add(egui::TextEdit::singleline(&mut self.text).id(egui::Id::new("size")).frame(egui::Frame::NONE).margin(egui::Margin::ZERO).desired_width(line.width()).horizontal_align(egui::Align::Center).font(egui::FontId::proportional(13.5)))
+            .add(egui::TextEdit::singleline(&mut self.text).id(egui::Id::unique("size")).frame(egui::Frame::NONE).margin(egui::Margin::ZERO).desired_width(line.width()).align(egui::Align2::CENTER_CENTER).font(egui::FontId::proportional(13.5)))
             .on_hover_text("글자 크기 (pt)");
         let mut pick = None;
         if r.lost_focus() {
@@ -50,11 +50,11 @@ impl SizeBox {
             self.text = trim_num(current);
             // Back to typing in the document with the new size.
             if ui.input(|i| i.key_pressed(Key::Enter)) {
-                ui.memory_mut(|m| m.request_focus(egui::Id::new("document")));
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique("document")));
             }
         }
         let arrow_resp = arrow_resp.on_hover_text("글자 크기 목록");
-        ttukttak_ui::widgets::drop_down(&arrow_resp).id(egui::Id::new("size-list")).show(|ui| {
+        ttukttak_ui::widgets::drop_down(&arrow_resp).id(egui::Id::unique("size-list")).show(|ui| {
             ui.set_width(w - 8.0);
             ui.spacing_mut().item_spacing.y = 0.0;
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
