@@ -11,6 +11,8 @@ powershell -ExecutionPolicy Bypass -File scripts\fetch_ffmpeg.ps1   # 처음 한
 cargo run --release -- [프로젝트.ttv | 영상 파일]
 ```
 
+테스트(`cargo test`)가 읽는 `samples\` 영상·소리는 저장소에 없습니다. 처음 한 번 `scripts\make_samples.ps1`로 만듭니다(FFmpeg의 시험 화면·소리).
+
 ## 기능
 
 - **가져오기:** 영상(mp4, mov, mkv, webm, avi …), 소리(mp3, wav, m4a, flac …), 그림(png, jpg, webp …). 왼쪽 목록이나 타임라인에 파일을 끌어다 놓으면 됩니다. 처음 넣은 영상의 크기와 프레임 수로 프로젝트가 맞춰집니다 (프로젝트 설정에서 직접 정했으면 그대로 둡니다). 휴대폰 세로 영상은 세운 채로 읽습니다.

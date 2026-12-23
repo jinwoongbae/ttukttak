@@ -42,6 +42,11 @@ jobs:
         shell: pwsh
         run: ./scripts/fetch_ffmpeg.ps1
 
+      # The clips the tests read are not kept in the repository: FFmpeg makes them.
+      - name: Make test clips
+        shell: pwsh
+        run: ./scripts/make_samples.ps1
+
       - name: Test
         run: cargo test --locked
 
