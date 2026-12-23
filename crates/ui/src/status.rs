@@ -53,6 +53,14 @@ pub fn mark(ui: &mut egui::Ui, t: impl Into<String>) -> Response {
     ui.label(words(t).color(a))
 }
 
+/// The program's version, first in `right` so it sits at the far right,
+/// followed by a [`divider`]: so the version installed on any computer can
+/// be told at a glance. Pass `env!("CARGO_PKG_VERSION")` of the program.
+pub fn version(ui: &mut egui::Ui, v: &str) {
+    ui.label(RichText::new(format!("v{v}")).size(size::SMALL).color(theme::TEXT_DIM)).on_hover_text("프로그램 버전");
+    divider(ui);
+}
+
 /// A thin upright line between groups.
 pub fn divider(ui: &mut egui::Ui) {
     let h = size::BUTTON + space::S;

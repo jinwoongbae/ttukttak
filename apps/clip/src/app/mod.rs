@@ -533,6 +533,7 @@ impl eframe::App for App {
                     status::text(ui, self.status.clone());
                 },
                 |ui| {
+                    status::version(ui, env!("CARGO_PKG_VERSION"));
                     status::dim(ui, format!("클립 {clips}개 · 트랙 {}개", self.project.tracks.len()));
                     if busy > 0 {
                         status::dim(ui, format!("파일 {busy}개 읽는 중"));

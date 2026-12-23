@@ -26,6 +26,7 @@ impl App {
                 done = Some(self.sheets.show(ui, &mut self.s));
             },
             |ui| {
+                status::version(ui, env!("CARGO_PKG_VERSION"));
                 status::dim(ui, right);
             },
         );

@@ -4145,7 +4145,7 @@ dependencies = [
 
 [[package]]
 name = "ttukttak-cad"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "boolmesh",
  "bytemuck",
@@ -4189,7 +4189,7 @@ dependencies = [
 
 [[package]]
 name = "ttukttak-doc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "arboard",
  "cfb",

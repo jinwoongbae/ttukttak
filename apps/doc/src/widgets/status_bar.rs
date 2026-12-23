@@ -38,6 +38,7 @@ impl StatusBar {
                 }
             },
             |ui| {
+                status::version(ui, env!("CARGO_PKG_VERSION"));
                 ui.spacing_mut().item_spacing.x = 2.0;
                 let mut pct = *zoom * 100.0;
                 match ttukttak_ui::controls::zoom_bar(ui, &mut pct, 25.0..=500.0, "축소 (Ctrl+-)", "확대 (Ctrl++)") {
