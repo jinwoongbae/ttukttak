@@ -1,0 +1,141 @@
+# Builds the Windows release from this repository's source and, once the
+# project is accepted by SignPath Foundation, has it signed.
+#
+# Runs on a "clip-v*" tag (e.g. clip-v0.1.0) or by hand from the Actions tab.
+# Steps run in apps/clip; paths given to actions are from the repository root.
+# Until the SignPath settings below exist, it still builds everything,
+# just unsigned. Settings (repository → Settings → Secrets and variables):
+#   secret   SIGNPATH_API_TOKEN
+#   variable SIGNPATH_ORGANIZATION_ID
+# Signing needs an approver to OK each request on signpath.io.
+name: release-clip
+
+on:
+  push:
+    tags: ["clip-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/clip
+    env:
+      SIGN: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # The fonts that ship with the program, checked by hash (the tests use them too).
+      - name: Fetch fonts
+        shell: pwsh
+        run: ../../crates/fonts/scripts/fetch_fonts.ps1
+
+      # FFmpeg, which the program runs to read and write video: the build named
+      # in scripts/fetch_ffmpeg.ps1, checked by hash.
+      - name: Fetch FFmpeg
+        shell: pwsh
+        run: ./scripts/fetch_ffmpeg.ps1
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Install Inno Setup 7.1.1
+        shell: pwsh
+        run: |
+          $exe = "$env:RUNNER_TEMP\innosetup.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $exe
+          $h = (Get-FileHash $exe -Algorithm SHA256).Hash
+          if ($h -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') { throw "Inno Setup hash $h" }
+          Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=$env:LOCALAPPDATA\Programs\Inno Setup 7" -Wait
+
+      - name: Build exe and zip
+        shell: pwsh
+        run: ./scripts/package.ps1 -SkipInstaller
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      # --- 1st signing: our own program inside the folder (not the fonts or FFmpeg)
+      - name: Upload unsigned program
+        if: env.SIGN == 'true'
+        id: unsigned-program
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-program
+          path: apps/clip/dist/ttukttak-clip-${{ steps.v.outputs.version }}-windows-x64/ttukttak-clip.exe
+      - name: Sign program
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ttukttak-clip
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: program
+          github-artifact-id: ${{ steps.unsigned-program.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-program
+      - name: Use the signed program
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item $env:GITHUB_WORKSPACE\signed-program\ttukttak-clip.exe $env:GITHUB_WORKSPACE\target\release\ttukttak-clip.exe -Force
+          ./scripts/package.ps1 -SkipBuild -SkipInstaller
+
+      # --- installer from the (signed) program
+      - name: Build installer
+        shell: pwsh
+        run: ./scripts/package.ps1 -SkipBuild
+
+      # --- 2nd signing: the installer
+      - name: Upload unsigned installer
+        if: env.SIGN == 'true'
+        id: unsigned-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: apps/clip/dist/ttukttak-clip-${{ steps.v.outputs.version }}-setup.exe
+      - name: Sign installer
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ttukttak-clip
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-setup
+      - name: Use the signed installer
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: Copy-Item $env:GITHUB_WORKSPACE\signed-setup\*.exe dist\ -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ttukttak-clip-${{ steps.v.outputs.version }}-windows
+          path: |
+            apps/clip/dist/*.zip
+            apps/clip/dist/*-setup.exe
+
+      # A tag makes a GitHub release with the files. GPL: FFmpeg's source
+      # is linked from the release notes (and ffmpeg/README.md in the zip).
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $notes = "Windows 설치 파일과 압축 파일입니다.`n`n영상 처리에 쓰는 FFmpeg 9.1 (GPL-3.0, gyan.dev essentials 빌드) 소스: https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz — 빌드에 들어간 부품과 버전은 https://www.gyan.dev/ffmpeg/builds/ 에 있습니다.`n`n함께 들어 있는 글꼴은 모두 SIL Open Font License 1.1이며, 라이선스는 fonts\licenses에 있습니다."
+          gh release create $env:GITHUB_REF_NAME dist/*.zip dist/*-setup.exe --title "뚝딱클립 v${{ steps.v.outputs.version }}" --notes $notes

@@ -34,7 +34,7 @@ jobs:
       # The fonts that ship with the program, checked by hash (the tests use them too).
       - name: Fetch fonts
         shell: pwsh
-        run: ./scripts/fetch_fonts.ps1
+        run: ../../crates/fonts/scripts/fetch_fonts.ps1
 
       - name: Test
         run: cargo test --locked
